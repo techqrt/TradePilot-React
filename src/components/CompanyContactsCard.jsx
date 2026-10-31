@@ -28,7 +28,7 @@ export default function CompanyContactsCard() {
     if (!id) return undefined;
     const controller = new AbortController();
     setState((current) => ({ ...current, loading: true, error: null }));
-    fetchContacts({ companyId: id, page, limit: PAGE_SIZE }, { signal: controller.signal })
+    fetchContacts({ companyId: id, page, limit: PAGE_SIZE, sortBy: 'createdAt', sortOrder: 'desc' }, { signal: controller.signal })
       .then((result) => setState({ loading: false, error: null, result }))
       .catch((error) => {
         if (axios.isCancel(error)) return;
@@ -46,7 +46,10 @@ export default function CompanyContactsCard() {
     <div className="card p-3 h-100" id="companyContacts">
       <div className="d-flex justify-content-between align-items-baseline">
         <div className="panel-title">Contacts</div>
-        {result && <small className="text-secondary">{result.totalCount.toLocaleString()} in total</small>}
+        <div className="d-flex align-items-baseline gap-2">
+          {result && <small className="text-secondary">{result.totalCount.toLocaleString()} in total</small>}
+          {error?.status !== 404 && <Link className="btn btn-sm btn-outline-brand" id="companyAddContact" to={`/contact-new?company_id=${id}`}>Add contact</Link>}
+        </div>
       </div>
 
       {error?.status === 404 && <p className="small text-secondary mt-3 mb-0">This company was not found.</p>}

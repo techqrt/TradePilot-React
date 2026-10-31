@@ -48,7 +48,7 @@ const SIM_ROWS = Array.from({ length: 23 }, (_, i) => ({
   seniority: ['C_LEVEL', 'VP', 'DIRECTOR', 'MANAGER'][i % 4], department: 'PROCUREMENT', buyingRole: ['ECONOMIC_BUYER', 'PROCUREMENT_BUYER'][i % 2], influenceLevel: 'HIGH',
   email: `p${i + 1}@example.com`, phone: `+1 555 01${String(i).padStart(2, '0')}`, linkedinUrl: `https://www.linkedin.com/in/sim${i + 1}`, preferredChannel: 'EMAIL',
   dataOrigin: 'USER_ENTERED', externalRef: null, doNotContact: false, verificationStatus: STATUSES[i % STATUSES.length], confidence: 60 + i, lastVerifiedAt: null,
-  createdById: 1, createdAt: `2026-10-${String(10 + (i % 18)).padStart(2, '0')}T10:00:00Z`, updatedAt: '2026-10-30T10:00:00Z',
+  createdById: 1, createdAt: new Date(Date.UTC(2026, 9, 30, 23, 0, 0) - i * 3600e3).toISOString(), updatedAt: '2026-10-30T10:00:00Z',
 }));
 SIM_ROWS[0] = { ...SIM_ROWS[0], fullName: '<img src=x onerror="window.__xss=1">Hostile', jobTitle: null, seniority: null, department: null, buyingRole: null, email: 'not an email', phone: null, linkedinUrl: 'javascript:window.__xss=2', dataOrigin: 'COMPANY_WEB', doNotContact: true, verificationStatus: 'VERIFIED', confidence: null, companyId: 0 };
 SIM_ROWS[1] = { ...SIM_ROWS[1], email: null, linkedinUrl: null };
@@ -80,7 +80,7 @@ const simHandler = (route) => {
   await openContacts(page);
   await page.waitForSelector('#contactsEmpty, #contactsTable', { timeout: 8000 });
   const q1 = log.reqs[0]; const text = (await page.locator('.page').innerText()).replace(/\s+/g, ' ');
-  check('1  REAL: ONE GET /api/v1/companies/contact/get_all/?page_num=1&limit=10 (no `page`, no filters, no sort), bearer present', log.reqs.length === 1 && q1.method === 'GET' && q1.path === '/api/v1/companies/contact/get_all/' && JSON.stringify(q1.params) === JSON.stringify({ page_num: '1', limit: '10' }) && q1.headers.authorization?.startsWith('Bearer '), JSON.stringify(q1.params));
+  check('1  REAL: ONE GET /api/v1/companies/contact/get_all/?page_num=1&limit=10 (no `page`, no filters), newest first by default, bearer present', log.reqs.length === 1 && q1.method === 'GET' && q1.path === '/api/v1/companies/contact/get_all/' && JSON.stringify(q1.params) === JSON.stringify({ page_num: '1', limit: '10', sort_by: 'createdAt', sort_order: 'desc' }) && q1.headers.authorization?.startsWith('Bearer '), JSON.stringify(q1.params));
   check('1  REAL: empty backend: "There are no contacts yet." and a count of 0', /There are no contacts yet/.test(text) && /Contacts 0/.test(text), text.slice(0, 140));
   check('1  REAL: the sample people and figures are gone and there is no Demo badge on this bound screen', !/James Davis|Sarah Miller|Nordic Nest|Maison Moderne/.test(text) && !/Demo data/.test(text));
 
@@ -123,6 +123,21 @@ const simHandler = (route) => {
   check('4  SIM: server unreachable: friendly message', /Cannot reach the server/.test(await page.locator('.page').innerText()));
   await page.unroute(LIST);
   consoleAll.push(...log.console); await ctx.close();
+  }
+
+  // ================= REAL (only when the database holds data): newest first by default =================
+  if (!EMPTY) {
+    await sleep(10000);
+    const ctxN = await browser.newContext(); const pageN = await ctxN.newPage(); const logN = track(pageN);
+    await uiLogin(pageN, E.TP_ADMIN_EMAIL, E.TP_ADMIN_PASSWORD);
+    const tokenN = (await (await fetch(`${API}/auth/login/`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: E.TP_ADMIN_EMAIL, password: E.TP_ADMIN_PASSWORD }) })).json()).data.accessToken;
+    const truthN = (await (await fetch(`${API}/companies/contact/get_all/?page_num=1&limit=10&sort_by=createdAt&sort_order=desc`, { headers: { Authorization: `Bearer ${tokenN}` } })).json()).data;
+    logN.reqs.length = 0;
+    await openContacts(pageN); await pageN.waitForSelector('#contactsTable tbody tr');
+    check('1  REAL: with data in the database the first request asks for newest first (sort_by=createdAt&sort_order=desc), once, with a bearer', logN.reqs.length === 1 && JSON.stringify(logN.reqs[0].params) === JSON.stringify({ page_num: '1', limit: '10', sort_by: 'createdAt', sort_order: 'desc' }) && logN.reqs[0].headers.authorization?.startsWith('Bearer '), JSON.stringify(logN.reqs.map((r) => r.params)));
+    const namesN = await rowNames(pageN);
+    check('1  REAL: the first row is the NEWEST contact, the rows equal the API\'s createdAt-desc page, and the Added header shows the descending arrow', JSON.stringify(namesN) === JSON.stringify(truthN.data.map((c) => c.fullName)) && (await pageN.locator('#contactsTable th[aria-sort="descending"]').innerText()).includes('Added'), `${namesN[0]} | newest id ${truthN.data[0].contactId}`);
+    await ctxN.close();
   }
 
   // ================= SIM =================

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import axios from 'axios';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { fetchContact } from '../api/contacts.js';
 import { UNKNOWN, confidenceLabel, dateLabel, initials } from '../format/company.js';
 import { BUYING_ROLE, CHANNEL, DEPARTMENT, INFLUENCE, SENIORITY, humanize, label, safeUrl } from '../format/contact.js';
@@ -20,6 +20,13 @@ function Detail({ label: name, children }) {
 // sample data and is labelled as such; it stays hidden until a contact has loaded.
 export default function ContactDetail() {
   const [params] = useSearchParams();
+  const location = useLocation();
+  const navigate = useNavigate();
+  // Arriving from Add contact: show "added" once, then drop it from the history entry so a reload does not repeat it.
+  const [justCreated] = useState(() => location.state?.created === true);
+  useEffect(() => {
+    if (justCreated) navigate(`${location.pathname}${location.search}`, { replace: true, state: null });
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const raw = params.get('id');
   const id = VALID_ID.test(raw || '') ? raw : null;
   const [state, setState] = useState({ loading: Boolean(id), error: null, contact: null });
@@ -103,6 +110,7 @@ export default function ContactDetail() {
           <button type="button" className="btn btn-outline-brand" disabled title="Editing is not connected to the server yet">Edit</button>
         </div>
       </div>
+      {justCreated && <div className="alert alert-success small mt-3 mb-0" role="status" id="contactCreatedNote">Contact added.</div>}
       {doNotContact && (
         <div className="alert alert-danger small mt-3 mb-0" role="note" id="contactDncNote">
           <b>Do not contact.</b> This person has asked not to be contacted, so no outreach should be started.

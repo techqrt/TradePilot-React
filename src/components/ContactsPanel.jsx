@@ -15,7 +15,8 @@ const SEARCH_DELAY_MS = 300;
 
 // Contacts list, bound to GET companies/contact/get_all/. It shows only what the API provides.
 export default function ContactsPanel() {
-  const [filters, setFilters] = useState({ search: '', filterKey: '', filterValue: '', sortBy: '', sortOrder: 'asc', page: 1, limit: 10 });
+  // Newest first by default: the server's own default order is not by age, which hides a contact you just added.
+  const [filters, setFilters] = useState({ search: '', filterKey: '', filterValue: '', sortBy: 'createdAt', sortOrder: 'desc', page: 1, limit: 10 });
   const [searchText, setSearchText] = useState('');
   const [state, setState] = useState({ loading: true, error: null, result: null });
   const [reloadKey, setReloadKey] = useState(0);

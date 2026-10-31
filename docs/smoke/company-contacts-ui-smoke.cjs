@@ -68,8 +68,8 @@ const pageOf = (all, p) => { const limit = Number(p.get('limit') || 10); const p
   if (CID) {
     await go(page, `/company?id=${CID}`);
     await page.waitForSelector('#companyContacts [data-contact-id]', { timeout: 8000 });
-    const truth1 = (await call(`companies/contact/get_all/?company_id=${CID}&page_num=1&limit=5`)).json.data;
-    check('1  REAL: opening the company sends company/get AND ONE contact/get_all?company_id=<id>&page_num=1&limit=5 with bearer', log.contact.length === 1 && JSON.stringify(Object.entries(log.contact[0].params).sort()) === JSON.stringify(Object.entries({ company_id: String(CID), page_num: '1', limit: '5' }).sort()) && log.contact[0].auth?.startsWith('Bearer ') && log.company.length === 1, JSON.stringify(log.contact.map((r) => r.params)));
+    const truth1 = (await call(`companies/contact/get_all/?company_id=${CID}&page_num=1&limit=5&sort_by=createdAt&sort_order=desc`)).json.data;
+    check('1  REAL: opening the company sends company/get AND ONE contact/get_all?company_id=<id>&page_num=1&limit=5 (newest first) with bearer', log.contact.length === 1 && JSON.stringify(Object.entries(log.contact[0].params).sort()) === JSON.stringify(Object.entries({ company_id: String(CID), page_num: '1', limit: '5', sort_by: 'createdAt', sort_order: 'desc' }).sort()) && log.contact[0].auth?.startsWith('Bearer ') && log.company.length === 1, JSON.stringify(log.contact.map((r) => r.params)));
     check('1  REAL: the card shows the 5 contacts the API returns, in the API\'s order, with "12 in total", "Showing 1–5 of 12" and "Page 1 of 3"', JSON.stringify(await names(page)) === JSON.stringify(truth1.data.map((c) => c.fullName)) && truth1.totalCount === 12 && /12 in total/.test(await page.locator('#companyContacts').innerText()) && /Showing 1–5 of 12/.test(await page.locator('#companyContactsRange').innerText()) && /Page 1 of 3/.test(await page.locator('#companyContacts').innerText()));
     const shown = await items(page); const problems = [];
     truth1.data.forEach((c, i) => {
@@ -87,10 +87,10 @@ const pageOf = (all, p) => { const limit = Number(p.get('limit') || 10); const p
     check('3  REAL: the sample people (James Davis / Sarah Miller cards) are gone from the card and the notice names exactly what is real', (await page.locator('#companyContacts').innerText()).indexOf('James Davis') === -1 && /Only the header above and the Contacts card come from the server/.test(pageText) && /Contacts\s*\n?.*in total/.test(await page.locator('#companyContacts').innerText()));
     log.contact.length = 0;
     await page.click('#companyContacts button:has-text("Next")'); await settle(page);
-    const truth2 = (await call(`companies/contact/get_all/?company_id=${CID}&page_num=2&limit=5`)).json.data;
+    const truth2 = (await call(`companies/contact/get_all/?company_id=${CID}&page_num=2&limit=5&sort_by=createdAt&sort_order=desc`)).json.data;
     check('4  REAL: Next requests page_num=2 and shows the API\'s next 5; "Showing 6–10 of 12"', log.contact.at(-1)?.params.page_num === '2' && JSON.stringify(await names(page)) === JSON.stringify(truth2.data.map((c) => c.fullName)) && /Showing 6–10 of 12/.test(await page.locator('#companyContactsRange').innerText()));
     await page.click('#companyContacts button:has-text("Next")'); await settle(page);
-    const truth3 = (await call(`companies/contact/get_all/?company_id=${CID}&page_num=3&limit=5`)).json.data;
+    const truth3 = (await call(`companies/contact/get_all/?company_id=${CID}&page_num=3&limit=5&sort_by=createdAt&sort_order=desc`)).json.data;
     check('4  REAL: page 3 shows the last 2; Next is disabled; Previous goes back to page 2', JSON.stringify(await names(page)) === JSON.stringify(truth3.data.map((c) => c.fullName)) && truth3.data.length === 2 && (await page.locator('#companyContacts button:has-text("Next")').isDisabled()));
     await page.click('#companyContacts button:has-text("Previous")'); await settle(page);
     check('4  REAL: ...Previous returns to page 2', log.contact.at(-1)?.params.page_num === '2');

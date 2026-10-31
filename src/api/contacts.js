@@ -33,3 +33,14 @@ export async function fetchContact(contactId, { signal } = {}) {
   const { data } = await api.get('companies/contact/get/', { params: { contact_id: contactId }, signal });
   return data;
 }
+
+// POST companies/contact/create/ -> Contact (201). Body is snake_case; required: company_id, full_name.
+// The server trims the name and email, LOWER-CASES the email, treats an email as a duplicate case-insensitively within the
+// company (409 "A contact with this email already exists for this company"; the same email in another company is fine), allows
+// duplicate names and several contacts without an email, and ignores any system field (data origin, verification status,
+// confidence, creator). It also coerces a number name to text and the text "yes" to do_not_contact=true, so send real
+// strings and a real boolean. A missing or deactivated company is a 404.
+export async function createContact(body) {
+  const { data } = await api.post('companies/contact/create/', body);
+  return data;
+}
