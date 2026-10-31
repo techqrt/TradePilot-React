@@ -1,0 +1,111 @@
+# Binding log
+
+Evidence for each binding step. Newest first.
+
+## 2026-10-31: POST auth/login/ — status: BOUND (re-run after the database was restored)
+
+Backend restored by the owner; ADMIN curl login returned 200 again (request id `ae16afb7edc84fe19f502d852ec3bfe2`). Re-ran the whole UI script, `docs/smoke/login-ui-smoke.cjs`, with new dev credentials passed through env vars: **21 of 21 assertions passed**, including the four that were blocked on 2026-10-30:
+- UI-side check of the 200 envelope: `tokenType, accessToken, refreshToken, expiresIn` present, `user.role = ADMIN`, `expiresIn = 1800`.
+- Sign out after a real login: back on `/login`, `sessionStorage` empty.
+- Console after a real login and all failure cases: no password, no token (lines show only status, message, requestId, method, url).
+- SALES login through the UI: 200, `role = SALES`, lands on `/dashboard` (no `from`).
+
+**Fix made during this run:** opening `/login` after a reload while a refresh token survived showed the login form again, because only the route guard restored sessions. `LoginPage` now restores too (shows "Restoring your session…", then goes to `from` or `/dashboard`). Verified as check 12 in the script. This incidentally exercised a successful `auth/refresh/` exchange, but that endpoint is not signed off: rotation, retry of a 401'd request and the old-token-dies case still need their own turn.
+
+**Still not covered:** MANAGER login through the UI (same code path as ADMIN/SALES); inactive-account login (needs an inactive user); the 429 and 500 screens use simulated responses (the real 429 and a real 500 were observed with curl and the real 500 also rendered correctly on 2026-10-30); `Retry-After` is not shown.
+**Checks:** `npm run lint` exit 0, `npm run build` exit 0, secret scan clean (no credentials or token strings in `src/`, `docs/`, `dist/`, `CLAUDE.md`).
+**Proposed commit:** `feat(auth): bind login form to auth/login/ and remove demo credentials`
+
+## 2026-10-30: POST auth/login/ — history: was BLOCKED by the backend on 2026-10-30
+
+**Why not BOUND:** midway through the UI smoke test the backend started returning 500 for every login (`no such table: users`), so four UI checks could not be completed. Everything that did run passed. Re-run `docs/smoke/login-ui-smoke.cjs` once the backend database is restored (command at the end of this section).
+
+**Schema (re-fetched):** `POST /api/v1/auth/login/`, body `{email (max 254), password (max 128)}`, both required; responses documented 200/400/401/403/404/409, throttling (429) described in the endpoint text.
+
+**Step 4, backend only (curl, tokens redacted; all run BEFORE the database problem):**
+| # | Case | Status | Body |
+|---|---|---|---|
+| 1 | happy path ADMIN | 200 | `{"status":true,"message":"Login successful","data":{"tokenType":"Bearer","accessToken":"eyJhbGci…","refreshToken":"eyJhbGci…","expiresIn":1800,"user":{"userId":1,"email":"admin@tradepilot.local","name":"Dev Admin","role":"ADMIN","isActive":true,"lastLogin":…,"createdAt":…,"updatedAt":…}}}` |
+| 2 | missing password | 400 | `{"status":false,"message":"Validation Error","error":[{"password":["This field is required."]}]}` |
+| 3 | bad email + blank password | 400 | `error:[{"email":["Enter a valid email address."],"password":["This field may not be blank."]}]` |
+| 4 | empty body | 400 | `error:[{"email":["This field is required."],"password":["This field is required."]}]` |
+| 5 | wrong password, known email | 401 | `{"status":false,"message":"Authentication Error","error":["Invalid credentials"]}` |
+| 6 | unknown email | 401 | identical body to #5 (same message, as required) |
+| 7 | throttle probe (throwaway email, 5th attempt in the minute) | 429 | `Retry-After: 51`, `{"status":false,"message":"Too many requests, please try again later","error":["Request was throttled. Expected available in 51 seconds."]}` |
+No-token and 403/404/409 cases do not apply to this public endpoint.
+
+**Step 6, UI (Playwright against `npm run dev`, real backend). Run 1 (backend healthy): 17 of 18 assertions passed, then the script crashed on a race of its own** (it read the response log before the body finished loading; the login itself had worked — the page was on `/followups`). Verified in that run:
+- anonymous `/followups` goes to `/login`; no prefilled email/password, no "Demo:" hint, no `admin123` anywhere in the page
+- empty submit and malformed email are blocked client-side with the server's wording, zero requests
+- wrong password: exactly one POST, 401, fixed screen text "Invalid email or password.", stays on `/login`, no server wording or hint at the cause
+- simulated failures: request aborted -> "Cannot reach the server…"; simulated 429 -> "Too many attempts. Try again in a moment."; simulated 500 with a raw-text body -> generic text only (the raw text never appears)
+- real 400 against the server: `ApiError.fieldErrors = {password: ["This field may not be blank."]}` (after the parsing fix below)
+- loading state: button disabled and reads "Signing in…"; a double click sent exactly ONE request
+- request: `POST /api/v1/auth/login/`, JSON keys exactly `email,password`, no `Authorization` header, no query string
+- success: redirected to the page originally requested (`/followups`); `localStorage` has no keys; `sessionStorage` has only `tp_refresh`
+Run 2 (after the 65 s throttle wait): the backend was already failing (below). Wrong-password attempt rendered the generic 500 text, which also confirms in real conditions that the UI does not show the server's raw error.
+
+**NOT verified (blocked by the backend problem):**
+1. The UI-side check of the 200 response body (the curl case 1 above covers the contract).
+2. Sign out after a real login (the foundation test covered sign out with fake tokens).
+3. Console cleanliness after a real login (the foundation run and run 1 console were clean for failures).
+4. SALES (and MANAGER) login through the UI.
+Also not covered: server-side `403`, `404`, `409` for login (none expected), inactive-account login (needs an inactive user, which I will not create).
+
+**Backend bug report (for the backend owner):**
+- Since roughly 10:10 UTC on 2026-10-30, `POST /api/v1/auth/login/` returns `500 {"status":false,"message":"Server Error","error":["no such table: users"]}` for every input (valid creds, wrong password, unknown email). Example request ids: `210c45f6e026455c9851acd5b4152fdc`, `f1cc07d8c8364fa8bb9f0e04c83f87fc`, `305e67f8a2f04a249c6ebb4615dafcf8`. `/api/schema/` still answers 200. It worked minutes earlier (request `84c2c239a4414169b1c50a0d3002a983` returned 200 for admin). Likely cause: the SQLite file behind `runserver` (started 05:47) was replaced or migrations were reset while the server kept running; re-run migrations and recreate the three dev users.
+- Contract breach: the 500 body puts the raw exception text in `error` (`"no such table: users"`). The contract says 500 must be generic. The frontend never displays it (verified), but it leaks internals to any client.
+
+**Deviations found (prompt vs backend):**
+- A 400's `error` is a list that contains one field map (`[{"password":["…"]}]`), not a list of strings. My foundation `toApiError` printed "[object Object]" for it; fixed in `src/api/client.js` (`splitErrorDetail`) and verified (run 1 case 8).
+- 401 `message` is the fixed "Authentication Error"; the detail is `error[0]` = "Invalid credentials". The login screen shows its own fixed text instead.
+- The 429 response includes a `Retry-After` header. Not used yet; the UI says "Try again in a moment".
+- The per-address limit counts every login POST (including 400s), so the 429 arrived on the 5th call, not the 11th.
+
+**Changed:** `src/api/auth.js` (new), `src/components/ApiErrorAlert.jsx` (new), `src/components/LoginForm.jsx` (new), `src/api/client.js` (400 parsing), `src/page-content/login.html` (form replaced by `#loginFormRoot`, prefilled credentials and Demo hint removed), `src/App.jsx` (`LoginPage` mounts the form through a portal, redirects to the originally requested path including its query string), `eslint.config.js` (ignore `docs`), `docs/smoke/*` (re-runnable scripts, no credentials inside).
+**Checks:** `npm run lint` exit 0, `npm run build` exit 0. Secret scan: no real credentials in `src/`, `docs/`, `dist/`, or the bundle; only the `Bearer ${token}` header builder.
+
+**To finish (once the backend is healthy), from the project root with the dev server running:**
+`START_DELAY_MS=65000 TP_ADMIN_EMAIL=… TP_ADMIN_PASSWORD=… TP_SALES_EMAIL=… TP_SALES_PASSWORD=… node docs/smoke/login-ui-smoke.cjs`
+
+**Proposed commit:** `feat(auth): bind login form to auth/login/ and remove demo credentials`
+
+## 2026-10-30: Foundation (no endpoint bound)
+
+**Scope:** `src/api/client.js`, session storage, Vite proxy, `.env.example`, `.gitignore`, route guard, real local sign-out. No endpoint is BOUND by this step; `auth/refresh/` is exercised only on its failure path (see "Not verified").
+
+**Decisions (agreed with owner):** access token in memory only, refresh token in `sessionStorage`, nothing in `localStorage`. Dev proxy `/api` to `http://127.0.0.1:8000`, browser base URL `/api/v1`.
+
+**Schema check:** `/api/schema/` (HTTP 200) lists exactly 7 paths, all `auth/*`: login, logout, me, refresh, register, user/create, user/update_password. No companies, notes or actions paths, so those stay NEXT. Login and refresh responses match the prompt: `{status, message, data}` with `data` = `tokenType, accessToken, refreshToken, expiresIn` (+ `user` for login).
+
+**Backend via proxy (curl, no credentials):**
+| Case | Result |
+|---|---|
+| `GET /api/v1/auth/me/` no token | 401 `{"status":false,"message":"Authentication Error","error":["Authentication credentials were not provided."]}`, `X-Request-ID` present |
+| `POST /api/v1/auth/refresh/` `{"refresh":"not-a-token"}` | 401 `{"status":false,"message":"Authentication Error","error":["Invalid or expired refresh token"]}`, `X-Request-ID` present |
+
+**Browser run (Playwright against `npm run dev`, 18/18 checks passed):**
+- Anonymous `/dashboard` redirects to `/login`; zero API calls; no auth keys in `localStorage`.
+- Login submit no longer fakes a session: shows "not connected" notice, no API call, no `tp_auth`.
+- Bogus refresh token in `sessionStorage` then reload: exactly one `POST auth/refresh/` with no bearer header, 401, session cleared, lands on `/login`.
+- Anonymous `api.get('auth/me/')`: rejects `ApiError` status 401 with `requestId` and the server's `error` list; no refresh attempt (no refresh token).
+- Authenticated (fake tokens) shell renders; `tp_refresh` only in `sessionStorage`; `localStorage` empty of tokens. Sign out returns to `/login` and clears `sessionStorage`.
+- Two concurrent 401s with an invalid session: exactly ONE refresh call (single flight), no retry loop, session cleared, redirected to `/login`.
+- Console output contained no token strings; failure lines show only status, message, requestId, method, url.
+
+**Checks:** `npm run lint` exit 0, `npm run build` exit 0 (baseline lint had 14 errors, all in legacy `reference-html/`, now excluded in `eslint.config.js`). Secret scan of changed files: only the `Bearer ${token}` header builder and comments; no credentials in `src/` or `dist/`.
+
+**Not verified:**
+- Refresh SUCCESS path (token rotation, retry of the original request with the new token, `setTokens` replacing the stored pair). Needs a real login; verified in the `auth/refresh/` turn.
+- Silent restore after reload with a valid refresh token (same reason).
+- Any 403, 409, 429 handling in `toApiError` (code paths exist, not exercised).
+- The real shape of 400 `error` for field-level validation (array vs object); `ApiError` accepts both. Confirm in the login turn.
+- Server-side revocation on sign-out: sign-out is local only until `auth/logout/` is bound, so the refresh token stays valid on the server until it expires.
+
+**Deviations (prompt vs schema):**
+- `User` object uses `userId`, not `id` (also has `isActive`, `lastLogin`, `createdAt`, `updatedAt`).
+- 4xx error bodies use `message: "Authentication Error"` for 401s (not the per-case text); field to display is the `error` list.
+
+**Behaviour change to be aware of:** every route except `/login` now requires a session, and sign-in is not wired yet, so the app cannot be entered until `auth/login/` is bound (next step).
+
+**Proposed commit:** `feat(auth): add API client, session store, route guard and dev proxy`

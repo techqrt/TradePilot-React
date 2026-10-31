@@ -1,0 +1,89 @@
+# TradePilot UI binding: Project Memory
+
+Source of truth for the full rules: `MASTER_PROMPT_frontend_binding.md` (same directory).
+
+## Protocol
+1. **Before every task:** read this file, then state in one sentence the active constraint being respected.
+2. **Before declaring a task done, without being asked:** update this file with what changed (file paths), new rules or edge cases found, the binding status table, and the immediate next step.
+3. One endpoint (or one screen action) per turn. Never start the next one unasked.
+4. An endpoint is BOUND only after a curl smoke test (backend alone) AND a UI smoke test both passed. A passing build is not evidence.
+5. Never modify the backend. Never mock a NEXT endpoint. Never store tokens in `localStorage`, URLs, logs or source.
+
+## Current state
+- Phase: **2 done: `auth/login/` BOUND (2026-10-31).** Foundation + login complete; the app is usable again.
+- BOUND: `auth/login/`. BLOCKED: none. Everything else PENDING.
+- Dev logins for ADMIN, MANAGER, SALES are given by the owner in chat (they changed on 2026-10-31 when the DB was rebuilt). Not stored in the repo; pass through env vars. Ask again if they are not in the chat.
+- Backend reachable at `http://127.0.0.1:8000` (swagger-ui and `/api/schema/` both answered HTTP 200 on 2026-10-30).
+- Project is **not a git repository** (ask before `git init`). `.gitignore` and `.env.example` now exist; no real `.env` exists.
+- Dev logins (ADMIN, MANAGER, SALES) were given by the owner in chat on 2026-10-30. They are deliberately NOT stored in this repo. For smoke scripts pass them via env vars (`TP_ADMIN_EMAIL`/`TP_ADMIN_PASSWORD` etc.) at run time; ask the owner again if the chat history is gone.
+
+## Backend facts
+- Django 5.2 + DRF. Dev base URL `http://127.0.0.1:8000`, all endpoints under `/api/v1/`. Swagger `/api/schema/swagger-ui/`, OpenAPI `/api/schema/`.
+- Request bodies snake_case; response data camelCase.
+- Success: `{status:true, message, data}`. Error: `{status:false, message, error:[...]}`.
+- Codes: 400 validation (see `error`), 401 bad/missing creds (generic), 403 role, 404, 409 conflict, 429 throttled ("try again in a moment"), 500 generic (never show raw text).
+- `X-Request-ID` on every response: log it on failures, never show in UI.
+- JWT bearer. Access ~30 min. Refresh token is single-use and rotates (new pair each refresh, old dies).
+- Pagination: `limit` (max 100), `page`. Legacy dates `DD-MM-YY`, new range filters ISO 8601.
+- Only 5 verification statuses: VERIFIED, USER_PROVIDED, INFERRED, UNVERIFIED, CONFLICTING. No sixth label.
+- Roles: ADMIN, MANAGER, SALES. Login throttled 10/min per address, 5/min per account.
+
+## Binding status
+Availability comes from the prompt; **re-verify against `/api/schema/` at the start of every endpoint task** (schema wins).
+
+| Endpoint | Status | Binding | Screen / control | Evidence |
+|---|---|---|---|---|
+| POST auth/login/ | LIVE | **BOUND** (curl 1-7 + UI 21/21, 2026-10-31) | `#loginFormRoot` in `login.html`, `src/components/LoginForm.jsx` | docs/binding-log.md#2026-10-31-post-authlogin--status-bound-re-run-after-the-database-was-restored |
+| GET auth/me/ | LIVE | PENDING | header user name, role-based menu | |
+| POST auth/refresh/ | LIVE | PENDING | axios interceptor (single flight) | |
+| POST auth/logout/ | LIVE | PENDING | sidebar/header logout link | |
+| POST auth/register/ | LIVE | PENDING | new screen only if a register link is wanted | |
+| PUT auth/user/update_password/ | LIVE | PENDING | `settings.html` | |
+| POST auth/user/create/ | LIVE (ADMIN) | PENDING | `settings.html`, ADMIN only | |
+| companies/company/*, companies/contact/* | NEXT (S9) | n/a | companies, company, contacts, contact-detail, add/new screens | |
+| dictionary/profile/evidence/research gap | NEXT (S10) | n/a | schema, company profile, evidence-review | |
+| notes-actions/note/* | NEXT (S11) | n/a | | |
+| notes-actions/action/* (Follow-ups) | NEXT (S12) | n/a | followups, followup-new, start-followup | |
+| notes-actions/suggestion/* | NEXT (S13) | n/a | | |
+| timeline / engagement | NEXT (S14) | n/a | | |
+| research, import, scoring, dashboard aggregation | LATER | n/a | stay on demo data, badge "Demo data" | |
+
+## Decisions
+- Token storage: **DECIDED.** Access token in memory only; refresh token in `sessionStorage` key `tp_refresh`; nothing in `localStorage`. Consequence: a reload loses the access token and the app silently exchanges the refresh token (`restoreSession`).
+- Proxy vs CORS: **DECIDED.** Vite dev proxy `/api` -> `DEV_API_PROXY_TARGET` (default `http://127.0.0.1:8000`); browser base URL `VITE_API_BASE_URL` (default `/api/v1`). No backend CORS change needed in dev.
+- Dev accounts: **PROVIDED** by owner (3 roles), kept out of the repo (see Current state). Never hard-code.
+- Package manager: npm (`package-lock.json` present).
+
+## Patterns and gotchas (observed in the code, 2026-10-30)
+- Stack: React 18.3, Vite 5, react-router-dom 6, Bootstrap 5, axios 1.13, react-hook-form 7, yup 1.4, `@hookform/resolvers`. Also installed: `axios-mock-adapter` (do not use to fake NEXT endpoints), `playwright` (usable for browser smoke tests).
+- Screens are 38 static HTML fragments in `src/page-content/*.html`, imported `?raw` by `src/pageMarkup.js`, injected via `dangerouslySetInnerHTML` (`PageView`, `LoginPage`, shell in `src/shell.js`). Interaction is DOM event delegation inside `AppShell` in `src/App.jsx`. They are not React components.
+- `src/routes.js` is a generated flat list of 38 `{path,name,title}`; `App.jsx` maps each to `/${name}`. `*` and `/` redirect to `/dashboard`.
+- **There is no route guard.** `tp_auth` is only written (`App.jsx:20`) and removed (`App.jsx:62`, `reference-html/js/common.js`); nothing in `src/` redirects an unauthenticated user. Every route is open today.
+- **Login is fake.** `LoginPage` submit handler sets `tp_auth=1` and navigates to `/dashboard`. `login.html` ships prefilled `admin@tradepilot.local` / `admin123` plus a "Demo:" hint. Both must go when `auth/login/` is bound.
+- Logout today = clicking any `a[href="login.html"]`, which removes `tp_auth` (`App.jsx:62`).
+- `App.jsx` also holds hard-coded demo data (`schemaGroups`, `buildCompanyProfile` with "Westfield Home", "246 shipments", `initScoringQueue` generating 250 fake records into `localStorage.tanshuOpportunityRecords`). These write API-unrelated data to `localStorage`; leave until their slice is bound, mark as Demo data.
+- Other `localStorage` keys in use: `tp_color`, `tp_scale`, `tanshuOpportunityRecords`, `tp_auth`.
+- API strings must never be injected via `dangerouslySetInnerHTML`; the existing template-string renderers (`buildSchema`, `initScoringQueue`) interpolate unescaped. Do not reuse that pattern for API data.
+- Duplicated screens: followup-new/start-followup, add-contact/contact-new, add-company/company-new, add-prospect/prospect-new, add-deal/opportunity-new. Bind one contract per concept.
+- `vite.config.js` has only the react plugin: no proxy yet. No `.env.example`, no `docs/` directory yet.
+- Scripts: `npm run dev | build | lint | preview`. Baseline lint had 14 errors, all in legacy `reference-html/`; that folder is now in the eslint `ignores`. Lint and build both pass (2026-10-30).
+- **API client rules** (`src/api/client.js`): use `api.get/post/...` from there. Success resolves to `{data, message, ...rest}` (envelope unwrapped, `status` dropped). Failure always rejects `ApiError {status, message, errors[], fieldErrors{}, requestId, method, url}`. Pass `{ skipAuth: true }` as axios config on login, refresh and register (no bearer, no refresh-and-retry). 401 on other calls: one single-flight `auth/refresh/`, one retry, else `clearSession()`. 5xx and 429 show fixed generic messages, never server text.
+- **Session** (`src/auth/session.js`): `setTokens({accessToken, refreshToken})`, `setUser(user)`, `clearSession()`, `getAccessToken()`, `useSession()` returns `{status: 'restoring'|'authenticated'|'anonymous', user}`. Guard is `src/auth/RequireAuth.jsx`, applied in `RoutedPage` in `App.jsx`; `/login` is public and redirects away when authenticated.
+- **Backend error shapes (observed):** 400 `error` = `[ {field: [msgs]} ]` (a list holding one field map); `splitErrorDetail` in `client.js` turns it into `ApiError.fieldErrors`. 401 `error` = `["Invalid credentials"]`, `message` = "Authentication Error". 429 has a `Retry-After` header. A backend 500 currently leaks raw exception text in `error`; the UI never shows it (verified).
+- **Login throttle counts every POST** (400s included) per address: ~5 calls/min in practice. Leave 60+ s between smoke runs (`START_DELAY_MS=65000`). Probe the throttle with a throwaway email, never a real account.
+- **Form pattern for static screens:** put `<div id="...Root">` in the HTML fragment, render the React form with `createPortal` into it from the page component (see `LoginPage`). Server field errors go to `setError`, anything else to `ApiErrorAlert`. 401 on login shows one fixed text ("Invalid email or password.").
+- Smoke scripts live in `docs/smoke/` (`login-curl.sh`, `login-ui-smoke.cjs`, `foundation-smoke.cjs`); credentials only via env vars. Playwright race to avoid: wait ~500 ms after navigation before reading the captured response list.
+- Logging: use `src/api/logger.js` only (prints status, message, requestId, method, url; nothing else).
+- Sign out = any `a[href="login.html"]` click, handled in `App.jsx` AppShell, now calls `clearSession()` (local only until `auth/logout/` is bound).
+- Header user name ("Aakash Srivastava / Administrator") and avatar "AS" in `src/shell.js` are still hard-coded demo; bind in the `auth/me/` step. Same for sidebar counts (128, 12).
+- Schema deviations found: `User` has `userId` (not `id`), plus `isActive`, `lastLogin`, `createdAt`, `updatedAt`. 401 `message` is the generic "Authentication Error"; details are in `error[]`.
+- Smoke-test tooling: Playwright works (browsers installed). Keep throwaway scripts in the scratchpad, import via `createRequire('<project>/package.json')`. Filter API calls by `/api/v1/` (a bare `/api/` also matches `/src/api/*.js` in dev).
+
+## Change log (newest first)
+- 2026-10-31: **auth/login/ BOUND.** After the DB restore all UI checks passed. Added to `src/App.jsx` `LoginPage`: it restores a surviving refresh token (with `LoadingState`) instead of showing the form. `docs/smoke/login-ui-smoke.cjs` updated (restore check, listener-race waits).
+- 2026-10-30: **auth/login/ (blocked at the end).** New `src/api/auth.js`, `src/components/{LoginForm,ApiErrorAlert}.jsx`, `docs/smoke/*`. Changed `src/api/client.js` (400 `error` parsing), `src/page-content/login.html` (prefilled credentials and Demo hint removed, form now `#loginFormRoot`), `src/App.jsx` (`LoginPage` portal + redirect to `from`), `eslint.config.js` (ignore `docs`).
+- 2026-10-30: **Foundation.** Added `src/api/client.js`, `src/api/logger.js`, `src/auth/session.js`, `src/auth/restore.js`, `src/auth/RequireAuth.jsx`, `src/components/LoadingState.jsx`, `.gitignore`, `.env.example`, `docs/binding-log.md`. Changed `vite.config.js` (proxy), `eslint.config.js` (ignore `reference-html`), `src/App.jsx` (guard on `RoutedPage`, `tp_auth` removed, login submit no longer fakes a session, sign-out calls `clearSession`). Evidence: `docs/binding-log.md#2026-10-30-foundation-no-endpoint-bound`.
+- 2026-10-30: created `CLAUDE.md` (turn 1). Read-only inspection otherwise; no source files changed.
+
+## Immediate next step
+Owner names the next endpoint. Recommended: `auth/me/` (replace the hard-coded header name "Aakash Srivastava / Administrator" and avatar "AS" in `src/shell.js`, role-based menu visibility, unknown role = least access; the user object is already in the session from login, `useSession().user`). Then `auth/refresh/` (rotation, retry after 401, old token dies), `auth/logout/` (server-side revoke on sign out), `auth/register/`, `update_password/` + `user/create/`. Keep leaving 60+ s between login smoke runs.

@@ -1,0 +1,63 @@
+import { useSyncExternalStore } from 'react';
+
+// Token storage decision: the access token lives in memory only; the refresh token lives in
+// sessionStorage (tab-scoped, cleared when the tab closes). Nothing goes to localStorage,
+// because screens are injected with dangerouslySetInnerHTML and an XSS bug could read it.
+const REFRESH_KEY = 'tp_refresh';
+
+// status: 'restoring' (refresh token found, not yet exchanged) | 'authenticated' | 'anonymous'
+let accessToken = null;
+let user = null;
+let snapshot = { status: 'anonymous', user: null };
+const listeners = new Set();
+
+function readRefreshToken() {
+  try { return window.sessionStorage.getItem(REFRESH_KEY); } catch { return null; }
+}
+
+function writeRefreshToken(token) {
+  try {
+    if (token) window.sessionStorage.setItem(REFRESH_KEY, token);
+    else window.sessionStorage.removeItem(REFRESH_KEY);
+  } catch { /* storage blocked: the session then lasts until reload */ }
+}
+
+function publish(status) {
+  snapshot = { status, user };
+  listeners.forEach((listener) => listener());
+}
+
+snapshot = { status: readRefreshToken() ? 'restoring' : 'anonymous', user: null };
+
+export const getAccessToken = () => accessToken;
+export const getRefreshToken = readRefreshToken;
+
+// Accepts the TokenPair fields the API returns (camelCase). Rotating refresh tokens means the
+// stored one must be replaced every time.
+export function setTokens({ accessToken: access, refreshToken: refresh }) {
+  accessToken = access;
+  writeRefreshToken(refresh);
+  publish('authenticated');
+}
+
+export function setUser(nextUser) {
+  user = nextUser || null;
+  publish(snapshot.status);
+}
+
+export function clearSession() {
+  accessToken = null;
+  user = null;
+  writeRefreshToken(null);
+  publish('anonymous');
+}
+
+const subscribe = (listener) => {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+};
+const getSnapshot = () => snapshot;
+
+export function useSession() {
+  return useSyncExternalStore(subscribe, getSnapshot);
+}

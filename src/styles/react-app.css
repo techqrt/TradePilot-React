@@ -1,0 +1,18 @@
+:root { font-size: 16px; }
+html, body, #root { min-height: 100%; margin: 0; }
+body { font-size: 1rem; }
+.react-app-shell { min-height: 100vh; }
+.react-app-shell .main { min-width: 0; }
+.react-app-shell .page { min-height: calc(100vh - 72px); }
+.react-app-shell .sidebar a { cursor: pointer; }
+.react-app-shell .sidebar .side-link.active { color: var(--brand, #0866a5); }
+.react-app-shell .topbar { z-index: 10; }
+.login-page { min-height: 100vh; font-size: 1rem; }
+.login-page .login-screen { min-height: 100vh; }
+.login-page .login-card-wrap { min-width: 0; }
+#toast { position: fixed; z-index: 1200; left: 24px; bottom: 24px; opacity: 0; visibility: hidden; transform: translateY(8px); transition: opacity .2s ease, transform .2s ease, visibility .2s; pointer-events: none; }
+#toast.show { opacity: 1; visibility: visible; transform: translateY(0); }
+.react-app-shell .table-responsive { max-width: 100%; }
+.react-app-shell img { max-width: 100%; }
+@media (max-width: 767px) { .react-app-shell .page { min-height: calc(100vh - 62px); } }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
