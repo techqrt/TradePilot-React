@@ -138,7 +138,7 @@ export default function ContactsPanel() {
                     return (
                       <tr key={contact.contactId}>
                         <td>
-                          <b>{contact.fullName || UNKNOWN}</b>
+                          <Link to={`/contact-detail?id=${contact.contactId}`}><b>{contact.fullName || UNKNOWN}</b></Link>
                           <small>{contact.jobTitle || UNKNOWN}</small>
                           {contact.linkedinUrl && <small><LinkedInLink value={contact.linkedinUrl} /></small>}
                         </td>

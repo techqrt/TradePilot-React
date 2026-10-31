@@ -25,3 +25,11 @@ export async function fetchContacts(
   const { data } = await api.get('companies/contact/get_all/', { params, signal });
   return data;
 }
+
+// GET companies/contact/get/?contact_id=<n> -> Contact (see fetchContacts for the fields).
+// 404 "Contact not found" covers an id that never existed, a deactivated contact and a contact of a
+// deactivated company. contact_id must be a positive integer (400 otherwise).
+export async function fetchContact(contactId, { signal } = {}) {
+  const { data } = await api.get('companies/contact/get/', { params: { contact_id: contactId }, signal });
+  return data;
+}

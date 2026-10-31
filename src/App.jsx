@@ -13,6 +13,7 @@ import ChangePasswordCard from './components/ChangePasswordCard.jsx';
 import CompaniesPanel from './components/CompaniesPanel.jsx';
 import CompanyContactsCard from './components/CompanyContactsCard.jsx';
 import CompanyHeader from './components/CompanyHeader.jsx';
+import ContactDetail from './components/ContactDetail.jsx';
 import ContactsPanel from './components/ContactsPanel.jsx';
 import CreateUserCard from './components/CreateUserCard.jsx';
 import LoginForm from './components/LoginForm.jsx';
@@ -194,6 +195,7 @@ const pagePanels = {
     { rootId: 'companyContactsRoot', Component: CompanyContactsCard },
   ],
   contacts: [{ rootId: 'contactsRoot', Component: ContactsPanel }],
+  'contact-detail': [{ rootId: 'contactDetailRoot', Component: ContactDetail }],
 };
 
 function PageView({ name }) {

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import axios from 'axios';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { fetchContacts } from '../api/contacts.js';
 import { UNKNOWN, initials } from '../format/company.js';
 import { BUYING_ROLE, label } from '../format/contact.js';
@@ -68,7 +68,7 @@ export default function CompanyContactsCard() {
                 <div key={contact.contactId} className="d-flex gap-2 align-items-start py-3 border-bottom" data-contact-id={contact.contactId}>
                   <span className="avatar" aria-hidden="true">{initials(contact.fullName)}</span>
                   <div style={{ minWidth: 0 }}>
-                    <b>{contact.fullName || UNKNOWN}</b>
+                    <Link to={`/contact-detail?id=${contact.contactId}`}><b>{contact.fullName || UNKNOWN}</b></Link>
                     <small className="d-block text-secondary">{role || UNKNOWN}</small>
                     <div className="small" style={{ overflowWrap: 'anywhere' }}>
                       <EmailLink value={contact.email} />

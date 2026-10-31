@@ -2,6 +2,46 @@
 
 Evidence for each binding step. Newest first.
 
+## 2026-11-01: GET companies/contact/get/ — status: BOUND (the contact-detail screen)
+
+**Scope:** the `contact-detail` screen (`/contact-detail?id=<contactId>`). Read-only; **no test data was created** (it reads the owner-kept contacts 1 to 12).
+
+**Step 1, schema (re-fetched, YAML at `/api/schema/`):** `GET /api/v1/companies/contact/get/`, required `contact_id` (integer), optional `values` (comma-separated fields), bearer, answers 200/400/401/403/404/409, body `ContactResponse` -> `Contact` (22 fields, same as the list). **The schema now has 45 paths** (43 yesterday): the two new ones are `notes-actions/engagement/get` and `notes-actions/timeline/get_all`. Not verified, not bound.
+
+**Step 4, backend (`docs/smoke/contact-get-curl.sh`, 20 GET requests, ADMIN/MANAGER/SALES):**
+- No token 401; garbage bearer 401 (nested `{detail, code, messages}`); `contact_id` missing 400 `This field is required.`; `abc`, `1.5`, `1 OR 1=1` 400 `A valid integer is required.`; `0` and `-1` 400 `Ensure this value is greater than or equal to 1.`
+- `99999999999999999999` (huge) and `999999` (never existed): clean 404 `Contact not found` for all three roles.
+- `values=nonsense` is validated BEFORE the lookup (400 `Unsupported column name: nonsense` even for a missing contact). `values=contactId,fullName` returns just those two fields.
+- `contact_id` repeated: the LAST value wins (`?contact_id=999999&contact_id=1` returned contact 1). The screen only ever sends one.
+- Contact 4 (the one with `<b>bold</b>` in its name, `jobTitle`/`influenceLevel`/`linkedinUrl` null): 200 for ADMIN, MANAGER and SALES, identical.
+- **Not testable without writing data:** a contact that is deactivated, and a contact whose company is deactivated (the schema says it answers 404). The kept data is active on purpose.
+
+**Step 6, UI (`docs/smoke/contact-detail-ui-smoke.cjs`, own dev server on 5174): 27 of 27 passed** (one earlier failure was a wrong selector in MY test: the scoped notice is nested, so `.page > .alert-warning` found none; the app was right and the check now counts `.page .alert-warning` = 1).
+- REAL, all 12 kept contacts compared field by field with a direct API call: name, "title · company" (company is a link to `/company?id=14`), status badge ("User-provided"), `mailto:` (or "Unknown" when there is no email: contacts 5 and 10), phone (or "Unknown": 3, 6, 9, 12), safe LinkedIn link with `rel="noopener noreferrer"` (or "Unknown"), preferred channel, seniority, department, buying role, influence, data origin ("User entered"), external reference, confidence ("Unknown"), last verified ("Unknown"), added and updated dates, Do-not-contact. For the two flagged contacts (3 and 8): red "Do not contact" badge, a red note, and a DISABLED "Start follow-up" button; the others have an active link to `/followup-new`. Edit is disabled for all (not connected).
+- REAL: one request per open, `contact/get?contact_id=<n>` and nothing else, with a bearer token (after a full reload the session is restored first). `<b>bold</b>` in a name is shown as text. Switching to another contact refetches.
+- REAL links, both ways: the company name in the hero opens that company; a name in the company page's Contacts card and a name in the Contacts list both open that contact's detail; the "Contacts" back link returns to the list.
+- REAL not found / invalid: `id=999999` shows "This contact was not found..." with a back button, no red alert, timeline hidden. `abc`, `0`, `1.5`, the 20-digit id, `1 OR 1=1` and no id each show a message and send NO request.
+- SIM (a stand-in for contact/get only; proves UI logic, not the server): a 500 shows a generic error with "Try again" and "Back to contacts", raw server text never appears, the timeline sample stays hidden, and "Try again" recovers to the real contact; unreachable server friendly message; "Loading contact…"; a hostile name/company are text, a stored `javascript:` LinkedIn URL is plain text with no link and no script ran; unrecognised enum values and an unrecognised status read "Unknown" (no sixth label); a non-email stays plain text; a missing company reads "Unknown" without a link; CONFLICTING reads "Conflicting"; a numeric confidence shows as a bare number.
+- REAL: SALES sees the same contact. The console never printed a password or token.
+- Regression: `contacts-list-ui` 18/18, `company-contacts-ui` 24/24, `company-detail-ui` 20/20 (the first two now cover the new name links implicitly: their selectors still match).
+
+**Design decisions:**
+- The screen is PARTLY bound and listed in `BOUND_PAGES` like `company`: the engagement timeline is still sample data (James Davis's three events). It sits in `#contactDemoSections`, hidden until a contact loads, under a scoped notice ("The engagement timeline below is a sample..."). It goes away when `notes-actions/timeline` / `engagement` are bound.
+- The sample hero (the "DECISION MAKER" label, "VP Procurement · Westfield Home · United States", the sample email/phone) is gone. The API has no country for a contact, so none is shown. The eyebrow reads "CONTACT" because a role label would be a guess.
+- Three real cards instead of one: Contact details, Role, Record. Every field the API returns is shown; none is invented.
+- **"Start follow-up" is disabled for a Do-not-contact person.** It still goes to the demo follow-up screen for everyone else (that screen is sample data and does not carry the contact yet).
+- A stored LinkedIn value that is not an http(s) URL is shown as plain text, never as a link.
+
+**Not verified:**
+- A contact in a deactivated company and a deactivated contact (need a write), and the 403/409 the schema lists (the API never returned them).
+- The other four verification statuses, a real `confidence` value and `lastVerifiedAt` on real data (the API cannot create them yet).
+- A contact with every field set to its longest value, and the mobile layout of the hero and cards.
+- `values` is not used by the screen (it always needs the whole contact).
+
+**Changed:** new `src/components/ContactDetail.jsx`, `docs/smoke/contact-get-curl.sh`, `docs/smoke/contact-detail-ui-smoke.cjs`; `src/api/contacts.js` (`fetchContact`), `src/page-content/contact-detail.html`, `src/App.jsx` (`contact-detail` panel), `src/boundPages.js`, `src/components/ContactsPanel.jsx` and `src/components/CompanyContactsCard.jsx` (names link to the detail).
+**Checks:** `npm run lint` exit 0, `npm run build` exit 0, secret scan clean.
+**Proposed commit:** `feat(contacts): bind the contact detail to companies/contact/get/`
+
 ## 2026-11-01: company page "Contacts" card — second screen on GET companies/contact/get_all/ (company_id) — status: BOUND
 
 **Scope:** the SAME endpoint as the Contacts list, called with `company_id`, for one card on the company page. No new API code except passing `companyId`; no new backend behaviour; **no new test data was created** (it reads the owner-kept company 14 and its 12 contacts).
