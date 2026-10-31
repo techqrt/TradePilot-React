@@ -6,7 +6,9 @@ import { sidebarMarkup, overlayMarkup, headerMarkup } from './shell.js';
 import { pageRoutes } from './routes.js';
 import RequireAuth from './auth/RequireAuth.jsx';
 import { clearSession, useSession } from './auth/session.js';
+import { canSeePage } from './auth/permissions.js';
 import LoginForm from './components/LoginForm.jsx';
+import UserChip from './components/UserChip.jsx';
 import LoadingState from './components/LoadingState.jsx';
 import { restoreSession } from './auth/restore.js';
 
@@ -44,6 +46,33 @@ function AppShell({ children }) {
   const navigate = useNavigate();
   const location = useLocation();
   const shellRef = useRef(null);
+  const { user } = useSession();
+  const [userRoot, setUserRoot] = useState(null);
+  const role = user?.role;
+
+  // The header and sidebar stay static markup; the user chip is a React component mounted into it.
+  useEffect(() => {
+    setUserRoot(shellRef.current?.querySelector('#headerUserRoot') || null);
+  }, []);
+
+  // Menu visibility by role. Unknown or missing role gets the least access (see permissions.js).
+  useEffect(() => {
+    const root = shellRef.current;
+    if (!root) return;
+    root.querySelectorAll('.sidebar .side-link[href]').forEach((link) => {
+      const page = (link.getAttribute('href') || '').split('/').pop().replace(/\.html$/, '');
+      link.classList.toggle('d-none', page !== 'login' && !canSeePage(role, page));
+    });
+    root.querySelectorAll('.sidebar-scroll .nav-title').forEach((title) => {
+      let node = title.nextElementSibling;
+      let visible = false;
+      while (node && !node.classList.contains('nav-title')) {
+        if (node.classList.contains('side-link') && !node.classList.contains('d-none')) visible = true;
+        node = node.nextElementSibling;
+      }
+      title.classList.toggle('d-none', !visible);
+    });
+  }, [role]);
 
   useEffect(() => {
     const root = shellRef.current;
@@ -133,6 +162,7 @@ function AppShell({ children }) {
       <div dangerouslySetInnerHTML={{ __html: sidebarMarkup + overlayMarkup }} />
       <main className="main">
         <div dangerouslySetInnerHTML={{ __html: headerMarkup }} />
+        {userRoot && createPortal(<UserChip />, userRoot)}
         {children}
       </main>
       <div className="toast bg-dark text-white px-3 py-2 rounded small" id="toast" role="status" />

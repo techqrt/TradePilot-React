@@ -10,8 +10,8 @@ Source of truth for the full rules: `MASTER_PROMPT_frontend_binding.md` (same di
 5. Never modify the backend. Never mock a NEXT endpoint. Never store tokens in `localStorage`, URLs, logs or source.
 
 ## Current state
-- Phase: **2 done: `auth/login/` BOUND (2026-10-31).** Foundation + login complete; the app is usable again.
-- BOUND: `auth/login/`. BLOCKED: none. Everything else PENDING.
+- Phase: **3 done: `auth/login/` and `auth/me/` BOUND (2026-10-31).** Foundation, login, current user complete.
+- BOUND: `auth/login/`, `auth/me/`. BLOCKED: none. Everything else PENDING (`refresh` exercised in passing only).
 - Dev logins for ADMIN, MANAGER, SALES are given by the owner in chat (they changed on 2026-10-31 when the DB was rebuilt). Not stored in the repo; pass through env vars. Ask again if they are not in the chat.
 - Backend reachable at `http://127.0.0.1:8000` (swagger-ui and `/api/schema/` both answered HTTP 200 on 2026-10-30).
 - Project is **not a git repository** (ask before `git init`). `.gitignore` and `.env.example` now exist; no real `.env` exists.
@@ -34,7 +34,7 @@ Availability comes from the prompt; **re-verify against `/api/schema/` at the st
 | Endpoint | Status | Binding | Screen / control | Evidence |
 |---|---|---|---|---|
 | POST auth/login/ | LIVE | **BOUND** (curl 1-7 + UI 21/21, 2026-10-31) | `#loginFormRoot` in `login.html`, `src/components/LoginForm.jsx` | docs/binding-log.md#2026-10-31-post-authlogin--status-bound-re-run-after-the-database-was-restored |
-| GET auth/me/ | LIVE | PENDING | header user name, role-based menu | |
+| GET auth/me/ | LIVE | **BOUND** (curl 1-8 + UI 17/17, 2026-10-31) | header `UserChip` (`#headerUserRoot` in `shell.js`), sidebar visibility in `AppShell` | docs/binding-log.md#2026-10-31-get-authme--status-bound |
 | POST auth/refresh/ | LIVE | PENDING | axios interceptor (single flight) | |
 | POST auth/logout/ | LIVE | PENDING | sidebar/header logout link | |
 | POST auth/register/ | LIVE | PENDING | new screen only if a register link is wanted | |
@@ -72,18 +72,23 @@ Availability comes from the prompt; **re-verify against `/api/schema/` at the st
 - **Backend error shapes (observed):** 400 `error` = `[ {field: [msgs]} ]` (a list holding one field map); `splitErrorDetail` in `client.js` turns it into `ApiError.fieldErrors`. 401 `error` = `["Invalid credentials"]`, `message` = "Authentication Error". 429 has a `Retry-After` header. A backend 500 currently leaks raw exception text in `error`; the UI never shows it (verified).
 - **Login throttle counts every POST** (400s included) per address: ~5 calls/min in practice. Leave 60+ s between smoke runs (`START_DELAY_MS=65000`). Probe the throttle with a throwaway email, never a real account.
 - **Form pattern for static screens:** put `<div id="...Root">` in the HTML fragment, render the React form with `createPortal` into it from the page component (see `LoginPage`). Server field errors go to `setError`, anything else to `ApiErrorAlert`. 401 on login shows one fixed text ("Invalid email or password.").
+- **Before any UI smoke run:** check `ps aux | grep vite` and the Vite log. A stale server on 5173 makes a new `npm run dev --strictPort` fail silently and tests then hit old, hot-reloaded modules (`?t=` URLs break dynamic `import('/src/…')`). Stop with `pkill -f "node_modules/.bin/vite"`.
+- A 401 for a bad token has `error: [{detail, code, messages}]`; `splitErrorDetail` keeps only `detail` as a string.
 - Smoke scripts live in `docs/smoke/` (`login-curl.sh`, `login-ui-smoke.cjs`, `foundation-smoke.cjs`); credentials only via env vars. Playwright race to avoid: wait ~500 ms after navigation before reading the captured response list.
 - Logging: use `src/api/logger.js` only (prints status, message, requestId, method, url; nothing else).
 - Sign out = any `a[href="login.html"]` click, handled in `App.jsx` AppShell, now calls `clearSession()` (local only until `auth/logout/` is bound).
-- Header user name ("Aakash Srivastava / Administrator") and avatar "AS" in `src/shell.js` are still hard-coded demo; bind in the `auth/me/` step. Same for sidebar counts (128, 12).
+- Header user is now live (`UserChip`). Still demo: sidebar workspace badge "AS", sidebar counts (128, 12), the dashboard greeting "Good morning, Aakash" and "Aakash" owner columns in companies, followups, company-new, followup-new, add-deal, opportunity-new. The "Demo data" badge for unbound screens is not built yet.
+- **Current user flow:** login puts `user` in the session (`setUser`, not yet confirmed); `UserChip` calls `loadCurrentUser()` (single-flight `auth/me/`) whenever `userLoaded` is false and `setCurrentUser` marks it confirmed. After a reload the user is null until `/me` answers (chip "Loading…", menu at least access). A failed `/me` shows "Profile unavailable".
+- **Permissions** live in `src/auth/permissions.js` (`roleLabel`, `canSeePage`). Known roles (ADMIN, MANAGER, SALES) see every page for now; an unknown or missing role sees only Overview (`dashboard`) + Sign out. Cosmetic only: routes are not blocked, the backend's 403 is the real control.
 - Schema deviations found: `User` has `userId` (not `id`), plus `isActive`, `lastLogin`, `createdAt`, `updatedAt`. 401 `message` is the generic "Authentication Error"; details are in `error[]`.
 - Smoke-test tooling: Playwright works (browsers installed). Keep throwaway scripts in the scratchpad, import via `createRequire('<project>/package.json')`. Filter API calls by `/api/v1/` (a bare `/api/` also matches `/src/api/*.js` in dev).
 
 ## Change log (newest first)
+- 2026-10-31: **auth/me/ BOUND.** New `src/auth/currentUser.js`, `src/auth/permissions.js`, `src/components/UserChip.jsx`, `docs/smoke/me-curl.sh`, `docs/smoke/me-ui-smoke.cjs`. Changed `src/api/auth.js`, `src/api/client.js`, `src/auth/session.js`, `src/shell.js`, `src/App.jsx`.
 - 2026-10-31: **auth/login/ BOUND.** After the DB restore all UI checks passed. Added to `src/App.jsx` `LoginPage`: it restores a surviving refresh token (with `LoadingState`) instead of showing the form. `docs/smoke/login-ui-smoke.cjs` updated (restore check, listener-race waits).
 - 2026-10-30: **auth/login/ (blocked at the end).** New `src/api/auth.js`, `src/components/{LoginForm,ApiErrorAlert}.jsx`, `docs/smoke/*`. Changed `src/api/client.js` (400 `error` parsing), `src/page-content/login.html` (prefilled credentials and Demo hint removed, form now `#loginFormRoot`), `src/App.jsx` (`LoginPage` portal + redirect to `from`), `eslint.config.js` (ignore `docs`).
 - 2026-10-30: **Foundation.** Added `src/api/client.js`, `src/api/logger.js`, `src/auth/session.js`, `src/auth/restore.js`, `src/auth/RequireAuth.jsx`, `src/components/LoadingState.jsx`, `.gitignore`, `.env.example`, `docs/binding-log.md`. Changed `vite.config.js` (proxy), `eslint.config.js` (ignore `reference-html`), `src/App.jsx` (guard on `RoutedPage`, `tp_auth` removed, login submit no longer fakes a session, sign-out calls `clearSession`). Evidence: `docs/binding-log.md#2026-10-30-foundation-no-endpoint-bound`.
 - 2026-10-30: created `CLAUDE.md` (turn 1). Read-only inspection otherwise; no source files changed.
 
 ## Immediate next step
-Owner names the next endpoint. Recommended: `auth/me/` (replace the hard-coded header name "Aakash Srivastava / Administrator" and avatar "AS" in `src/shell.js`, role-based menu visibility, unknown role = least access; the user object is already in the session from login, `useSession().user`). Then `auth/refresh/` (rotation, retry after 401, old token dies), `auth/logout/` (server-side revoke on sign out), `auth/register/`, `update_password/` + `user/create/`. Keep leaving 60+ s between login smoke runs.
+Owner names the next endpoint. Recommended: `auth/refresh/` (sign-off turn: rotation with a valid token, retry of the original request after a 401, old refresh token dies, 401 on a reused token sends the user to login; the client code already exists in `src/api/client.js` and `src/auth/restore.js`). Then `auth/logout/` (revoke on sign out), `auth/register/`, `update_password/` + `user/create/`. Optional small step before the NEXT slices: the "Demo data" badge for unbound screens and removing "Aakash" from the dashboard greeting. Keep 60+ s between login smoke runs.

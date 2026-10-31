@@ -6,9 +6,12 @@ import { useSyncExternalStore } from 'react';
 const REFRESH_KEY = 'tp_refresh';
 
 // status: 'restoring' (refresh token found, not yet exchanged) | 'authenticated' | 'anonymous'
+// userLoaded: true once auth/me/ has confirmed the user for this session. The user returned by
+// login is shown straight away, but auth/me/ stays the source of truth.
 let accessToken = null;
 let user = null;
-let snapshot = { status: 'anonymous', user: null };
+let userLoaded = false;
+let snapshot = { status: 'anonymous', user: null, userLoaded: false };
 const listeners = new Set();
 
 function readRefreshToken() {
@@ -23,11 +26,11 @@ function writeRefreshToken(token) {
 }
 
 function publish(status) {
-  snapshot = { status, user };
+  snapshot = { status, user, userLoaded };
   listeners.forEach((listener) => listener());
 }
 
-snapshot = { status: readRefreshToken() ? 'restoring' : 'anonymous', user: null };
+snapshot = { status: readRefreshToken() ? 'restoring' : 'anonymous', user: null, userLoaded: false };
 
 export const getAccessToken = () => accessToken;
 export const getRefreshToken = readRefreshToken;
@@ -40,14 +43,23 @@ export function setTokens({ accessToken: access, refreshToken: refresh }) {
   publish('authenticated');
 }
 
+// User from the login response: shown immediately, not yet confirmed by auth/me/.
 export function setUser(nextUser) {
   user = nextUser || null;
+  publish(snapshot.status);
+}
+
+// User from auth/me/: confirmed for this session.
+export function setCurrentUser(nextUser) {
+  user = nextUser || null;
+  userLoaded = true;
   publish(snapshot.status);
 }
 
 export function clearSession() {
   accessToken = null;
   user = null;
+  userLoaded = false;
   writeRefreshToken(null);
   publish('anonymous');
 }

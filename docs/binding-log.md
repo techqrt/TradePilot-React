@@ -2,6 +2,51 @@
 
 Evidence for each binding step. Newest first.
 
+## 2026-10-31: GET auth/me/ — status: BOUND
+
+**Schema (re-fetched):** `GET /api/v1/auth/me/`, bearer required, optional query `values` (comma-separated fields), returns `User` `{userId, email, name, role, isActive, lastLogin, createdAt, updatedAt}`. The UI does not use `values`.
+
+**Step 4, backend only (`docs/smoke/me-curl.sh`, tokens never printed):**
+| # | Case | Status | Body |
+|---|---|---|---|
+| 1 | ADMIN token | 200 | `{"status":true,"message":"User fetched","data":{"userId":1,"email":"admin@tradepilot.local","name":"Admin","role":"ADMIN",…}}` |
+| 2 | SALES token | 200 | same shape, `userId 3`, `name "Sales"`, `role "SALES"` |
+| 3 | `?values=email,role` | 200 | `data` holds only `email` and `role` |
+| 4 | `?values=nonsense` | 400 | `error:["Unsupported column name: nonsense"]` |
+| 5 | no token | 401 | `error:["Authentication credentials were not provided."]`, `WWW-Authenticate: Bearer realm="api"` |
+| 6 | garbage bearer | 401 | `error:[{"detail":"Given token not valid for any token type","code":"token_not_valid","messages":[{…}]}]` |
+| 7 | `Authorization: Token <valid>` | 401 | "credentials were not provided" |
+| 8 | refresh token used as bearer | 401 | same nested shape, message "Token has wrong type" |
+No 403/404/409 cases exist for this endpoint (no role rule, always the caller's own record).
+
+**Step 6, UI (`docs/smoke/me-ui-smoke.cjs`, Playwright on a fresh `npm run dev`): 17 of 17 passed.**
+- ADMIN login: header shows "A / Admin / Administrator" (no more "Aakash Srivastava"); exactly ONE `GET /api/v1/auth/me/` with bearer, no body, no query; chip equals the response; `sessionStorage` holds only `tp_refresh`, `localStorage` empty.
+- Navigating to another page does not refetch (still one call).
+- Reload: calls go `auth/refresh/` then `auth/me/`, one each, and the chip is filled.
+- SALES login (real): chip "S / Sales / Sales".
+- Menu: ADMIN and SALES see all 14 links (no per-role rules exist yet, see Decisions in CLAUDE.md).
+- Simulated `/me` responses (cannot create such users): role `AUDITOR` -> chip "Unknown role" and the menu shrinks to Overview + Sign out, empty groups hidden; a name of `<img src=x onerror=…>Eve` renders as literal text, no element injected, no script ran; a 500 with a raw DB error -> chip "Profile unavailable", raw text never in the page, the page still renders, menu falls back to least access.
+- Real 401 with a garbage bearer: the `ApiError` carries the clean text "Given token not valid for any token type", no `[object Object]`; two concurrent calls caused exactly ONE refresh and then the session was cleared.
+- Console: no password or token text.
+- Regression: `docs/smoke/login-ui-smoke.cjs` still 21/21 after the shared-code changes.
+
+**Deviations found:**
+- A 401 for a bad token puts a nested object in `error` (`{detail, code, messages}`), not a string. Fixed in `splitErrorDetail` (`src/api/client.js`); only strings are kept now.
+- The login response and `/me` return the same `User` shape, so the user from login is shown at once and `/me` then confirms it.
+
+**Harness lesson (cost me one false alarm):** a stale dev server from an earlier turn still held port 5173, so a "fresh" `npm run dev` silently failed and the tests hit the old server. Its hot-reloaded modules had `?t=` URLs, so dynamic `import('/src/…')` in a test got a second copy of the session module (request sent without bearer). Always check `ps` and the Vite log before testing; stop servers with `pkill -f "node_modules/.bin/vite"`.
+
+**NOT verified / known gaps:**
+- Real accounts with an unrecognised role, or `isActive: false`: simulated or not exercised (will not create users).
+- MANAGER through the UI (same path as ADMIN/SALES).
+- Role-based menu is cosmetic: typing a URL such as `/companies` still opens the page for an unknown role. The backend must answer 403 for real data; add a route-level block when the first role-restricted endpoint lands.
+- Demo text still names "Aakash": the dashboard greeting ("Good morning, Aakash ✦") and owner columns on companies, followups, company-new, followup-new, add-deal, opportunity-new. The sidebar workspace badge still shows "AS" and the sidebar counts (128, 12) are demo. The "Demo data" badge for unbound screens has not been built yet.
+- `auth/refresh/` is exercised in passing (reload and bad-token cases) but not signed off; rotation and retry-after-401 with a valid token still need their own turn.
+
+**Changed:** `src/api/auth.js` (`fetchMe`), `src/api/client.js` (error parsing), `src/auth/session.js` (`setCurrentUser`, `userLoaded`), new `src/auth/currentUser.js` (single-flight `loadCurrentUser`), new `src/auth/permissions.js` (role labels, least-access page set), new `src/components/UserChip.jsx`, `src/shell.js` (hard-coded user replaced by `#headerUserRoot`), `src/App.jsx` (chip portal, role-based menu), `docs/smoke/me-curl.sh`, `docs/smoke/me-ui-smoke.cjs`.
+**Checks:** `npm run lint` exit 0, `npm run build` exit 0, secret scan of tracked and untracked files clean.
+**Proposed commit:** `feat(auth): bind header user and role-based menu to auth/me/`
+
 ## 2026-10-31: POST auth/login/ — status: BOUND (re-run after the database was restored)
 
 Backend restored by the owner; ADMIN curl login returned 200 again (request id `ae16afb7edc84fe19f502d852ec3bfe2`). Re-ran the whole UI script, `docs/smoke/login-ui-smoke.cjs`, with new dev credentials passed through env vars: **21 of 21 assertions passed**, including the four that were blocked on 2026-10-30:

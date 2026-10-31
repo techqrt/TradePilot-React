@@ -24,16 +24,24 @@ export class ApiError extends Error {
   }
 }
 
-// The backend sends `error` as a list. Plain entries are messages (["Invalid credentials"]);
-// a 400 sends field maps inside the list ([{"password": ["This field is required."]}]).
+// The backend sends `error` as a list with three shapes:
+//   plain messages     ["Invalid credentials"]
+//   field maps (400)   [{"password": ["This field is required."]}]
+//   token failures     [{"detail": "Given token not valid…", "code": "token_not_valid", "messages": [{…}]}]
+// Only strings are kept, so nested objects never turn into "[object Object]".
 function splitErrorDetail(detail) {
   const errors = [];
   const fieldErrors = {};
   const items = Array.isArray(detail) ? detail : detail ? [detail] : [];
   items.forEach((item) => {
     if (item && typeof item === 'object') {
+      if (typeof item.detail === 'string') {
+        errors.push(item.detail);
+        return;
+      }
       Object.entries(item).forEach(([field, messages]) => {
-        fieldErrors[field] = [...(fieldErrors[field] || []), ...[].concat(messages).map(String)];
+        const texts = [].concat(messages).filter((text) => typeof text === 'string');
+        if (texts.length) fieldErrors[field] = [...(fieldErrors[field] || []), ...texts];
       });
     } else if (item !== undefined && item !== null) {
       errors.push(String(item));
