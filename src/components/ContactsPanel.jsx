@@ -3,19 +3,15 @@ import axios from 'axios';
 import { Link } from 'react-router-dom';
 import { fetchContacts } from '../api/contacts.js';
 import { UNKNOWN, confidenceLabel, dateLabel } from '../format/company.js';
-import { BUYING_ROLE, DEPARTMENT, EMAIL_SHAPE, FILTERS, SENIORITY, humanize, label, safeUrl } from '../format/contact.js';
+import { BUYING_ROLE, DEPARTMENT, FILTERS, SENIORITY, humanize, label } from '../format/contact.js';
 import ApiErrorAlert from './ApiErrorAlert.jsx';
+import { EmailLink, LinkedInLink } from './ContactFields.jsx';
 import LoadingState from './LoadingState.jsx';
 import { Pager, SortHeader } from './listParts.jsx';
 import StatusBadge from './StatusBadge.jsx';
 
 const PAGE_SIZES = [10, 25, 50, 100];
 const SEARCH_DELAY_MS = 300;
-
-function Email({ value }) {
-  if (!value) return UNKNOWN;
-  return EMAIL_SHAPE.test(value) ? <a href={`mailto:${value}`}>{value}</a> : <span>{value}</span>;
-}
 
 // Contacts list, bound to GET companies/contact/get_all/. It shows only what the API provides.
 export default function ContactsPanel() {
@@ -138,18 +134,17 @@ export default function ContactsPanel() {
                 </thead>
                 <tbody>
                   {rows.map((contact) => {
-                    const linkedin = safeUrl(contact.linkedinUrl);
                     const detail = [label(SENIORITY, contact.seniority), label(DEPARTMENT, contact.department)].filter((text) => text !== UNKNOWN).join(' · ');
                     return (
                       <tr key={contact.contactId}>
                         <td>
                           <b>{contact.fullName || UNKNOWN}</b>
                           <small>{contact.jobTitle || UNKNOWN}</small>
-                          {linkedin && <small><a href={linkedin} target="_blank" rel="noopener noreferrer">LinkedIn</a></small>}
+                          {contact.linkedinUrl && <small><LinkedInLink value={contact.linkedinUrl} /></small>}
                         </td>
                         <td>{contact.companyId ? <Link to={`/company?id=${contact.companyId}`}>{contact.companyName || UNKNOWN}</Link> : UNKNOWN}</td>
                         <td>{label(BUYING_ROLE, contact.buyingRole)}{detail && <small>{detail}</small>}</td>
-                        <td><Email value={contact.email} /></td>
+                        <td><EmailLink value={contact.email} /></td>
                         <td>{contact.phone || UNKNOWN}</td>
                         <td>
                           <StatusBadge status={contact.verificationStatus} />

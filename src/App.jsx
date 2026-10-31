@@ -11,6 +11,7 @@ import { canSeePage } from './auth/permissions.js';
 import { BOUND_PAGES, DEMO_BADGE_HTML } from './boundPages.js';
 import ChangePasswordCard from './components/ChangePasswordCard.jsx';
 import CompaniesPanel from './components/CompaniesPanel.jsx';
+import CompanyContactsCard from './components/CompanyContactsCard.jsx';
 import CompanyHeader from './components/CompanyHeader.jsx';
 import ContactsPanel from './components/ContactsPanel.jsx';
 import CreateUserCard from './components/CreateUserCard.jsx';
@@ -188,7 +189,10 @@ const pagePanels = {
     { rootId: 'createUserRoot', Component: CreateUserCard },
   ],
   companies: [{ rootId: 'companiesRoot', Component: CompaniesPanel }],
-  company: [{ rootId: 'companyHeaderRoot', Component: CompanyHeader }],
+  company: [
+    { rootId: 'companyHeaderRoot', Component: CompanyHeader },
+    { rootId: 'companyContactsRoot', Component: CompanyContactsCard },
+  ],
   contacts: [{ rootId: 'contactsRoot', Component: ContactsPanel }],
 };
 

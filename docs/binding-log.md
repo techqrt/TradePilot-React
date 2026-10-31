@@ -2,6 +2,36 @@
 
 Evidence for each binding step. Newest first.
 
+## 2026-11-01: company page "Contacts" card — second screen on GET companies/contact/get_all/ (company_id) — status: BOUND
+
+**Scope:** the SAME endpoint as the Contacts list, called with `company_id`, for one card on the company page. No new API code except passing `companyId`; no new backend behaviour; **no new test data was created** (it reads the owner-kept company 14 and its 12 contacts).
+
+**Step 4, backend:** covered by the Contacts-list curl run (`company_id` cases): a missing or deactivated company is a 404 "Company not found", `abc` and `0` are 400. With real data (`docs/smoke/company-contacts-ui-smoke.cjs` compares with direct API calls): `company_id=14&page_num=1&limit=5` returns 5 of 12.
+
+**Step 6, UI (`docs/smoke/company-contacts-ui-smoke.cjs`, own dev server on 5174): 24 of 24 passed** after fixing four bugs in my own test (below).
+- REAL (company 14, 12 contacts): opening the company sends `company/get` AND exactly ONE `contact/get_all?company_id=14&page_num=1&limit=5` with bearer; the card shows the 5 contacts the API returns, in the API's order, with "12 in total", "Showing 1–5 of 12", "Page 1 of 3"; each contact (name, "title · buying role", `mailto:`, a safe LinkedIn link with `rel="noopener noreferrer"`, the "User-provided" badge, Do-not-contact) equals the API; Next requests `page_num=2` then 3 (last page 2 contacts, Next disabled), Previous returns; across the three pages the red "Do not contact" badge appears on exactly the two contacts the API flags (Person 03 and 08); a reload restores the session and the card; SALES sees the same 12.
+- REAL, not found or invalid: a company that does not exist makes the contacts request answer 404, which the card shows as quiet plain text inside the (hidden) section: no red alert anywhere; an invalid link (`abc`) sends NO contacts request and shows no card.
+- SIM (stand-in for the contact list only; the company is the real one): a company with no contacts reads "No contacts for this company yet." with no pager; a 500 shows a generic error with "Try again" INSIDE the card while the company header stays, raw server text never appears, and "Try again" recovers to the real contacts; unreachable server: friendly message; "Loading contacts…"; a hostile name is text, a stored `javascript:` LinkedIn URL is not a link, no script ran; missing values read "Unknown", an unrecognised status reads "Unknown" (no sixth label), an address that is not an email stays plain text, CONFLICTING reads "Conflicting"; switching to another company (`?id=15`) re-requests with the new `company_id` and starts on `page_num=1` instead of keeping page 2 of the old company; a 400 "page number too large" returns to page 1.
+- Regression: `contacts-list-ui` 18/18 (its REAL empty-database part is skipped because the database holds the owner-kept data; the stand-in and role checks run), `company-detail-ui` 20/20 (its notice-wording check updated). The real-data scripts that CREATE records were deliberately not rerun.
+
+**Design decisions:**
+- **Titled "Contacts", not "Key contacts".** The API has no ranking of important contacts, so "Key contacts" would imply a selection that does not exist. The card lists every active contact of the company, 5 per page, with the real total.
+- The scoped notice on the company page was reworded to say exactly what is real: "The scores, AI brief, 144-field profile, evidence and source coverage on this page are samples about a different company and are not connected yet. Only the header above and the Contacts card come from the server."
+- The card sits inside the sample sections, which stay hidden until the company has loaded; so a missing company shows no contacts card.
+- The sample people (James Davis, Sarah Miller) were removed from the page markup. NOTE: the demo 144-field profile grid is built by a script (`buildCompanyProfile` in `src/App.jsx`) and still contains those names as sample values; it remains under the notice until the `dictionary`/`profile` endpoints are bound.
+- Shared `EmailLink`/`LinkedInLink` (`src/components/ContactFields.jsx`) now serve both the Contacts list and this card.
+
+**Test bugs fixed on the way (none were app bugs):** (1) the request parameters were compared as JSON strings in a different key order; (2) "go to the same URL" does not remount the card, so a stale card state was reused (I used a reload for fresh mounts); (3) company 15 does not exist, so its section is correctly hidden and the card inside could not be clicked (the stale-page scenario now runs on the real company); (4) my own "use reload" edit was too greedy and also rewrote the SALES step's navigation into a reload of `/dashboard`.
+
+**Not verified:**
+- A company whose contacts include the other four verification statuses, or a contact with a real `confidence` or `lastVerifiedAt` (the API cannot create them yet).
+- Companies with MANY contacts (the real one has 12), and the mobile layout of the card.
+- Opening a contact from the card (`contact-detail` is not bound, so names are not links).
+
+**Changed:** new `src/components/CompanyContactsCard.jsx`, new `src/components/ContactFields.jsx`; `src/components/ContactsPanel.jsx` (uses the shared link components), `src/page-content/company.html` (sample card replaced by `#companyContactsRoot`, notice reworded), `src/App.jsx`, `docs/smoke/company-detail-ui-smoke.cjs` (notice wording), `docs/smoke/company-contacts-ui-smoke.cjs`.
+**Checks:** `npm run lint` exit 0, `npm run build` exit 0, secret scan clean.
+**Proposed commit:** `feat(companies): show the company's real contacts on the company page`
+
 ## 2026-11-01: GET companies/contact/get_all/ — status: BOUND (the Contacts list; the company page's "Key contacts" card is still sample data)
 
 **Scope:** this one endpoint, read-only, for the `contacts` screen. The "Key contacts" card on the company page uses the same endpoint with `company_id`; it is NOT bound yet (next step). `contact/get|create|update|delete` are not bound.
