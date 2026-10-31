@@ -2,6 +2,42 @@
 
 Evidence for each binding step. Newest first.
 
+## 2026-10-31: GET companies/company/get_all/ — status: BOUND (first endpoint of the companies slice)
+
+**Scope:** this one endpoint, read-only, for the Companies list screen. `company/get`, `create`, `update`, `delete` and the whole `contact/*` group are NOT bound. The schema now lists 10 companies paths (S9 landed).
+
+**Schema (re-fetched):** `GET /api/v1/companies/company/get_all/`, bearer required. Query: `page_num` (default 1), `limit` (default 10, 1 to 100), `search_key` (name, domain, aliases), `country_code` (two letters), `entity_kind` (COMPANY|BRAND|BOTH|UNRESOLVED), `owner_id`, `filter_key`/`filter_value`, `sort_by` (a Company field name) + `sort_order` (asc|desc), `from_date`/`to_date` (**DD-MM-YY**), `values`. Response: `data` = `CompanyPage {presentPage, totalPage, totalCount, nextPageUrl?, previousPageUrl?, data: Company[]}`; `Company {companyId, displayName, entityKind, primaryDomain, countryCode, identityConfidence, identityResolvedAt, ownerId, ownerName, externalRef, mergedIntoId, createdById, createdAt, updatedAt}`. Deactivated companies are never listed.
+
+**Step 4, backend only, READ-ONLY (`docs/smoke/companies-list-curl.sh`, 26 GETs; the database held ZERO companies at this point):**
+- ADMIN, MANAGER and SALES all get 200 with an empty page `{"data":[],"presentPage":1,"totalPage":1,"totalCount":0}` (no role restriction on reading). No token and a garbage bearer: 401.
+- Validation (400, `error` is a field map): `limit=0` "greater than or equal to 1", `limit=101` "less than or equal to 100", `limit=abc` "A valid integer is required.", `page_num=0` "greater than or equal to 1", **`page_num=999` "The given page number is greater than maximum available limit"** (so a page that no longer exists is an error, not an empty page), `country_code=USA` "does not match the required pattern", `entity_kind=NOPE` `"NOPE" is not a valid choice. Allowed values: COMPANY, BRAND, BOTH, UNRESOLVED`, `sort_order=sideways` not a valid choice, `from_date=2026-12-31` "Date has wrong format. Use one of these formats instead: DD-MM-YY." (and `31-12-26` is accepted).
+- Unsupported column names are a plain string list, not a field map: `sort_by=notAField` and `values=nonsense` -> `error:["Unsupported column name: …"]`.
+- **Deviation:** the page parameter is `page_num`. `page=2` is silently ignored (200, page 1), so using the prompt's name looks like it works while never paging.
+
+**Step 6, UI. Two scripts, each labelled by what it can prove:**
+1. `docs/smoke/companies-list-ui-smoke.cjs` (own dev server on 5174): **34 of 34**. REAL checks against the empty backend: exactly one `GET …/get_all/?page_num=1&limit=10` (no `page`, no sort params) with bearer; the empty state "There are no companies yet." and count 0; the sample rows and figures are gone and the bound screen has no Demo badge while an unbound screen (dashboard) has one; search typing sends ONE debounced request; "No companies match these filters." with a working Clear filters; one letter of a country code sends nothing, `us` sends `country_code=US`, digits are rejected; Kind and page size send `entity_kind` and `limit` and reset to page 1; "Loading companies…"; a stubbed 500 and an unreachable server show a friendly error with a working "Try again" (the raw server text never appears); MANAGER and SALES both open the list. SIM checks (a stand-in backend with 23 fabricated companies, proving UI logic only): 10 rows per page, range and page text, Next/Previous, last page disables Next, sorting resets to page 1 and flips asc/desc with `aria-sort`, filters from a later page go back to page 1, a hostile name renders as text, nulls read "Unknown"/"Unassigned" (never 0 or blank), an unknown kind reads "Unknown", and a 400 "page number too large" recovers by itself on page 1, View opens `/company?id=…`.
+2. `docs/smoke/companies-list-real-smoke.cjs`: **23 of 23 against real data**, with the owner's explicit permission (asked, answered "Yes, create 12 and deactivate them"). It created 12 companies `SMOKE-1793434790130-01 … -12` through the API (setup only), compared the UI with direct API calls ("ground truth") for: the counter (12), page 1 (10 rows in the API's order) and page 2 (the remaining 2), "Showing 1–10 of 12" / "Showing 11–12 of 12", Previous/Next states, every cell of every row (domain, kind, market, identity confidence, owner, date), sorting by Company, Added and Market in both directions, Kind=Brand, Country=DE, both together, a precise name search, and a domain search; a stored hostile name (`<img onerror>`) shown as text; View opens `/company?id=<that id>`. It then deactivated all 12: they vanish from the list (API totalCount 0), and `GET company/get` of one now returns 404 "Company not found". The scratch file with the ids is removed only after all 12 are deactivated.
+
+**Real values worth knowing:** `identityConfidence` was `null` for every created company (the system sets it, create cannot), so the column reads "Unknown" until something fills it; its scale (0 to 100?) is therefore still unknown, which is why it is shown as a bare number. `ownerName` is `null` when there is no owner. `nextPageUrl` is an **absolute URL to the backend host** (`http://127.0.0.1:8000/api/v1/…?page_num=2`), so the UI builds its own requests from `page_num`/`limit` and never follows it. `previousPageUrl` is absent on page 1.
+
+**Screen decisions (recorded because they remove sample content):** the columns Category, Contacts, Trade records and Score and the cards "Verified domains", "Decision makers" and "Countries" have no source in this API and were removed rather than invented; "Total companies" became a live count ("Matching companies" when filtered); the "All markets" and "All scores" selects became a real country-code box and a Kind select; added columns Kind, Identity confidence, Added. The "Add company" button still opens the sample create form (not bound).
+
+**Also added this turn:** every screen that is not yet connected to the server now shows a visible **"Demo data"** badge (`src/boundPages.js`: `BOUND_PAGES = companies, settings`). Add a page name there in the same change that binds it.
+
+**Not verified:**
+- Anything about `owner_id`, `filter_key`/`filter_value`, `from_date`/`to_date` and `values` through the UI (only through curl, on an empty list).
+- Sorting by columns the UI does not expose (`entityKind`, `ownerId`, `updatedAt`, `companyId`).
+- Identity confidence semantics (no real value exists yet) and how aliases are searched (the schema mentions them; there is no alias field in `Company` and no way to create one yet).
+- Large lists (hundreds of pages), slow-network behaviour beyond the 900 ms delay, and the mobile layout.
+- Real 403 on read (no role is refused today).
+
+**Left in the database:** 12 deactivated companies `SMOKE-1793434790130-01 … -12` (soft delete: invisible to every read, still stored), in addition to the three leftover users already listed.
+
+**Changed:** new `src/api/companies.js`, new `src/components/CompaniesPanel.jsx`, new `src/boundPages.js`, `src/page-content/companies.html` (header + `#companiesRoot`), `src/api/client.js` (a cancelled request is not reported), `src/App.jsx` (`companies` panel; Demo data badge on unbound screens), `docs/smoke/companies-list-curl.sh`, `docs/smoke/companies-list-ui-smoke.cjs`, `docs/smoke/companies-list-real-smoke.cjs`.
+**Regression:** after the shared-code changes (`PageView` badge, client cancel handling): `login-ui` 21/21, `me-ui` 17/17, `password-ui` 21/21 (MANAGER password restored, temp file gone), `usercreate-ui` safe mode 18/18.
+**Checks:** `npm run lint` exit 0, `npm run build` exit 0, secret scan clean.
+**Proposed commit:** `feat(companies): bind the Companies list to companies/company/get_all/ and mark demo screens`
+
 ## 2026-10-31: POST auth/register/ — status: BOUND
 
 **Schema (re-fetched):** `POST /api/v1/auth/register/`, public (no security), body `{email (max 254), name (max 255), role (default SALES), password (max 128)}`, **202** `{status, message}` with no `data`. "Open to anyone. The account is created inactive … the role is only a request. The response is the same whether or not the email is already registered (202), and an existing account is never changed. Limited to 5 registrations an hour per address (429)."

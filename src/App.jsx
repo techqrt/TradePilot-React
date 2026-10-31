@@ -8,7 +8,9 @@ import RequireAuth from './auth/RequireAuth.jsx';
 import { signOut } from './auth/signOut.js';
 import { useSession } from './auth/session.js';
 import { canSeePage } from './auth/permissions.js';
+import { BOUND_PAGES, DEMO_BADGE_HTML } from './boundPages.js';
 import ChangePasswordCard from './components/ChangePasswordCard.jsx';
+import CompaniesPanel from './components/CompaniesPanel.jsx';
 import CreateUserCard from './components/CreateUserCard.jsx';
 import LoginForm from './components/LoginForm.jsx';
 import RegisterForm from './components/RegisterForm.jsx';
@@ -183,6 +185,7 @@ const pagePanels = {
     { rootId: 'changePasswordRoot', Component: ChangePasswordCard },
     { rootId: 'createUserRoot', Component: CreateUserCard },
   ],
+  companies: [{ rootId: 'companiesRoot', Component: CompaniesPanel }],
 };
 
 function PageView({ name }) {
@@ -195,7 +198,7 @@ function PageView({ name }) {
   }, [name]);
   return (
     <>
-      <section className="page" ref={ref} dangerouslySetInnerHTML={{ __html: cleanMarkup(markup) }} />
+      <section className="page" ref={ref} dangerouslySetInnerHTML={{ __html: (BOUND_PAGES.has(name) ? '' : DEMO_BADGE_HTML) + cleanMarkup(markup) }} />
       {mounts.map(({ node, Component }) => createPortal(createElement(Component), node, node.id))}
     </>
   );

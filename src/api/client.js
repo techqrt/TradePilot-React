@@ -117,6 +117,7 @@ api.interceptors.response.use(
     return { data, message, ...rest };
   },
   async (error) => {
+    if (axios.isCancel(error)) throw error; // superseded request: nothing to report or log
     const apiError = toApiError(error);
     const original = error.config;
     if (apiError.status === 401 && original && !original.skipAuth) {
