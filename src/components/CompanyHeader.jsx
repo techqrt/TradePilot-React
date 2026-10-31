@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import axios from 'axios';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { fetchCompany } from '../api/companies.js';
 import { UNKNOWN, confidenceLabel, dateLabel, initials, kindLabel, market, ownerLabel } from '../format/company.js';
 import ApiErrorAlert from './ApiErrorAlert.jsx';
@@ -24,6 +24,13 @@ function Fact({ label, value }) {
 // returns appear here; the rest of the page is still sample data and is labelled as such.
 export default function CompanyHeader() {
   const [params] = useSearchParams();
+  const location = useLocation();
+  const navigate = useNavigate();
+  // Arriving from the Add company form: show "created" once, then drop it from the history entry so a reload does not repeat it.
+  const [justCreated] = useState(() => location.state?.created === true);
+  useEffect(() => {
+    if (justCreated) navigate(`${location.pathname}${location.search}`, { replace: true, state: null });
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const raw = params.get('id');
   const id = VALID_ID.test(raw || '') ? raw : null;
   const [state, setState] = useState({ loading: Boolean(id), error: null, company: null });
@@ -99,6 +106,7 @@ export default function CompanyHeader() {
           <Link className="btn btn-brand text-white" to="/followup-new">Start follow-up</Link>
         </div>
       </div>
+      {justCreated && <div className="alert alert-success small" role="status" id="companyCreatedNote">Company created.</div>}
       {company.mergedIntoId && (
         <div className="alert alert-info small" role="note">
           This company was merged into <Link to={`/company?id=${company.mergedIntoId}`}>company #{company.mergedIntoId}</Link>.

@@ -2,6 +2,68 @@
 
 Evidence for each binding step. Newest first.
 
+## 2026-11-01: fix after owner testing — a new company must be owned by the person who adds it (Add company)
+
+**Report:** after saving, the new company's owner read "Unassigned". It should be the signed-in user who created it, shown by name.
+**Cause:** my form defaulted the owner to "Unassigned" and only offered "Me" as an option, so `owner_id` was normally not sent (the API leaves the owner empty unless asked).
+**Fix (`src/components/CompanyNewForm.jsx`):** the owner is always the signed-in user. The "Account owner" box is now read-only and shows the user's name (fallback: email, then `User #id`); `owner_id` is ALWAYS sent. After a reload the user is empty until `/auth/me` answers, so the box reads "Loading…" and Save stays disabled until the name is there (an owner is never missing). A server 400 on `owner_id` (e.g. the user was deactivated meanwhile) still shows next to the owner box. There is no one else to pick: the API has no user-list endpoint.
+**Evidence:** `company-create-ui-smoke.cjs` 27/27 (was 26; one new check). REAL: the owner box shows the signed-in ADMIN's name, disabled and read-only, with no "Unassigned" anywhere in the form; ADMIN with every field posts `owner_id` = the ADMIN and the stored record has `ownerId` = the ADMIN, and the company page shows `Owner <ADMIN name>`; SALES with the name only now posts `{display_name, owner_id}`, the stored record has `ownerId` = the SALES user and `ownerName` = the SALES user's name, and the page shows that name (and "Unknown" for the other empty facts), not "Unassigned". SIM (new): with `/auth/me` slowed, right after a reload the owner box reads "Loading…" and Save is disabled; when the profile arrives it shows the name and Save is enabled.
+**Test data:** this rerun created 2 more companies, KEPT ACTIVE under the standing "create and keep" permission: #24 `SMOKE-1793451617-ui-A` (ADMIN, owner ADMIN), #25 `SMOKE-1793451617-ui-B` (SALES, owner SALES).
+**Not changed:** the 10 older records (#15 to #23, including the owner's own `TechQRT` #23) keep their empty owner. They can only be fixed with `company/update`, the next step; nothing was modified.
+**Not verified:** a MANAGER creating (same code path as ADMIN/SALES; the owner's own #23 was created by MANAGER without an owner). `npm run lint` and `npm run build` exit 0.
+**Proposed commit:** `fix(companies): make the signed-in user the owner of a company they add`
+
+## 2026-11-01: fix after owner testing — a company just added did not seem to be in the Companies list
+
+**Report:** after Add company the app opened the new company's page, but the owner did not find it in the list.
+**Investigation (read-only, nothing created):** the owner's company is #23 `TechQRT` (created by the MANAGER account). The API returned it (`get_all` page 1, 10 of 10 active companies), no cache headers are sent (`Vary: Accept, origin` only), and a browser run as the MANAGER, opening `/company?id=23` and then clicking Companies, showed it as row 10 of 10. So the data path works; I could NOT reproduce a missing row.
+**Cause found (the likely reason it was missed):** with no sort chosen, the server returns companies ALPHABETICALLY by name (`5`, `SMOKE-...`, `TechQRT`), not newest first. A new company lands wherever its name sorts: here the last row, and once there are more than 10 companies, possibly on page 2 or in the middle. Nothing in the list pointed at the new row.
+**Fix:** the Companies list now sorts by Added, newest first, by default (`sort_by=createdAt&sort_order=desc`); the Added header shows the arrow; clicking any header sorts as before (clicking Added flips to oldest first). Changed `src/components/CompaniesPanel.jsx`.
+**Evidence:** `companies-list-ui-smoke.cjs` 21/21 (new REAL checks, run because the database holds data: first request carries the sort, the rows equal the API's `createdAt desc` page, the first row is the newest company `TechQRT`, Added shows the descending arrow, clicking Added flips to asc). The stand-in fixtures now have newest-first dates so they keep their old row order. `company-detail-ui` and `company-contacts-ui` do not touch this code and were not rerun. `npm run lint` and `npm run build` exit 0.
+**Not verified:** the owner's exact click path on their own screen (I do not know which role, filters or page size they had); if the company is still missing after this change, the cause is something else and I need what they saw.
+**Proposed commit:** `fix(companies): list newest companies first so a new company is easy to find`
+
+## 2026-11-01: POST companies/company/create/ — status: BOUND (the Add company screen, `company-new`) — WRITES DATA
+
+**Scope:** `/company-new` (the Companies list's "Add company" button). `add-company` (a second, unlinked copy of the same screen) is NOT bound: it keeps its sample form and the generic "Demo data" badge (bind one contract per concept).
+
+**Permission:** the owner chose "create them and KEEP them active". **Records created (all ACTIVE, none deleted):** curl run: #15 (named `5`, see the incident), #16, #17, #18, #19 (`SMOKE-1793450287-create-A/B/A(dup)/C`); UI runs: #20 (`SMOKE-1793450412-ui-A`, from the first UI run, which stopped on a test bug after creating it), #21 `SMOKE-1793450519-ui-A` (ADMIN, every field), #22 `SMOKE-1793450519-ui-B` (SALES, name only). Eight in total.
+
+**INCIDENT (my mistake again, small):** curl case 7 sent `display_name: 5` (a JSON number) expecting a 400. The server coerced it to the text "5" and created company #15. The script now flags any case that was expected to be rejected and answered 201 ("!!! UNEXPECTED CREATE"); that is how it was caught. Lesson (same as the create-user incident): never assume the server rejects; make rejection cases impossible to succeed or accept that they might create a record.
+
+**Step 1, schema (re-fetched):** `POST /api/v1/companies/company/create/`, body `CreateCompany`: `display_name` (required, max 255), `entity_kind` (COMPANY|BRAND|BOTH|UNRESOLVED, nullable), `primary_domain` (max 255, nullable), `country_code` (`^[A-Za-z]{2}$` or empty, nullable), `owner_id` (integer >= 1, nullable, must be an ACTIVE user), `external_ref` (max 255, nullable). Responses 201/400/401/403/404/409, body `CompanyResponse`. The identity confidence, merge target and creator are system-set.
+
+**Step 4, backend (`docs/smoke/company-create-curl.sh`, 24 cases):**
+- 401 with no token and with a garbage bearer. 400 for: `{}` and a missing name (`This field is required.`), empty name (`may not be blank`), null name (`may not be null`), 256-character name, domain or external reference (`Ensure this field has no more than 255 characters.`), `entity_kind` BOSS and lowercase `company` (`"BOSS" is not a valid choice. Allowed values: COMPANY, BRAND, BOTH, UNRESOLVED`), country `USA` and `U1` (`This value does not match the required pattern.`), `owner_id` 0 (`>= 1`), 999999 (`No active user has this id`) and `abc` (`A valid integer is required.`), a body that is not JSON, a JSON list (`non_field_errors`), and a name of only spaces.
+- **Whitespace and coercion:** surrounding spaces in `display_name` are trimmed by the server; a JSON number 5 is accepted as the text "5" (case 7, the incident).
+- **Created:** ADMIN with every field (lowercase `de` stored as `DE`; injected `identity_confidence`, `merged_into_id`, `created_by_id` and `company_id` were IGNORED: `createdById` = the caller, confidence null, id assigned by the server). SALES with only a name: `entityKind` UNRESOLVED, everything else null. MANAGER with the SAME name as case 21: 201, so **duplicate names are allowed** (no 409). SALES with explicit nulls and `""` for the optional fields: 201, all stored as null.
+- **All three roles can create (201).** 403 and 409 were never observed.
+
+**Step 6, UI (`docs/smoke/company-create-ui-smoke.cjs`, own dev server on 5174): 26 of 26 passed** (the first run stopped on two bugs in MY test/wording, below).
+- REAL entry: the Companies list's "Add company" opens `/company-new`; no generic Demo badge; none of the sample-only fields remain; the form has exactly six controls and the owner offers only "Unassigned" and "Me".
+- REAL, rejected on the screen with NO request: empty form, a name of only spaces, a 256-character name, a domain that is a web address (`https://x.com/a`), a domain with a space, country `U1`, country of one letter, a 256-character external reference. The country box takes at most two letters; a valid code shows its country ("Germany"); Cancel returns to the list and sends nothing.
+- REAL, ADMIN with every field (`SMOKE-1793450519-ui-A`): ONE POST with a bearer; the body is exactly `{display_name (trimmed), entity_kind BRAND, primary_domain (trimmed), country_code FR (capitalised), owner_id (the signed-in user), external_ref}`; it lands on `/company?id=<new id>` with "Company created." and the header matches the stored record (France, Brand, domain, owner, reference); a reload drops the note; the company is found in the Companies list.
+- REAL, SALES with the name only: the body holds ONLY `display_name`; stored as Unresolved, no domain/country/owner; the header reads Unknown/Unassigned; the stored creator is the SALES user.
+- SIM (stand-in; proves UI logic, NOT the server): 400 field errors appear next to display_name and country_code with no red banner and the typed values kept; a 400 on owner_id shows next to the owner box; a 500 shows a generic message, raw text never appears, values kept, button usable again; a 403 shows the message and keeps the values; an unreachable server shows the friendly message AND "If you are not sure it was saved, look in the Companies list before trying again" (a retry could create a duplicate; the API has no idempotency key); a double click sends ONE request and the button reads "Saving…" and is disabled while pending.
+- Console never printed a password or token. Regression: `companies-list-ui` 18/18, `company-detail-ui` 20/20, `company-contacts-ui` 24/24.
+
+**Test/wording bugs fixed (none were app bugs):** (1) my own hint quoted the old sample company (`westfieldhome.com`), which tripped the "no sample names" scan, so the examples now use `example.com`; (2) the Companies list's search box has no `type="search"` (selected by its aria-label instead).
+
+**Design decisions:**
+- The sample form's Industry, Company size, City, HS code, Target product, Notes, LinkedIn and the "Save & enrich" button are gone: the API has no such fields and no enrichment endpoint. Nothing pretends to save them.
+- **Owner:** the API has no user-list endpoint, so the screen cannot offer a picker. It offers "Unassigned" or "Me" (the signed-in user). Picking any other owner needs a user list from the backend.
+- **Country** is a two-letter code box with the country name shown as a hint (no invented country list). **Type** (entity kind) is optional ("Not set" = saved as Unresolved).
+- **Domain rule is screen-only:** the server accepts any text up to 255 characters; the screen refuses anything with a space or "/" because a pasted web address is never a primary domain.
+- Duplicate names are allowed by the server, so the form does not warn about them.
+- After a save the app opens the new company's page with a one-time "Company created." note (router state, dropped from the history entry on arrival).
+
+**Not verified:** a 403 or 409 from the server (never returned); a user who is deactivated after login being named as owner (the 400 path is covered by a stand-in only); the mobile layout of the form; very long names in the Companies list and header.
+**Backend notes for the owner:** a number is accepted as `display_name` and stored as text; duplicate company names are allowed; no user-list endpoint exists, so the owner cannot be chosen.
+
+**Changed:** new `src/components/CompanyNewForm.jsx`, `docs/smoke/company-create-curl.sh`, `docs/smoke/company-create-ui-smoke.cjs`; `src/api/companies.js` (`createCompany`), `src/page-content/company-new.html`, `src/App.jsx` (`company-new` panel), `src/boundPages.js`, `src/components/CompanyHeader.jsx` (one-time "Company created." note).
+**Checks:** `npm run lint` exit 0, `npm run build` exit 0, secret scan below.
+**Proposed commit:** `feat(companies): bind Add company to companies/company/create/`
+
 ## 2026-11-01: GET companies/contact/get/ — status: BOUND (the contact-detail screen)
 
 **Scope:** the `contact-detail` screen (`/contact-detail?id=<contactId>`). Read-only; **no test data was created** (it reads the owner-kept contacts 1 to 12).

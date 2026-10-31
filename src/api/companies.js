@@ -32,3 +32,12 @@ export async function fetchCompany(companyId, { signal } = {}) {
   const { data } = await api.get('companies/company/get/', { params: { company_id: companyId }, signal });
   return data;
 }
+
+// POST companies/company/create/ -> Company (201). Body is snake_case. Only display_name is required.
+// The server trims the name, upper-cases country_code, defaults entity_kind to UNRESOLVED, ignores any
+// system field (identity confidence, merge target, creator) and ALLOWS a duplicate name. owner_id must be
+// an active user (400 on owner_id otherwise). It also coerces a number name to text, so send strings only.
+export async function createCompany(body) {
+  const { data } = await api.post('companies/company/create/', body);
+  return data;
+}
