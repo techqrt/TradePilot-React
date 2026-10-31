@@ -99,7 +99,8 @@ const simHandler = (route) => {
   check('4  SIM: the six facts show the API values (confidence 87, owner Admin, ref EXT-9001, dates)', /Identity confidence 87/.test(full) && /Owner Admin/.test(full) && /External reference EXT-9001/.test(full) && /Identity resolved 10\/20\/2026/.test(full) && /Added 10\/10\/2026/.test(full) && /Last updated 10\/30\/2026/.test(full), full.slice(0, 260));
   const shown = await page.locator('.alert-warning:has-text("Demo data")').count();
   check('4  SIM: once a company has loaded the sample sections appear with exactly one scoped "Demo data below" notice', (await page.locator('#companyDemoSections').isVisible()) && shown === 1 && /Only the header above and the Contacts card come from the server/.test(full), `notices=${shown}`);
-  check('4  SIM: Edit is disabled (not connected) and Start follow-up links to /followup-new', (await page.locator('#companyHeader button:has-text("Edit")').isDisabled()) && (await page.locator('#companyHeader a:has-text("Start follow-up")').getAttribute('href')) === '/followup-new');
+  await page.waitForFunction(() => document.querySelector('#companyEditButton')?.title !== 'Loading your profile…');
+  check('4  SIM: Edit is enabled for this signed-in user (ADMIN may edit any company; the edit form itself is covered by company-edit-ui-smoke) and Start follow-up links to /followup-new', !(await page.locator('#companyEditButton').isDisabled()) && (await page.locator('#companyHeader a:has-text("Start follow-up")').getAttribute('href')) === '/followup-new');
   await go(page, '/company?id=102');
   await page.waitForFunction(() => document.querySelector('#companyHeader h1')?.textContent.includes('Hostile'));
   const hostile = await page.evaluate(() => ({ flag: window.__xss, imgs: document.querySelectorAll('#companyHeader img').length, name: document.querySelector('#companyHeader h1').textContent }));

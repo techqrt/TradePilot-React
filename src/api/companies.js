@@ -41,3 +41,12 @@ export async function createCompany(body) {
   const { data } = await api.post('companies/company/create/', body);
   return data;
 }
+
+// PUT companies/company/update/ -> Company (200). Send ONLY the fields that changed: a field set to null is cleared,
+// a field left out is untouched. An update with nothing to change is a 400 ("Provide at least one field to change"),
+// the name and entity_kind can never be null, and system fields in the body are ignored. 403 unless the caller
+// created the company, owns it, or is a MANAGER/ADMIN; a missing or deactivated company is a 404.
+export async function updateCompany(body) {
+  const { data } = await api.put('companies/company/update/', body);
+  return data;
+}

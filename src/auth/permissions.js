@@ -21,3 +21,8 @@ export const ROLE_OPTIONS = Object.keys(ROLE_LABELS);
 
 // auth/user/create/ is ADMIN only on the server (403 otherwise); this only decides whether to show the form.
 export const canCreateUsers = (role) => role === 'ADMIN';
+
+// companies/company/update/ is allowed to the person who created the company, its sales owner, a MANAGER or an ADMIN
+// (403 otherwise). This only decides whether to enable the Edit button; the server stays the real control.
+export const canEditCompany = (user, company) => Boolean(user?.userId && company
+  && (user.role === 'ADMIN' || user.role === 'MANAGER' || company.createdById === user.userId || company.ownerId === user.userId));

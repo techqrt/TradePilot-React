@@ -5,34 +5,15 @@ import { yupResolver } from '@hookform/resolvers/yup';
 import * as yup from 'yup';
 import { createCompany } from '../api/companies.js';
 import { useSession } from '../auth/session.js';
-import { KIND_LABELS, market } from '../format/company.js';
+import { KIND_LABELS } from '../format/company.js';
+import { SERVER_FIELDS, rules } from '../format/companyForm.js';
 import ApiErrorAlert from './ApiErrorAlert.jsx';
+import { CompanyFields, Field } from './CompanyFormParts.jsx';
 
-const MAX = 'Ensure this field has no more than 255 characters.';
-
-// Shape and length rules in the server's wording. The domain rule is a screen-only convenience: the server
-// accepts any text up to 255 characters, but a pasted web address is never a valid primary domain.
 const schema = yup.object({
-  displayName: yup.string().trim().required('This field is required.').max(255, MAX),
+  ...rules,
   entityKind: yup.string().oneOf(['', ...Object.keys(KIND_LABELS)]),
-  primaryDomain: yup.string().trim().max(255, MAX).matches(/^[^\s/]*$/, 'Enter the domain only, for example example.com (no spaces, no http:// and no path).'),
-  countryCode: yup.string().trim().matches(/^([A-Za-z]{2})?$/, 'Use the two-letter country code, for example US or DE.'),
-  externalRef: yup.string().trim().max(255, MAX),
 });
-
-// Server field name -> form field name
-const SERVER_FIELDS = { display_name: 'displayName', entity_kind: 'entityKind', primary_domain: 'primaryDomain', country_code: 'countryCode', owner_id: 'owner', external_ref: 'externalRef' };
-
-function Field({ id, label, error, hint, className = 'col-md-6', children }) {
-  return (
-    <div className={className}>
-      <label className="form-label" htmlFor={id}>{label}</label>
-      {children}
-      {error && <div className="invalid-feedback d-block fw-normal">{error.message}</div>}
-      {!error && hint && <div className="form-text">{hint}</div>}
-    </div>
-  );
-}
 
 // Add company, bound to POST companies/company/create/. Only the fields the API has are offered; the old
 // sample form's industry, size, city, HS code and notes have no place on the server, so they are gone.
@@ -69,35 +50,18 @@ export default function CompanyNewForm() {
     }
   };
 
-  const invalid = (field) => `${field === 'entityKind' ? 'form-select' : 'form-control'}${errors[field] ? ' is-invalid' : ''}`;
-
   return (
     <form className="card form-card" id="companyNewForm" noValidate onSubmit={handleSubmit(onSubmit)}>
       <div className="section-title">Company identity</div>
-      <div className="row g-3">
-        <Field id="companyName" label="Company name *" error={errors.displayName}>
-          <input id="companyName" className={invalid('displayName')} placeholder="e.g. Acme Imports" autoComplete="off" aria-invalid={Boolean(errors.displayName)} {...register('displayName')} />
-        </Field>
-        <Field id="companyDomain" label="Website / domain" error={errors.primaryDomain} hint="Domain only, for example example.com.">
-          <input id="companyDomain" className={invalid('primaryDomain')} placeholder="example.com" autoComplete="off" aria-invalid={Boolean(errors.primaryDomain)} {...register('primaryDomain')} />
-        </Field>
-        <Field id="companyCountry" label="Country code" className="col-md-4" error={errors.countryCode}
-          hint={/^[A-Za-z]{2}$/.test(countryCode) ? market(countryCode) : 'Two letters, for example US or DE.'}>
-          <input id="companyCountry" className={invalid('countryCode')} maxLength={2} placeholder="US" autoComplete="off" aria-invalid={Boolean(errors.countryCode)} {...register('countryCode')} />
-        </Field>
-        <Field id="companyKind" label="Type" className="col-md-4" error={errors.entityKind} hint="Leave empty if you do not know yet; it is saved as Unresolved.">
-          <select id="companyKind" className={invalid('entityKind')} {...register('entityKind')}>
-            <option value="">Not set</option>
-            {Object.entries(KIND_LABELS).map(([value, name]) => <option key={value} value={value}>{name}</option>)}
-          </select>
-        </Field>
-        <Field id="companyOwner" label="Account owner" className="col-md-4" error={errors.owner} hint="Companies you add are assigned to you.">
-          <input id="companyOwner" className={invalid('owner')} value={ownerName} readOnly disabled />
-        </Field>
-        <Field id="companyExternalRef" label="External reference" error={errors.externalRef} hint="Your own id for this account, if you keep one.">
-          <input id="companyExternalRef" className={invalid('externalRef')} autoComplete="off" aria-invalid={Boolean(errors.externalRef)} {...register('externalRef')} />
-        </Field>
-      </div>
+      <CompanyFields
+        register={register} errors={errors} countryCode={countryCode}
+        notSetLabel="Leave as Not set if you do not know yet; it is saved as Unresolved."
+        owner={(
+          <Field id="companyOwner" label="Account owner" className="col-md-4" error={errors.owner} hint="Companies you add are assigned to you.">
+            <input id="companyOwner" className={`form-control${errors.owner ? ' is-invalid' : ''}`} value={ownerName} readOnly disabled />
+          </Field>
+        )}
+      />
       <ApiErrorAlert error={formError} />
       {formError?.status === 0 && (
         <div className="small text-secondary mt-2" id="companyNewUnsure">If you are not sure it was saved, look in the Companies list before trying again, so the company is not added twice.</div>

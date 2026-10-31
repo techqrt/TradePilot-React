@@ -2,6 +2,44 @@
 
 Evidence for each binding step. Newest first.
 
+## 2026-11-01: PUT companies/company/update/ — status: BOUND (Edit on the company page) — WRITES DATA, RESTORED
+
+**Scope:** the "Edit" button on `/company?id=<n>`; the edit form opens in place of the facts. Owner's choice: edit only my SMOKE test companies and RESTORE them. Not touched: `TechQRT` (#23) and any other record. The Add company form was refactored onto the same shared fields.
+
+**Step 1, schema:** `PUT /api/v1/companies/company/update/`, body `UpdateCompany`: `company_id` (required) plus any of `display_name`, `entity_kind`, `primary_domain`, `country_code`, `owner_id`, `external_ref`. "Send only what changes. A field set to null is cleared; a field left out is not touched." Responses 200/400/401/403/404/409.
+
+**Step 4, backend (`docs/smoke/company-update-curl.sh`, 39 cases, snapshot first + restore on exit):**
+- 401 no token / garbage bearer. 400: `company_id` missing, 0, `abc`; body not JSON; body a JSON list; empty name, null name, spaces-only name, 256-char name/domain/reference, `entity_kind` null and BOSS, country `USA`, `owner_id` 0 / `abc` / 999999 (`No active user has this id`). 404 `Company not found`: never-existing id, the 20-digit id, and a DEACTIVATED company (it cannot be edited or revived).
+- **An update with only `company_id` is a 400: "Provide at least one field to change"** (so the screen never sends an empty edit).
+- **Partial update works:** changing only `external_ref` left every other field as it was. `null` AND `""` both clear domain, country, owner and reference. Name and type can never be cleared. The name is trimmed, the country upper-cased, injected `identity_confidence`/`merged_into_id`/`created_by_id` ignored. The same values again answer 200. A duplicate name is allowed.
+- **Who may edit:** SALES on a company made and owned by ADMIN: 403 "Only the person who created this record, the sales owner of its company, a manager or an admin can change it"; SALES on a MANAGER's company with no owner: 403; SALES on a company SALES made: 200; SALES on a company ADMIN made but SALES OWNS: 200; MANAGER and ADMIN on any company: 200; the creator who handed the ownership to someone else can STILL edit it.
+- **Slip (same lesson as before):** case 15 (`display_name: 5`, a number) was expected to be rejected and answered 200: the server stores "5". Flagged by the script, undone by the restore.
+- **Restore:** all five touched records (#16, #18, #19, #24, #25) were put back with `PUT` and each compared with its snapshot: identical except `updatedAt`.
+
+**Step 6, UI (`docs/smoke/company-edit-ui-smoke.cjs`, own dev server on 5174, edits #19 and restores it): 34 of 34 passed** (first run 32/34: a real flaw, below).
+- REAL, who may edit: SALES on #24 (made and owned by ADMIN): Edit is DISABLED with the reason as its tooltip; SALES on #19 (SALES made it): enabled; ADMIN and MANAGER on #19: enabled and the form opens with the server's values (nothing saved).
+- REAL, the form: opens prefilled with exactly the stored values; the type list has no "Not set"; the owner defaults to "Keep current owner (…)" and offers "Assign to me (name)" (and "Remove the owner" only when there is an owner, never "assign to me" when I already own it); Save is DISABLED until something changed (typing the original value back disables it again); Edit is disabled and the facts hidden while editing; Cancel sends nothing and shows the stored values again; reopening after a save shows the NEW values.
+- REAL, rejected on the screen with NO request: emptied name, spaces-only name, 256-char name, domain that is a web address, country `U1`, 256-char reference.
+- REAL, saves: changing ONLY the reference sends ONE PUT with a bearer and exactly `{company_id, external_ref}`; the page shows "Company updated.", the new value, and the server changed only that field (and updatedAt); a reload keeps the value and drops the note. Changing name + domain + country + type + owner sends exactly those five (trimmed, `GB`, `owner_id` = the signed-in user) and NOT the unchanged reference; the page shows the stored values (name, United Kingdom, Both, domain, owner name). Clearing domain, country, reference and removing the owner sends `null` for each (and not the name or type); the server cleared them and the page says Unknown / Unassigned.
+- SIM (stand-in; proves UI logic, NOT the server): 400 field errors next to their fields (no banner, values kept, Save usable); 400 on `owner_id` next to the owner choice; 403 shows the server's readable message with the form and values kept; 404 "Company not found"; 500 generic (raw text never appears); unreachable server; a double click sends ONE request and the button reads "Saving…"; the page shows what the SERVER answered, not what was typed.
+- Regression: `company-create-ui` 27/27 (this run created #26 `SMOKE-1793452705-ui-A` ADMIN and #27 `SMOKE-1793452705-ui-B` SALES, kept active under the create permission), `companies-list-ui` 21/21, `company-contacts-ui` 24/24, `company-detail-ui` 20/20 (its "Edit is disabled" check updated: Edit is now live).
+- Final state: #19 identical to its snapshot except `updatedAt`; #24 untouched (checked).
+
+**Real flaw found by the suite and fixed:** emptying the name and changing nothing else left Save disabled ("nothing changed") with no message, a silent dead button. A blanked name now counts as a change, so Save works and shows "This field is required." (no request).
+
+**Design decisions:**
+- **Edit in place** on the company page (no new route): the form replaces the facts; the header shows what the SERVER answered after saving.
+- **Diff-only body.** Only changed fields are sent (`changesOf` in `src/format/companyForm.js`); nothing is sent when nothing changed. This also limits overwriting someone else's concurrent edit to the fields this user changed (the API has no version check, so the last write wins on those fields).
+- **Owner:** the API has no user list, so the choices are keep / assign to me / remove. The Edit button is enabled by `canEditCompany` (creator, owner, MANAGER or ADMIN); the server stays the real control and its 403 is shown.
+- Shared pieces: `src/components/CompanyFormParts.jsx` (fields) and `src/format/companyForm.js` (rules, server-field map, diff) now serve Add and Edit.
+
+**Not verified:** a real 403 or 404 through the screen (stand-ins only; the real 403 was proven by curl); editing while another user edits the same company (no version check exists); a MANAGER saving (opened only); the mobile layout of the form; a company with a very long name in the header.
+**Backend notes for the owner:** a number is accepted as `display_name` (create and update); duplicate names are allowed; no version/etag, so concurrent edits overwrite; no user list endpoint.
+
+**Changed:** new `src/components/CompanyEditForm.jsx`, `src/components/CompanyFormParts.jsx`, `src/format/companyForm.js`, `docs/smoke/company-update-curl.sh`, `docs/smoke/company-edit-ui-smoke.cjs`; `src/api/companies.js` (`updateCompany`), `src/auth/permissions.js` (`canEditCompany`), `src/components/CompanyHeader.jsx` (Edit button, form, "Company updated." note), `src/components/CompanyNewForm.jsx` (uses the shared fields), `docs/smoke/company-detail-ui-smoke.cjs`.
+**Checks:** `npm run lint` exit 0, `npm run build` exit 0, secret scan below.
+**Proposed commit:** `feat(companies): bind Edit company to companies/company/update/`
+
 ## 2026-11-01: fix after owner testing — a new company must be owned by the person who adds it (Add company)
 
 **Report:** after saving, the new company's owner read "Unassigned". It should be the signed-in user who created it, shown by name.

@@ -1,0 +1,73 @@
+import { useState } from 'react';
+import { useForm } from 'react-hook-form';
+import { yupResolver } from '@hookform/resolvers/yup';
+import * as yup from 'yup';
+import { updateCompany } from '../api/companies.js';
+import { useSession } from '../auth/session.js';
+import { KIND_LABELS, ownerLabel } from '../format/company.js';
+import { SERVER_FIELDS, changesOf, rules } from '../format/companyForm.js';
+import ApiErrorAlert from './ApiErrorAlert.jsx';
+import { CompanyFields, Field } from './CompanyFormParts.jsx';
+
+const schema = yup.object({
+  ...rules,
+  entityKind: yup.string().oneOf(Object.keys(KIND_LABELS)).required(),
+  owner: yup.string().oneOf(['keep', 'me', 'none']),
+});
+
+// Edit company, bound to PUT companies/company/update/. Shown inside the company page in place of the facts.
+export default function CompanyEditForm({ company, onSaved, onCancel }) {
+  const { user } = useSession();
+  const [formError, setFormError] = useState(null);
+  const { register, handleSubmit, setError, watch, formState: { errors, isSubmitting } } = useForm({
+    resolver: yupResolver(schema),
+    defaultValues: {
+      displayName: company.displayName || '', entityKind: company.entityKind, primaryDomain: company.primaryDomain || '',
+      countryCode: company.countryCode || '', externalRef: company.externalRef || '', owner: 'keep',
+    },
+  });
+  const values = watch();
+  const pending = changesOf(values, company, user);
+  // A blanked name is not sendable, but it must still enable Save so the "required" message appears instead of a silent dead button.
+  const changed = Object.keys(pending).length > 0 || (values.displayName || '').trim() === '';
+  const countryCode = (values.countryCode || '').trim();
+  const myName = user?.name || user?.email || `User #${user?.userId}`;
+
+  const onSubmit = async (submitted) => {
+    setFormError(null);
+    const changes = changesOf(submitted, company, user);
+    if (Object.keys(changes).length === 0) return;
+    try {
+      onSaved(await updateCompany({ company_id: company.companyId, ...changes }));
+    } catch (error) {
+      const shown = Object.entries(error.fieldErrors || {}).filter(([field]) => SERVER_FIELDS[field]);
+      shown.forEach(([field, messages]) => setError(SERVER_FIELDS[field], { type: 'server', message: messages.join(' ') }));
+      if (shown.length === 0) setFormError(error);
+    }
+  };
+
+  return (
+    <form className="card form-card mb-3" id="companyEditForm" noValidate onSubmit={handleSubmit(onSubmit)}>
+      <div className="section-title">Edit company</div>
+      <CompanyFields
+        register={register} errors={errors} countryCode={countryCode}
+        owner={(
+          <Field id="companyOwner" label="Account owner" className="col-md-4" error={errors.owner} hint="The server has no user list yet, so a company can only be given to you or left without an owner.">
+            <select id="companyOwner" className={`form-select${errors.owner ? ' is-invalid' : ''}`} {...register('owner')}>
+              <option value="keep">Keep current owner ({ownerLabel(company)})</option>
+              {company.ownerId !== user?.userId && <option value="me">Assign to me ({myName})</option>}
+              {company.ownerId && <option value="none">Remove the owner</option>}
+            </select>
+          </Field>
+        )}
+      />
+      <ApiErrorAlert error={formError} />
+      <div className="form-actions">
+        <button type="button" className="btn btn-light" onClick={onCancel} disabled={isSubmitting}>Cancel</button>
+        <button className="btn btn-brand text-white" type="submit" disabled={isSubmitting || !changed} title={changed ? undefined : 'Nothing has been changed yet'}>
+          {isSubmitting ? 'Saving…' : 'Save changes'}
+        </button>
+      </div>
+    </form>
+  );
+}

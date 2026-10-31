@@ -2,8 +2,11 @@ import { useEffect, useState } from 'react';
 import axios from 'axios';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { fetchCompany } from '../api/companies.js';
+import { canEditCompany } from '../auth/permissions.js';
+import { useSession } from '../auth/session.js';
 import { UNKNOWN, confidenceLabel, dateLabel, initials, kindLabel, market, ownerLabel } from '../format/company.js';
 import ApiErrorAlert from './ApiErrorAlert.jsx';
+import CompanyEditForm from './CompanyEditForm.jsx';
 import LoadingState from './LoadingState.jsx';
 
 // company_id must be a positive integer. The digit cap keeps it exact as a JavaScript number.
@@ -35,11 +38,16 @@ export default function CompanyHeader() {
   const id = VALID_ID.test(raw || '') ? raw : null;
   const [state, setState] = useState({ loading: Boolean(id), error: null, company: null });
   const [reloadKey, setReloadKey] = useState(0);
+  const { user } = useSession();
+  const [editing, setEditing] = useState(false);
+  const [updated, setUpdated] = useState(false);
 
   useEffect(() => {
     if (!id) return undefined;
     const controller = new AbortController();
     setState({ loading: true, error: null, company: null });
+    setEditing(false);
+    setUpdated(false);
     fetchCompany(id, { signal: controller.signal })
       .then((company) => setState({ loading: false, error: null, company }))
       .catch((error) => {
@@ -89,6 +97,8 @@ export default function CompanyHeader() {
   }
 
   const company = state.company;
+  const mayEdit = canEditCompany(user, company);
+  const editTitle = !user?.userId ? 'Loading your profile…' : mayEdit ? 'Edit this company' : 'Only the person who created this company, its owner, a manager or an admin can edit it.';
   const subtitle = [market(company.countryCode), kindLabel(company.entityKind), company.primaryDomain || UNKNOWN].join(' · ');
   return (
     <>
@@ -102,16 +112,25 @@ export default function CompanyHeader() {
           </div>
         </div>
         <div>
-          <button type="button" className="btn btn-outline-brand me-2" disabled title="Editing is not connected to the server yet">Edit</button>
+          <button type="button" className="btn btn-outline-brand me-2" id="companyEditButton" disabled={!mayEdit || editing} title={editTitle} onClick={() => { setUpdated(false); setEditing(true); }}>Edit</button>
           <Link className="btn btn-brand text-white" to="/followup-new">Start follow-up</Link>
         </div>
       </div>
+      {updated && <div className="alert alert-success small" role="status" id="companyUpdatedNote">Company updated.</div>}
       {justCreated && <div className="alert alert-success small" role="status" id="companyCreatedNote">Company created.</div>}
       {company.mergedIntoId && (
         <div className="alert alert-info small" role="note">
           This company was merged into <Link to={`/company?id=${company.mergedIntoId}`}>company #{company.mergedIntoId}</Link>.
         </div>
       )}
+      {editing && (
+        <CompanyEditForm
+          company={company}
+          onCancel={() => setEditing(false)}
+          onSaved={(saved) => { setState({ loading: false, error: null, company: saved }); setEditing(false); setUpdated(true); }}
+        />
+      )}
+      {!editing && (
       <div className="row g-3 mb-3">
         <Fact label="Identity confidence" value={confidenceLabel(company.identityConfidence)} />
         <Fact label="Identity resolved" value={dateLabel(company.identityResolvedAt)} />
@@ -120,6 +139,7 @@ export default function CompanyHeader() {
         <Fact label="Added" value={dateLabel(company.createdAt)} />
         <Fact label="Last updated" value={dateLabel(company.updatedAt)} />
       </div>
+      )}
     </>
   );
 }
