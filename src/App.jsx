@@ -12,6 +12,7 @@ import { BOUND_PAGES, DEMO_BADGE_HTML } from './boundPages.js';
 import ChangePasswordCard from './components/ChangePasswordCard.jsx';
 import CompaniesPanel from './components/CompaniesPanel.jsx';
 import CompanyHeader from './components/CompanyHeader.jsx';
+import ContactsPanel from './components/ContactsPanel.jsx';
 import CreateUserCard from './components/CreateUserCard.jsx';
 import LoginForm from './components/LoginForm.jsx';
 import RegisterForm from './components/RegisterForm.jsx';
@@ -188,6 +189,7 @@ const pagePanels = {
   ],
   companies: [{ rootId: 'companiesRoot', Component: CompaniesPanel }],
   company: [{ rootId: 'companyHeaderRoot', Component: CompanyHeader }],
+  contacts: [{ rootId: 'contactsRoot', Component: ContactsPanel }],
 };
 
 function PageView({ name }) {

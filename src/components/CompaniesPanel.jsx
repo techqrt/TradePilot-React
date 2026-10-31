@@ -4,21 +4,11 @@ import { Link } from 'react-router-dom';
 import { fetchCompanies } from '../api/companies.js';
 import ApiErrorAlert from './ApiErrorAlert.jsx';
 import { KIND_LABELS, UNKNOWN, confidenceLabel, dateLabel, kindLabel, market, ownerLabel } from '../format/company.js';
+import { SortHeader } from './listParts.jsx';
 import LoadingState from './LoadingState.jsx';
 
 const PAGE_SIZES = [10, 25, 50, 100];
 const SEARCH_DELAY_MS = 300;
-function SortHeader({ field, label, sortBy, sortOrder, onSort }) {
-  const active = sortBy === field;
-  return (
-    <th aria-sort={active ? (sortOrder === 'desc' ? 'descending' : 'ascending') : 'none'}>
-      <button type="button" className="btn btn-link p-0 text-reset fw-semibold text-decoration-none" onClick={() => onSort(field)}>
-        {label}{active ? (sortOrder === 'desc' ? ' ▼' : ' ▲') : ''}
-      </button>
-    </th>
-  );
-}
-
 // Companies list, bound to GET companies/company/get_all/. It shows only what the API provides.
 export default function CompaniesPanel() {
   const [filters, setFilters] = useState({ search: '', country: '', kind: '', sortBy: '', sortOrder: 'asc', page: 1, limit: 10 });

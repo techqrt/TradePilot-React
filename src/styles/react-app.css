@@ -16,3 +16,7 @@ body { font-size: 1rem; }
 .react-app-shell img { max-width: 100%; }
 @media (max-width: 767px) { .react-app-shell .page { min-height: calc(100vh - 62px); } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
+
+/* Verification status badges (StatusBadge): the five statuses each get a distinct colour AND a text label. */
+.pill-grey{background:#eceff3;color:#55606e}
+.pill-red{background:#fde8e8;color:#b42318}
