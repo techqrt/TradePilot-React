@@ -1,12 +1,15 @@
-import { useEffect, useRef, useState } from 'react';
+import { createElement, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { pageMarkup } from './pageMarkup.js';
 import { sidebarMarkup, overlayMarkup, headerMarkup } from './shell.js';
 import { pageRoutes } from './routes.js';
 import RequireAuth from './auth/RequireAuth.jsx';
-import { clearSession, useSession } from './auth/session.js';
+import { signOut } from './auth/signOut.js';
+import { useSession } from './auth/session.js';
 import { canSeePage } from './auth/permissions.js';
+import ChangePasswordCard from './components/ChangePasswordCard.jsx';
+import CreateUserCard from './components/CreateUserCard.jsx';
 import LoginForm from './components/LoginForm.jsx';
 import UserChip from './components/UserChip.jsx';
 import LoadingState from './components/LoadingState.jsx';
@@ -102,8 +105,11 @@ function AppShell({ children }) {
       const path = href.split('?')[0];
       if (path.endsWith('.html')) {
         event.preventDefault();
-        // Local sign-out only for now; revoking the refresh token on the server arrives with auth/logout/.
-        if (path === 'login.html') clearSession();
+        if (path === 'login.html') {
+          signOut().finally(() => navigate('/login', { replace: true }));
+          close();
+          return;
+        }
         navigate(`/${path.replace(/^.*\//, '').replace(/\.html$/, '')}${href.includes('?') ? `?${href.split('?').slice(1).join('?')}` : ''}`);
         close();
       }
@@ -170,9 +176,28 @@ function AppShell({ children }) {
   );
 }
 
+// Screens are static HTML; a bound region is a React component mounted into a placeholder element.
+const pagePanels = {
+  settings: [
+    { rootId: 'changePasswordRoot', Component: ChangePasswordCard },
+    { rootId: 'createUserRoot', Component: CreateUserCard },
+  ],
+};
+
 function PageView({ name }) {
   const markup = pageMarkup[name];
-  return <section className="page" dangerouslySetInnerHTML={{ __html: cleanMarkup(markup) }} />;
+  const ref = useRef(null);
+  const [mounts, setMounts] = useState([]);
+  useEffect(() => {
+    const section = ref.current;
+    setMounts((pagePanels[name] || []).map(({ rootId, Component }) => ({ node: section?.querySelector(`#${rootId}`), Component })).filter((mount) => mount.node));
+  }, [name]);
+  return (
+    <>
+      <section className="page" ref={ref} dangerouslySetInnerHTML={{ __html: cleanMarkup(markup) }} />
+      {mounts.map(({ node, Component }) => createPortal(createElement(Component), node, node.id))}
+    </>
+  );
 }
 
 function showToast(message) {

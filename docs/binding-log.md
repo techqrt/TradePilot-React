@@ -2,6 +2,158 @@
 
 Evidence for each binding step. Newest first.
 
+## 2026-10-31: POST auth/user/create/ — status: BOUND (with an incident, see below)
+
+**Schema (re-fetched):** `POST /api/v1/auth/user/create/`, bearer required, ADMIN only; body `{email (max 254), name (max 255), role (ADMIN|MANAGER|SALES, default SALES), password (max 128)}`; 201 with the created `User`. The schema now also lists `companies/company/*` and `companies/contact/*` (create, get, get_all, update, delete): the S9 slice has landed. Not bound this turn.
+
+**INCIDENT (my mistake, disclosed):** the first run of `docs/smoke/usercreate-curl.sh` was meant to be "safe" (create nothing) but case 15 paired a valid name and role with the password `jordan.rivera` for `jordan.rivera@example.com`, which I assumed the server would reject as too similar. It was accepted, and a real user was created: **userId 4, `jordan.rivera@example.com`, SALES, active**. I logged in as it once to confirm, replaced its password with a random value saved nowhere (login with the weak one then gave 401), and fixed the script. It still exists and needs deleting. Lessons recorded in the script header: never rely on an assumption about what the server will reject, and note that the role guard I then added short-circuits the view-level password rules (a serializer error such as role=BOSS hides the password-strength messages), so those rules cannot be re-tested safely.
+
+**Step 4, backend only (`docs/smoke/usercreate-curl.sh`, safe mode; second run: zero 2xx):**
+| # | Case | Result |
+|---|---|---|
+| 1 | no token | 401 "Authentication credentials were not provided." |
+| 2 | SALES token | **403** `{"message":"Forbidden access","error":["You do not have permission to perform this action."]}` |
+| 3 | MANAGER token | **403**, same (ADMIN only, confirmed for both other roles) |
+| 4 | garbage bearer | 401 nested `{detail, code, messages}` shape |
+| 5 | empty body | 400 `[{"email":[…required],"name":[…required],"password":[…required]}]` (role not required) |
+| 6 | email only | 400 name + password required |
+| 7 | invalid email | 400 "Enter a valid email address." |
+| 8 | blank name | 400 "This field may not be blank." |
+| 9 | name of 256 chars | 400 "Ensure this field has no more than 255 characters." |
+| 10 / 11 | role `BOSS` / `admin` | 400 `"BOSS" is not a valid choice. Allowed values: ADMIN, MANAGER, SALES` (case-sensitive) |
+| 12 | short password | 400 "This password is too short. It must contain at least 8 characters." (observed in the first, unguarded run) |
+| 13 | common | 400 "This password is too common." (same run) |
+| 14 | all digits | 400 "The password is too similar to the Email." + "This password is entirely numeric." (same run) |
+| 15 | password = email local part | **201 Created: accepted** (the incident above); data `{userId 4, email, name, role SALES, isActive true, lastLogin null, createdAt, updatedAt}`, message "User created" |
+| 16 | password over 128 | 400 "Ensure this field has no more than 128 characters." |
+| 17 | duplicate email (existing MANAGER), otherwise valid | **409** `{"message":"A user with this email already exists","error":["A user with this email already exists"]}` |
+Role checks come before validation (403 for MANAGER/SALES is returned with an invalid body). No throttle seen in about 20 calls.
+
+**Step 6, UI (`docs/smoke/usercreate-ui-smoke.cjs`, own dev server on 5174, real backend): 21 of 21 passed** (a first safe run was 17/18 because the test's wait matched the field hint "not too common" before the stubbed response arrived; fixed to wait for the server sentence).
+- ADMIN sees a new "Create user" card on Settings (Name, Email, Role, Initial password). Role list `ADMIN:Administrator, MANAGER:Manager, SALES:Sales`, default SALES (the server default). Password field is `type=password`, `autocomplete=new-password`.
+- Client checks send nothing: empty submit, invalid email, name over 255 plus password under 8.
+- Duplicate email against the real server, double-clicked: ONE `POST /api/v1/auth/user/create/`, 409, "A user with this email already exists" shown under Email; bearer present; body keys exactly `email,name,password,role`; no query; the user stays signed in; the password is not echoed.
+- Simulated server answers: a 400 with field errors shows each message under its own field; 403 "Forbidden access" alert; unreachable server and 429 show friendly messages.
+- MANAGER and SALES (real logins): Settings has NO "Create user" card, keeps "Change password", and makes no create request.
+- **One real creation (authorized by the owner):** role MANAGER via the UI: HTTP 201; the success message shows the name, email and role as returned by the server; the form is cleared and the password is nowhere on the page; the new user signed in at once with role MANAGER and `isActive` true. Its password was then replaced by a random one saved nowhere. Left behind: **`smoke-1793430809941@example.com`** (MANAGER).
+- Console: no password or token text. Regression after the shared-code changes: `me-ui` 17/17, `password-ui` 21/21 (MANAGER password restored, temp file gone), `login-ui` 21/21.
+
+**Deviations / findings:**
+- A password equal to the email's local part (`jordan.rivera` for `jordan.rivera@example.com`) is accepted: the similarity rule is only a ratio check. Worth telling the backend owner.
+- A new account is created ACTIVE and can sign in immediately, unlike `auth/register/` (which stays inactive until an ADMIN activates it).
+- Field errors from the serializer (role, email, name) suppress the password-strength messages; both appear only once the serializer part is valid.
+- There is no delete or deactivate endpoint in the schema, so test users cannot be removed through the API.
+
+**Not verified:**
+- Omitting `role` (server default SALES): the form always sends the role explicitly.
+- Creating an ADMIN user, and the password-strength messages through the UI against the real server (only with a stub; the real messages come from the unguarded curl run).
+- Whether extra fields (e.g. `is_active`, `is_superuser`) are ignored by the server (mass assignment); would need another real creation.
+- A user created as MANAGER/ADMIN actually seeing role-specific menus: only login role labels were checked.
+- Throttle on this endpoint.
+
+**Changed:** `src/api/auth.js` (`createUser`), new `src/components/CreateUserCard.jsx`, `src/auth/permissions.js` (`ROLE_OPTIONS`, `canCreateUsers`), `src/page-content/settings.html` (`#createUserRoot`), `src/App.jsx` (second `pagePanels` entry), `docs/smoke/usercreate-curl.sh`, `docs/smoke/usercreate-ui-smoke.cjs`. The test scripts contain one inert test-only constant (`Tr4de-Pilot-Zq81!`): every account created with it has since had its password replaced by a random one.
+**Checks:** `npm run lint` exit 0, `npm run build` exit 0, secret scan clean for every real dev password seen this session and for JWT-shaped strings.
+**Proposed commit:** `feat(auth): add admin-only create-user card bound to auth/user/create/`
+
+## 2026-10-31: PUT auth/user/update_password/ — status: BOUND
+
+**Test account:** MANAGER (least used). The password was really changed and changed back, in both the curl and the UI runs. Each script writes a random temporary password to a private scratchpad file (mode 600) BEFORE the change, restores the original, verifies the original logs in again, and only then deletes the file; the UI script also has a `finally` that restores through the API. Both ended "restored", and the file is gone.
+
+**Schema (re-fetched):** `PUT /api/v1/auth/user/update_password/`, bearer required, body `{current_password, new_password}` (each max 128), 200 `TokenPair` with message "Password changed". "Signs the user out of every other session and returns a fresh token pair for this one. Throttled (429)."
+
+**Step 4, backend only (`docs/smoke/password-curl.sh`, fingerprints only):**
+| # | Case | Result |
+|---|---|---|
+| 1 | no token | 401 "Authentication credentials were not provided." |
+| 2 | empty body | 400 `[{"current_password":["This field is required."],"new_password":["This field is required."]}]` |
+| 4 | only `new_password` | 400 `[{"current_password":["This field is required."]}]` |
+| 6 | wrong current password | **400** `[{"current_password":["Current password is incorrect"]}]` (not 401, so a typo cannot trigger the session-clearing path) |
+| 7 | new == current | 400 `[{"new_password":["The new password must be different from the current password"]}]` |
+| 8 | too short | 400 `…This password is too short. It must contain at least 8 characters.` |
+| 9 | common | 400 `…This password is too common.` |
+| 10 | all digits | 400 `…This password is entirely numeric.` |
+| 11 | similar to email | 400 `…The password is too similar to the Email.` |
+| 12 | longer than 128 | 400 `…Ensure this field has no more than 128 characters.` |
+| 13 | happy path ORIGINAL -> TEMP | 200 `{"message":"Password changed","data":{tokenType, accessToken, refreshToken, expiresIn 1800}}`; both tokens differ from the session's previous pair |
+| 14 | after the change | new access on `/me` 200; **old access of THIS session 401; access of the OTHER session 401**; old refresh of this session 401; other session's refresh 401; login with old password 401, with new password 200; the response's refresh token works |
+| 15 | TEMP -> ORIGINAL | 200; original password logs in again |
+Throttle: about 5 authenticated calls per minute per user, 400s included; unauthenticated 401s do not count. Observed in a first run: five wrong-current attempts returned 400 and the sixth 429 with `Retry-After: 60`, body `Too many requests, please try again later`. The script paces calls 13 s apart.
+**Script bug found and fixed on the way:** zsh did not split an optional `-H` header in my helper, so the first run sent no bearer and every case returned 401 (nothing was changed: the script printed "NOT changed" and removed its temp file).
+
+**Step 6, UI (`docs/smoke/password-ui-smoke.cjs`, own dev server on 5174, real backend): 21 of 21 passed** (a first run gave 20/21 because the script compared against a stale recorded response, a test bug; fixed, rerun clean).
+- New "Change password" card on Settings (`#changePasswordRoot`, `src/components/ChangePasswordCard.jsx`): three password fields with `current-password` / `new-password` autocomplete.
+- Client checks send nothing: empty submit, confirmation mismatch, new == current (and min 8, max 128, with the server's wording).
+- Wrong current password: real server 400, the message "Current password is incorrect" appears under the current-password field, the user stays signed in on `/settings`, and the typed passwords are not echoed.
+- Happy path with a double click: exactly ONE `PUT`, 200, success message, form cleared. Request: bearer present, body keys exactly `current_password,new_password`, no query. Both stored tokens were replaced (refresh `5e12f52b->7c0928af`, access `efd492bc->ad7666eb`); `sessionStorage` holds only `tp_refresh`, `localStorage` is empty; neither password appears in the DOM, URL or any storage.
+- The OTHER session's refresh token was revoked (401). The old password no longer logs in; the new one does. This session survives a reload.
+- Simulated 429 ("try again in a moment", typed values kept) and unreachable server (friendly message, still signed in).
+- Change back through the UI (a second use of the form, with the new access token): the ORIGINAL password logs in again.
+- Console: no password or token text.
+- Regression after the shared-code changes (`PageView` mounts, `auth.js`): login 21/21, me 17/17, refresh 20/20, logout 15/15.
+
+**Deviations / findings:**
+- The backend invalidates ALL old access tokens on a password change, including the caller's own (token-version style), not just the refresh tokens. The prompt only says refresh tokens die. The client stores the returned pair immediately; any call still in flight with the old access token gets a 401 and is retried with the new one by the stale-token logic from the refresh turn (not exercised with a real change, see below).
+- Wrong current password is a 400 on the field `current_password`, not a 401/403.
+- Strength rules are server-side and need the user (similarity to email); only length is mirrored in the form.
+
+**Not verified:**
+- A call that is in flight at the moment of the change (the old-access-token retry after a password change). The logic is covered by the refresh suite with an invalid token, not with a real password change.
+- A real 429 through the UI (the 429 was observed with curl; the UI case uses a stubbed response).
+- ADMIN and SALES accounts (only MANAGER was used; the endpoint has no role rule).
+- Whether the other session's browser notices anything before its next request (it has no push channel; its next call will fail and send it to sign-in).
+- Server messages that mention "the Email" use the server's own wording.
+
+**Changed:** `src/api/auth.js` (`changePassword`), new `src/components/ChangePasswordCard.jsx`, `src/page-content/settings.html` (`#changePasswordRoot`), `src/App.jsx` (`pagePanels` + `PageView` mounts React panels into static pages; `createElement`), `docs/smoke/password-curl.sh`, `docs/smoke/password-ui-smoke.cjs`.
+**Checks:** `npm run lint` exit 0, `npm run build` exit 0, secret scan of tracked and untracked files clean (all dev passwords seen this session and JWT-shaped strings).
+**Proposed commit:** `feat(auth): add change-password card bound to auth/user/update_password/`
+
+## 2026-10-31: POST auth/logout/ — status: BOUND
+
+**Schema (re-fetched):** `POST /api/v1/auth/logout/`, **bearer required** (`jwtAuth`), body `{refresh}` (max 2000), 200 `{status, message}` with no `data`. "Revoke a refresh token of the signed-in user. The access token stays valid until it expires."
+
+**Step 4, backend only (`docs/smoke/logout-curl.sh`, fingerprints only):**
+| # | Case | Result |
+|---|---|---|
+| 1 | ADMIN bearer + own refresh | 200 `{"status":true,"message":"Logged out"}` |
+| 2 | refresh with that token afterwards | 401 `["Invalid or expired refresh token"]` |
+| 3 | the access token afterwards | 200 (stateless, as documented) |
+| 4 | logout again with the revoked token | 401, same message (NOT idempotent) |
+| 5 / 6 | missing / blank `refresh` | 400 `[{"refresh":["This field is required."]}]` / `…may not be blank.` |
+| 7 | garbage refresh, valid bearer | 401 `["Invalid or expired refresh token"]` |
+| 8 | access token sent as refresh | 401, same |
+| 9 | 2001 characters | 400 `…no more than 2000 characters.` |
+| 10 | no Authorization header | 401 `["Authentication credentials were not provided."]` |
+| 11 | garbage bearer | 401 nested `{detail, code, messages}` shape |
+| 12 | ADMIN bearer + SALES refresh | 403 `{"message":"Forbidden access","error":["Forbidden access"]}` |
+| 13 | was the SALES token touched by #12? | refresh with it: 200, untouched |
+| 14 | ADMIN's own token after the failed attempts | logout 200, untouched |
+Takeaways that drove the client: bearer is mandatory; a 401 can mean "access token expired" OR "refresh token already dead" (same status); the old access token keeps working after logout.
+
+**Design (src/auth/signOut.js):** sign-out first tries to revoke on the server, then ALWAYS clears the session. It does not use the interceptor's automatic refresh-and-retry, because that would retry the same body: the refresh would retire the token in the body and leave the freshly issued one alive. Instead, on a 401 it refreshes once and revokes the NEW refresh token. A non-401 failure (network, 5xx) is logged and ignored. A 4 s deadline stops a hanging server from trapping the user. Single flight, so a double click sends one request. Also: `refreshAccessToken` now drops a result that arrives after sign-out (`getRefreshToken() !== refresh`), so a refresh in flight cannot quietly sign the user back in.
+
+**Step 6, UI (`docs/smoke/logout-ui-smoke.cjs`, own dev server on 5174, real backend): 15 of 15 passed.** Server-side revocation is proven by asking the backend directly (from the script, token never printed) whether the token still refreshes.
+- Normal sign out from `/followups`, double-clicked: exactly ONE `POST /api/v1/auth/logout/` and nothing else; bearer present; body keys exactly `refresh` and it is the stored token; no query. Lands on `/login`, `sessionStorage` and `localStorage` empty. The token then gives **401** on the server. `/dashboard` is closed again.
+- Expired access token: order is `logout(401) -> refresh -> logout(200)`. The second logout revokes the NEW token. Both the original and the rotated tokens are dead on the server (401 each).
+- Logout call fails (aborted): signed out locally in 47-56 ms; a warning without token text is logged. A refresh still in flight (its response held 1.5 s after the server processed it) is dropped: no tokens stored, still on `/login`.
+- Logout hangs: signed out after the 4 s deadline (4025 ms), not left waiting.
+- Same tab: sign out from `/companies`, log in again: lands on `/dashboard`, not `/companies`.
+- Console: no token, password or `expired.invalid.token`.
+- Regression after the shared-code change: `refresh-ui-smoke` 20/20, `me-ui-smoke` 17/17, `login-ui-smoke` 21/21.
+
+**Deviations found:**
+- Logout is not idempotent (second call 401) and the "forbidden" case returns 403 with `message` and `error` both "Forbidden access".
+- `refreshAccessToken` could, before this turn, store tokens that arrived after sign-out (a refresh in flight when the user clicked Sign out). Fixed and tested.
+
+**Known limits (not hidden):**
+- If the logout call fails (server down, timeout), the refresh token stays valid on the server until it expires; the browser forgets it, so only someone who already copied it could use it. There is no retry queue.
+- With a hanging server the user waits up to 4 s after clicking Sign out, with no spinner.
+- Not tested: sign out with an inactive account; two tabs (each tab has its own `sessionStorage` session, so signing out in one does not sign out the other).
+- The 4 s deadline does not cancel the in-flight request; it completes in the background.
+
+**Changed:** `src/api/auth.js` (`logout`), `src/auth/signOut.js` (new), `src/api/client.js` (drop refresh results that arrive after sign-out), `src/App.jsx` (Sign out link calls `signOut()` then goes to `/login`), `docs/smoke/logout-curl.sh`, `docs/smoke/logout-ui-smoke.cjs`.
+**Checks:** `npm run lint` exit 0, `npm run build` exit 0, secret scan of tracked and untracked files clean.
+**Proposed commit:** `feat(auth): bind sign out to auth/logout/ and revoke the refresh token`
+
 ## 2026-10-31: POST auth/refresh/ — status: BOUND
 
 **Schema (re-fetched):** `POST /api/v1/auth/refresh/`, public, body `{refresh}` (max 2000 chars), returns `TokenPair {tokenType, accessToken, refreshToken, expiresIn}`; "each refresh token can be used once; the old one is revoked".

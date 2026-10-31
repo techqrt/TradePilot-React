@@ -16,3 +16,8 @@ export const roleLabel = (role) => (isKnownRole(role) ? ROLE_LABELS[role] : 'Unk
 const LEAST_ACCESS_PAGES = new Set(['dashboard']);
 
 export const canSeePage = (role, page) => isKnownRole(role) || LEAST_ACCESS_PAGES.has(page);
+
+export const ROLE_OPTIONS = Object.keys(ROLE_LABELS);
+
+// auth/user/create/ is ADMIN only on the server (403 otherwise); this only decides whether to show the form.
+export const canCreateUsers = (role) => role === 'ADMIN';

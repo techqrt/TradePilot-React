@@ -90,6 +90,9 @@ export function refreshAccessToken() {
     refreshing = api
       .post('auth/refresh/', { refresh }, { skipAuth: true })
       .then(({ data }) => {
+        // Signed out (or signed in as someone else) while this was in flight: drop the result.
+        // Status 0 is not a token rejection, so callers do not clear whatever session exists now.
+        if (getRefreshToken() !== refresh) throw new ApiError({ status: 0, message: 'Your session changed. Please try again.' });
         setTokens(data);
         return data.accessToken;
       })
