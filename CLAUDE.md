@@ -10,8 +10,8 @@ Source of truth for the full rules: `MASTER_PROMPT_frontend_binding.md` (same di
 5. Never modify the backend. Never mock a NEXT endpoint. Never store tokens in `localStorage`, URLs, logs or source.
 
 ## Current state
-- Phase: **3 done: `auth/login/` and `auth/me/` BOUND (2026-10-31).** Foundation, login, current user complete.
-- BOUND: `auth/login/`, `auth/me/`. BLOCKED: none. Everything else PENDING (`refresh` exercised in passing only).
+- Phase: **4 done: `auth/login/`, `auth/me/`, `auth/refresh/` BOUND (2026-10-31).**
+- BOUND: `auth/login/`, `auth/me/`, `auth/refresh/`. BLOCKED: none. PENDING: logout, register, update_password, user/create. All other areas NEXT/LATER.
 - Dev logins for ADMIN, MANAGER, SALES are given by the owner in chat (they changed on 2026-10-31 when the DB was rebuilt). Not stored in the repo; pass through env vars. Ask again if they are not in the chat.
 - Backend reachable at `http://127.0.0.1:8000` (swagger-ui and `/api/schema/` both answered HTTP 200 on 2026-10-30).
 - Project is **not a git repository** (ask before `git init`). `.gitignore` and `.env.example` now exist; no real `.env` exists.
@@ -35,7 +35,7 @@ Availability comes from the prompt; **re-verify against `/api/schema/` at the st
 |---|---|---|---|---|
 | POST auth/login/ | LIVE | **BOUND** (curl 1-7 + UI 21/21, 2026-10-31) | `#loginFormRoot` in `login.html`, `src/components/LoginForm.jsx` | docs/binding-log.md#2026-10-31-post-authlogin--status-bound-re-run-after-the-database-was-restored |
 | GET auth/me/ | LIVE | **BOUND** (curl 1-8 + UI 17/17, 2026-10-31) | header `UserChip` (`#headerUserRoot` in `shell.js`), sidebar visibility in `AppShell` | docs/binding-log.md#2026-10-31-get-authme--status-bound |
-| POST auth/refresh/ | LIVE | PENDING | axios interceptor (single flight) | |
+| POST auth/refresh/ | LIVE | **BOUND** (curl 1-10 + UI 20/20, 2026-10-31) | axios interceptor in `src/api/client.js`, `restoreSession` in `src/auth/restore.js` | docs/binding-log.md#2026-10-31-post-authrefresh--status-bound |
 | POST auth/logout/ | LIVE | PENDING | sidebar/header logout link | |
 | POST auth/register/ | LIVE | PENDING | new screen only if a register link is wanted | |
 | PUT auth/user/update_password/ | LIVE | PENDING | `settings.html` | |
@@ -67,6 +67,8 @@ Availability comes from the prompt; **re-verify against `/api/schema/` at the st
 - Duplicated screens: followup-new/start-followup, add-contact/contact-new, add-company/company-new, add-prospect/prospect-new, add-deal/opportunity-new. Bind one contract per concept.
 - `vite.config.js` has only the react plugin: no proxy yet. No `.env.example`, no `docs/` directory yet.
 - Scripts: `npm run dev | build | lint | preview`. Baseline lint had 14 errors, all in legacy `reference-html/`; that folder is now in the eslint `ignores`. Lint and build both pass (2026-10-30).
+- **Refresh rules (verified):** refresh is single-use and rotating; reusing an old refresh token gives 401 but does NOT revoke the newer one; old access tokens stay valid until expiry (stateless). The client ends the session ONLY when the server rejects the token (`isTokenRejection`: 400/401/403). Timeouts, network errors and 5xx keep the session (`suspendSession()` on boot keeps the refresh token so a reload retries). A 401 from a call sent with an already-replaced access token is retried with the fresh token, with no second refresh.
+- **Dev servers:** the owner may already have `npm run dev` on 5173. Do not kill it. For smoke runs start your own on another port (`npm run dev -- --port 5174 --strictPort`) and pass `BASE_URL=http://localhost:5174` to the scripts; stop it with `pkill -f "vite --port 5174"`. Editing client code under a shared hot-reloading server breaks dynamic `import('/src/…')` in tests.
 - **API client rules** (`src/api/client.js`): use `api.get/post/...` from there. Success resolves to `{data, message, ...rest}` (envelope unwrapped, `status` dropped). Failure always rejects `ApiError {status, message, errors[], fieldErrors{}, requestId, method, url}`. Pass `{ skipAuth: true }` as axios config on login, refresh and register (no bearer, no refresh-and-retry). 401 on other calls: one single-flight `auth/refresh/`, one retry, else `clearSession()`. 5xx and 429 show fixed generic messages, never server text.
 - **Session** (`src/auth/session.js`): `setTokens({accessToken, refreshToken})`, `setUser(user)`, `clearSession()`, `getAccessToken()`, `useSession()` returns `{status: 'restoring'|'authenticated'|'anonymous', user}`. Guard is `src/auth/RequireAuth.jsx`, applied in `RoutedPage` in `App.jsx`; `/login` is public and redirects away when authenticated.
 - **Backend error shapes (observed):** 400 `error` = `[ {field: [msgs]} ]` (a list holding one field map); `splitErrorDetail` in `client.js` turns it into `ApiError.fieldErrors`. 401 `error` = `["Invalid credentials"]`, `message` = "Authentication Error". 429 has a `Retry-After` header. A backend 500 currently leaks raw exception text in `error`; the UI never shows it (verified).
@@ -84,6 +86,7 @@ Availability comes from the prompt; **re-verify against `/api/schema/` at the st
 - Smoke-test tooling: Playwright works (browsers installed). Keep throwaway scripts in the scratchpad, import via `createRequire('<project>/package.json')`. Filter API calls by `/api/v1/` (a bare `/api/` also matches `/src/api/*.js` in dev).
 
 ## Change log (newest first)
+- 2026-10-31: **auth/refresh/ BOUND.** Changed `src/api/client.js` (`isTokenRejection`, stale-token retry without a second refresh, keep session on transient failure), `src/auth/restore.js`, `src/auth/session.js` (`suspendSession`). New `docs/smoke/refresh-curl.sh`, `docs/smoke/refresh-ui-smoke.cjs`; smoke scripts accept `BASE_URL`.
 - 2026-10-31: **auth/me/ BOUND.** New `src/auth/currentUser.js`, `src/auth/permissions.js`, `src/components/UserChip.jsx`, `docs/smoke/me-curl.sh`, `docs/smoke/me-ui-smoke.cjs`. Changed `src/api/auth.js`, `src/api/client.js`, `src/auth/session.js`, `src/shell.js`, `src/App.jsx`.
 - 2026-10-31: **auth/login/ BOUND.** After the DB restore all UI checks passed. Added to `src/App.jsx` `LoginPage`: it restores a surviving refresh token (with `LoadingState`) instead of showing the form. `docs/smoke/login-ui-smoke.cjs` updated (restore check, listener-race waits).
 - 2026-10-30: **auth/login/ (blocked at the end).** New `src/api/auth.js`, `src/components/{LoginForm,ApiErrorAlert}.jsx`, `docs/smoke/*`. Changed `src/api/client.js` (400 `error` parsing), `src/page-content/login.html` (prefilled credentials and Demo hint removed, form now `#loginFormRoot`), `src/App.jsx` (`LoginPage` portal + redirect to `from`), `eslint.config.js` (ignore `docs`).
@@ -91,4 +94,4 @@ Availability comes from the prompt; **re-verify against `/api/schema/` at the st
 - 2026-10-30: created `CLAUDE.md` (turn 1). Read-only inspection otherwise; no source files changed.
 
 ## Immediate next step
-Owner names the next endpoint. Recommended: `auth/refresh/` (sign-off turn: rotation with a valid token, retry of the original request after a 401, old refresh token dies, 401 on a reused token sends the user to login; the client code already exists in `src/api/client.js` and `src/auth/restore.js`). Then `auth/logout/` (revoke on sign out), `auth/register/`, `update_password/` + `user/create/`. Optional small step before the NEXT slices: the "Demo data" badge for unbound screens and removing "Aakash" from the dashboard greeting. Keep 60+ s between login smoke runs.
+Owner names the next endpoint. Recommended: `auth/logout/` (call it on Sign out with the stored refresh token, then clear the session even if the call fails; verify the revoked refresh token then gives 401 on `auth/refresh/`). After that: `auth/register/` (only if a register link is wanted; neutral "pending approval" message), `update_password/` + `user/create/` (settings screen, create ADMIN-only). Open small items: "Demo data" badge for unbound screens and the "Aakash" demo greeting; a message on `/login` when a session was suspended because the server was down.

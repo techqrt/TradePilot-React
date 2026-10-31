@@ -2,7 +2,7 @@ const { createRequire } = require('module');
 const req = createRequire(process.cwd() + '/package.json');
 const { chromium } = req('playwright');
 
-const BASE = 'http://localhost:5173';
+const BASE = process.env.BASE_URL || 'http://localhost:5173';
 const { TP_ADMIN_EMAIL, TP_ADMIN_PASSWORD, TP_SALES_EMAIL, TP_SALES_PASSWORD } = process.env;
 const results = [];
 const check = (name, ok, detail = '') => { results.push(ok); console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? '  -> ' + detail : ''}`); };

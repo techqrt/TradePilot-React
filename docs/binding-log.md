@@ -2,6 +2,53 @@
 
 Evidence for each binding step. Newest first.
 
+## 2026-10-31: POST auth/refresh/ — status: BOUND
+
+**Schema (re-fetched):** `POST /api/v1/auth/refresh/`, public, body `{refresh}` (max 2000 chars), returns `TokenPair {tokenType, accessToken, refreshToken, expiresIn}`; "each refresh token can be used once; the old one is revoked".
+
+**Step 4, backend only (`docs/smoke/refresh-curl.sh`; tokens shown as 8-hex SHA-256 fingerprints only):**
+| # | Case | Result |
+|---|---|---|
+| 1 | refresh R1 (fresh from login) | 200 `"Token refreshed"`, `expiresIn 1800`, `tokenType Bearer`; both tokens changed (access `f3583db5`->`2b68687e`, refresh `1999e97d`->`b2decae8`) |
+| 2 | new access token on `auth/me/` | 200 |
+| 2b | OLD access token after the refresh | 200 (access tokens are stateless; the old one lives until it expires) |
+| 3 | reuse R1 | 401 `["Invalid or expired refresh token"]` |
+| 4 | the NEW refresh R2 after R1 was reused | 200: reuse does NOT revoke the newer token (no token-family lockout) |
+| 5 | missing field | 400 `[{"refresh":["This field is required."]}]` |
+| 6 | blank | 400 `[{"refresh":["This field may not be blank."]}]` |
+| 7 | garbage | 401 `["Invalid or expired refresh token"]` |
+| 8 | ACCESS token sent as refresh | 401, same message |
+| 9 | 2001 characters | 400 `[{"refresh":["Ensure this field has no more than 2000 characters."]}]` |
+| 10 | valid refresh while also sending an Authorization header | 200 (header ignored) |
+No 403/404/409 cases observed. No throttle seen on this endpoint.
+
+**Client weaknesses found by reviewing the foundation code against those results, fixed this turn:**
+1. Any refresh failure (timeout, 500) cleared the session, so a network blip logged the user out. Now only a server rejection of the token (400/401/403, `isTokenRejection`) ends the session; otherwise the session and refresh token are kept and the caller gets the network/500 error.
+2. A call still in flight with the old token, whose 401 arrived after another call had already refreshed, started a second refresh and burned the new single-use token. Now the interceptor compares the token the failed request used with the current one and simply retries with the fresh token.
+3. A failed restore on page load (server down) discarded the refresh token. Now `suspendSession()` goes to sign-in but keeps it, so a reload retries; only a rejected token clears it.
+
+**Step 6, UI (`docs/smoke/refresh-ui-smoke.cjs`, own dev server on port 5174, real backend): 20 of 20 passed.** "Expired access token" is simulated by swapping in an invalid access token while keeping the real refresh token; to the server that is the same 401.
+- Expired token: `me(401) -> refresh -> me(200)`, nothing else. Refresh request is `POST /api/v1/auth/refresh/`, body keys exactly `refresh`, no Authorization header, no query. The retry carries a new bearer. After it, the stored refresh token and the in-memory access token both changed (fingerprints `f1e6691d->afdc4cad`, `a2f141fc->49f19e87`).
+- 4 parallel calls with an expired token: all succeed, exactly ONE refresh (8 `me` calls = 4 + 4 retries).
+- Late 401 from a call sent with the old token: both calls succeed, still only ONE refresh.
+- Refresh unreachable (aborted): call fails with status 0 and the friendly message, session and refresh token kept, user stays on `/dashboard`. Refresh answering 500 (simulated, body with a fake DB error): generic message, session kept, raw text not on the page. The refresh token is untouched, and the next call recovers.
+- Reload: exactly `refresh` then `me`, one each. Reload with the server unreachable: lands on `/login`, refresh token kept; reloading once the server is back restores the session.
+- A rotated-away (stale) refresh token: call rejects 401 after ONE refresh attempt, no retry loop, user sent to `/login`, `sessionStorage` emptied, `localStorage` never held anything.
+- Console: no token or password text.
+- Regressions on the changed shared code: `me-ui-smoke` 17/17, `login-ui-smoke` 21/21.
+
+**Not verified:**
+- A genuinely expired access token (30 min wait). The invalid-token swap is equivalent for the server, but the exact expiry path was not waited out.
+- Behaviour with two tabs open: `sessionStorage` is per tab, so each tab owns its own session and refresh token; not exercised.
+- The late-401 case (3) has no control run without the fix, so it demonstrates the fixed behaviour, not that the old code would have failed.
+- A refresh while the account has been deactivated server-side (needs an inactive user; will not create one).
+- A suspended session (server down at reload) lands on `/login` with no explanatory message; the form is shown as if signed out.
+
+**Changed:** `src/api/client.js` (`isTokenRejection`, stale-token retry, keep-session-on-transient-failure), `src/auth/restore.js`, `src/auth/session.js` (`suspendSession`), `docs/smoke/refresh-curl.sh`, `docs/smoke/refresh-ui-smoke.cjs`; `BASE_URL` env support in the login and me smoke scripts.
+**Process note:** a dev server (pid 36221, started by the owner) was already on 5173. It was left running; tests ran on a separate server on 5174 because editing the client under a shared hot-reloading server duplicates modules for dynamic imports.
+**Checks:** `npm run lint` exit 0, `npm run build` exit 0, secret scan of tracked and untracked files clean.
+**Proposed commit:** `fix(auth): sign off auth/refresh/ and keep the session through transient failures`
+
 ## 2026-10-31: GET auth/me/ — status: BOUND
 
 **Schema (re-fetched):** `GET /api/v1/auth/me/`, bearer required, optional query `values` (comma-separated fields), returns `User` `{userId, email, name, role, isActive, lastLogin, createdAt, updatedAt}`. The UI does not use `values`.

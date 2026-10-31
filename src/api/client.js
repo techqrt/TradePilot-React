@@ -77,6 +77,10 @@ api.interceptors.request.use((config) => {
 
 let refreshing = null;
 
+// The server rejected the token itself (as opposed to being unreachable or failing). Only then is
+// the session really over; a timeout or a 500 must not log the user out.
+export const isTokenRejection = (error) => [400, 401, 403].includes(error?.status);
+
 // Single flight: concurrent 401s wait on the same refresh. This matters because the refresh
 // token is single-use; a second parallel refresh would be rejected and log the user out.
 export function refreshAccessToken() {
@@ -115,13 +119,17 @@ api.interceptors.response.use(
     if (apiError.status === 401 && original && !original.skipAuth) {
       if (!original.retried) {
         original.retried = true;
+        const current = getAccessToken();
         try {
-          await refreshAccessToken();
-          return api(original);
-        } catch {
+          // If another call already refreshed while this one was in flight, its token is stale but
+          // the session holds a fresh one: retry with it instead of burning another refresh token.
+          if (!current || original.headers?.Authorization === `Bearer ${current}`) await refreshAccessToken();
+        } catch (refreshError) {
+          if (!isTokenRejection(refreshError)) throw refreshError; // server down or failing: keep the session
           clearSession();
           throw apiError;
         }
+        return api(original);
       }
       // A fresh token was still refused: the session is not usable.
       clearSession();

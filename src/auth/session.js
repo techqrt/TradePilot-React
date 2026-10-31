@@ -56,6 +56,14 @@ export function setCurrentUser(nextUser) {
   publish(snapshot.status);
 }
 
+// Drop the in-memory session but keep the refresh token, for when the server could not be reached.
+export function suspendSession() {
+  accessToken = null;
+  user = null;
+  userLoaded = false;
+  publish('anonymous');
+}
+
 export function clearSession() {
   accessToken = null;
   user = null;

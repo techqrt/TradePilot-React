@@ -1,5 +1,6 @@
-import { refreshAccessToken } from '../api/client.js';
-import { clearSession } from './session.js';
+import { isTokenRejection, refreshAccessToken } from '../api/client.js';
+import { logger } from '../api/logger.js';
+import { clearSession, suspendSession } from './session.js';
 
 let pending = null;
 
@@ -9,7 +10,15 @@ let pending = null;
 export function restoreSession() {
   if (!pending) {
     pending = refreshAccessToken()
-      .catch(() => clearSession())
+      .catch((error) => {
+        if (isTokenRejection(error)) {
+          clearSession(); // the server no longer accepts it
+        } else {
+          // Server unreachable or failing: go to sign-in but keep the refresh token, so a reload retries.
+          logger.warn('session', 'Could not restore the session; reload to try again', error);
+          suspendSession();
+        }
+      })
       .finally(() => { pending = null; });
   }
   return pending;
