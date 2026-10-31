@@ -24,3 +24,11 @@ export async function fetchCompanies(
   const { data } = await api.get('companies/company/get_all/', { params, signal });
   return data;
 }
+
+// GET companies/company/get/?company_id=<n> -> Company (see fetchCompanies for the fields).
+// 404 "Company not found" is returned both for an id that never existed and for a deactivated
+// company, so the two cannot be told apart. company_id must be a positive integer (400 otherwise).
+export async function fetchCompany(companyId, { signal } = {}) {
+  const { data } = await api.get('companies/company/get/', { params: { company_id: companyId }, signal });
+  return data;
+}

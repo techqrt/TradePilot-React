@@ -1,0 +1,117 @@
+import { useEffect, useState } from 'react';
+import axios from 'axios';
+import { Link, useSearchParams } from 'react-router-dom';
+import { fetchCompany } from '../api/companies.js';
+import { UNKNOWN, confidenceLabel, dateLabel, initials, kindLabel, market, ownerLabel } from '../format/company.js';
+import ApiErrorAlert from './ApiErrorAlert.jsx';
+import LoadingState from './LoadingState.jsx';
+
+// company_id must be a positive integer. The digit cap keeps it exact as a JavaScript number.
+const VALID_ID = /^[1-9]\d{0,14}$/;
+
+function Fact({ label, value }) {
+  return (
+    <div className="col-6 col-md-4 col-xl-2">
+      <div className="card p-3 h-100">
+        <small className="text-secondary">{label}</small>
+        <div className="fw-semibold">{value}</div>
+      </div>
+    </div>
+  );
+}
+
+// Header of the company detail, bound to GET companies/company/get/. Only the fields this endpoint
+// returns appear here; the rest of the page is still sample data and is labelled as such.
+export default function CompanyHeader() {
+  const [params] = useSearchParams();
+  const raw = params.get('id');
+  const id = VALID_ID.test(raw || '') ? raw : null;
+  const [state, setState] = useState({ loading: Boolean(id), error: null, company: null });
+  const [reloadKey, setReloadKey] = useState(0);
+
+  useEffect(() => {
+    if (!id) return undefined;
+    const controller = new AbortController();
+    setState({ loading: true, error: null, company: null });
+    fetchCompany(id, { signal: controller.signal })
+      .then((company) => setState({ loading: false, error: null, company }))
+      .catch((error) => {
+        if (axios.isCancel(error)) return;
+        setState({ loading: false, error, company: null });
+      });
+    return () => controller.abort();
+  }, [id, reloadKey]);
+
+  // The sample sections below (scores, brief, contacts, 144-field profile) only make sense next to a real
+  // company, so they stay hidden while loading, on an error and for a company that was not found.
+  const loaded = Boolean(state.company);
+  useEffect(() => {
+    const sections = document.getElementById('companyDemoSections');
+    if (sections) sections.hidden = !loaded;
+  }, [loaded]);
+
+  const back = <Link className="btn btn-sm btn-outline-brand" to="/companies">Back to companies</Link>;
+
+  if (!id) {
+    return (
+      <div className="card p-4 mb-3" id="companyNotice">
+        <p className="mb-3">{raw ? 'That is not a valid company link.' : 'No company selected.'} Open a company from the list.</p>
+        <div>{back}</div>
+      </div>
+    );
+  }
+  if (state.loading) return <LoadingState label="Loading company…" />;
+  if (state.error?.status === 404) {
+    return (
+      <div className="card p-4 mb-3" id="companyNotice">
+        <p className="mb-3">This company was not found. It may have been deactivated or the link may be wrong.</p>
+        <div>{back}</div>
+      </div>
+    );
+  }
+  if (state.error) {
+    return (
+      <div className="card p-4 mb-3">
+        <ApiErrorAlert error={state.error} />
+        <div className="d-flex gap-2 mt-3">
+          <button type="button" className="btn btn-sm btn-outline-brand" onClick={() => setReloadKey((key) => key + 1)}>Try again</button>
+          {back}
+        </div>
+      </div>
+    );
+  }
+
+  const company = state.company;
+  const subtitle = [market(company.countryCode), kindLabel(company.entityKind), company.primaryDomain || UNKNOWN].join(' · ');
+  return (
+    <>
+      <div className="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-3" id="companyHeader">
+        <div className="d-flex gap-3 align-items-center">
+          <span className="avatar" style={{ width: 56, height: 56, borderRadius: 14, fontSize: '1rem' }} aria-hidden="true">{initials(company.displayName)}</span>
+          <div>
+            <div className="eyebrow">COMPANY</div>
+            <h1 className="mb-1">{company.displayName || UNKNOWN}</h1>
+            <p className="text-secondary small mb-0">{subtitle}</p>
+          </div>
+        </div>
+        <div>
+          <button type="button" className="btn btn-outline-brand me-2" disabled title="Editing is not connected to the server yet">Edit</button>
+          <Link className="btn btn-brand text-white" to="/followup-new">Start follow-up</Link>
+        </div>
+      </div>
+      {company.mergedIntoId && (
+        <div className="alert alert-info small" role="note">
+          This company was merged into <Link to={`/company?id=${company.mergedIntoId}`}>company #{company.mergedIntoId}</Link>.
+        </div>
+      )}
+      <div className="row g-3 mb-3">
+        <Fact label="Identity confidence" value={confidenceLabel(company.identityConfidence)} />
+        <Fact label="Identity resolved" value={dateLabel(company.identityResolvedAt)} />
+        <Fact label="Owner" value={ownerLabel(company)} />
+        <Fact label="External reference" value={company.externalRef || UNKNOWN} />
+        <Fact label="Added" value={dateLabel(company.createdAt)} />
+        <Fact label="Last updated" value={dateLabel(company.updatedAt)} />
+      </div>
+    </>
+  );
+}

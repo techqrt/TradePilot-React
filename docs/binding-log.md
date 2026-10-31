@@ -2,6 +2,40 @@
 
 Evidence for each binding step. Newest first.
 
+## 2026-10-31: GET companies/company/get/ — status: BOUND (header of the company detail; the rest of the page is still sample data)
+
+**Scope:** this one endpoint, read-only, for the HEADER of the `company` screen. The sections below it (scores, AI brief, key contacts, 144-field profile, evidence, source coverage) have no source in this endpoint and stay sample data, now labelled. `company/create|update|delete` and `contact/*` are not bound.
+
+**Schema (re-fetched):** `GET /api/v1/companies/company/get/`, bearer required, query `company_id` (required integer) and optional `values` (comma-separated fields). Returns the 14-field `Company`. "Get one active company."
+
+**Step 4, backend only (`docs/smoke/company-get-curl.sh`, read-only GETs, no active company existed yet):** no token and a garbage bearer: 401. `company_id` missing: 400 `{"company_id":["This field is required."]}`; `abc` and `1.5` and `1 OR 1=1`: 400 "A valid integer is required."; `0` and `-1`: 400 "Ensure this value is greater than or equal to 1."; the huge id `99999999999999999999`: a clean **404** (not a 500). A never-existing id and a deactivated company give the **identical** 404 `{"message":"Company not found","error":["Company not found"]}`, so the two cannot be told apart. ADMIN, MANAGER and SALES get the same answers. `values=nonsense` is validated before the lookup (400 `Unsupported column name: nonsense` beats a 404).
+
+**Step 4 with a real company (`docs/smoke/company-detail-real-smoke.cjs`, the owner approved ONE test company):** created `SMOKE-1793436013937-detail` (id 13: kind BOTH, JP, a domain, owner 1, an external ref). ADMIN gets 200 with the same values the create call returned and exactly the 14 documented fields; MANAGER and SALES get the same company; `values=companyId,displayName` returns only those two fields; `values=nonsense` is a 400. Real values: `identityConfidence` and `identityResolvedAt` are `null` (system-set, not settable), `ownerName` is "Admin", `mergedIntoId` is `null`. After `DELETE company/delete/` (200) the same GET answers 404.
+
+**Step 6, UI:**
+1. `docs/smoke/company-detail-ui-smoke.cjs` (own dev server on 5174): **20 of 20**. REAL (backend): an id that does not exist sends ONE `GET …/company/get/?company_id=999999` with bearer and shows "This company was not found" with a "Back to companies" link; the sample header ("Westfield Home") is gone and there is no heading; on that page the sample sections and their notice are hidden; a missing id ("No company selected.") and invalid ids (`abc`, `0`, `-1`, `1.5`, `1e3`, blank, 20 digits, leading zeros) send NO request and show "not a valid company link"; "Loading company…"; a stubbed 500 and an unreachable server show a friendly error with "Try again" (raw text never appears) and "Try again" recovers; SALES and MANAGER get the same answers. SIM (stand-in backend): full rendering (name, "🇩🇪 Germany · Both · domain", initials, the six facts), hostile name as text, missing values read "Unknown"/"Unassigned", unknown kind reads "Unknown", a merged company shows a note linking to the target and following the link loads it, Edit is disabled, Start follow-up links to `/followup-new`, exactly one scoped "Demo data below" notice.
+2. `docs/smoke/company-detail-real-smoke.cjs`: **15 of 16 passed, then the one failing assertion was corrected without a rerun** (see below). Real company, opened from the Companies list via its View button: the URL is `/company?id=13`, ONE GET with `company_id=13` and bearer; heading equals the name; subtitle "🇯🇵 Japan · Both · smoke-1793436013937.example.jp"; the six facts equal the API (confidence Unknown, resolved Unknown, owner Admin, external reference EXT-1793436013937, added and last updated 10/31/2026); the sample sections appear below exactly one scoped notice; a reload (session restored) shows the same company; SALES opens the same company and sees the same header. After deactivation the same link shows "This company was not found" and hides the sample sections. Console: no password or token text.
+   **The failing assertion:** it expected the avatar initials "ST" (copied from the stand-in test); the name `SMOKE-1793436013937-detail` is one word, so the rule (first letter of up to two words) gives "S", and the captured page text shows exactly "S COMPANY SMOKE-…". The script now computes the expectation from the name. It was not rerun because a rerun would create another leftover company only to re-assert one letter; treat that single assertion as observed-by-text, not re-run.
+3. Regression after the shared-formatting refactor (`src/format/company.js` used by the list and the detail): `companies-list-ui` 34/34 (after updating check 11, whose old expectation of the generic "Demo data" badge on `/company` no longer describes a screen that now has its own server header; the View link itself still opens `/company?id=…`), `login-ui` 21/21.
+
+**Design decisions:**
+- The sample sections stay hidden until a company has loaded, so "Westfield" sample data never appears under "not found", an error, or a loading state. They sit under one scoped notice: "Only the header above comes from the server …". The generic page badge is not used on this screen (`company` is in `BOUND_PAGES`, whose comment now says "fully or partly connected, labelling its own demo content").
+- Edit is shown but disabled with a tooltip (writes are not bound). The eyebrow changed from "PROSPECT PROFILE" to "COMPANY" because a prospect is a company in the funnel and this API has no funnel data.
+- Display helpers (market flag, kind labels, owner, dates, initials) moved to `src/format/company.js` so the list and the detail cannot drift apart.
+- The id from the URL must match `^[1-9]\d{0,14}$`; anything else is never sent to the server.
+
+**Not verified:**
+- A real company that has been merged (`mergedIntoId`), has an identity confidence/resolved date, or has no owner: only through the stand-in (the real test company had none of these).
+- The back button between two companies, very long names, and the mobile layout.
+- Editing, following up, and every sample section below the header (not bound).
+- Whether a non-owner SALES user is ever refused on read (all roles can read).
+
+**Left in the database:** 13 deactivated companies in total: `SMOKE-1793434790130-01 … -12` and `SMOKE-1793436013937-detail` (soft delete: invisible to every read, still stored), plus the three leftover users already listed.
+
+**Changed:** `src/api/companies.js` (`fetchCompany`), new `src/components/CompanyHeader.jsx`, new `src/format/company.js`, `src/components/CompaniesPanel.jsx` (uses the shared helpers), `src/page-content/company.html` (header mount, scoped notice, hidden sample container), `src/boundPages.js` (`company`), `src/App.jsx` (`company` panel), `docs/smoke/company-get-curl.sh`, `docs/smoke/company-detail-ui-smoke.cjs`, `docs/smoke/company-detail-real-smoke.cjs`.
+**Checks:** `npm run lint` exit 0, `npm run build` exit 0, secret scan clean.
+**Proposed commit:** `feat(companies): bind the company detail header to companies/company/get/`
+
 ## 2026-10-31: GET companies/company/get_all/ — status: BOUND (first endpoint of the companies slice)
 
 **Scope:** this one endpoint, read-only, for the Companies list screen. `company/get`, `create`, `update`, `delete` and the whole `contact/*` group are NOT bound. The schema now lists 10 companies paths (S9 landed).

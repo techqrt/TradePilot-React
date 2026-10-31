@@ -3,30 +3,11 @@ import axios from 'axios';
 import { Link } from 'react-router-dom';
 import { fetchCompanies } from '../api/companies.js';
 import ApiErrorAlert from './ApiErrorAlert.jsx';
+import { KIND_LABELS, UNKNOWN, confidenceLabel, dateLabel, kindLabel, market, ownerLabel } from '../format/company.js';
 import LoadingState from './LoadingState.jsx';
 
 const PAGE_SIZES = [10, 25, 50, 100];
 const SEARCH_DELAY_MS = 300;
-const KIND_LABELS = { COMPANY: 'Company', BRAND: 'Brand', BOTH: 'Both', UNRESOLVED: 'Unresolved' };
-const UNKNOWN = 'Unknown';
-
-const regionNames = (() => {
-  try { return new Intl.DisplayNames(['en'], { type: 'region' }); } catch { return null; }
-})();
-
-// "US" -> "🇺🇸 United States". A missing code is "Unknown", never a blank that looks like a fact.
-function market(code) {
-  if (!code) return UNKNOWN;
-  const upper = String(code).toUpperCase();
-  const flag = /^[A-Z]{2}$/.test(upper) ? String.fromCodePoint(...[...upper].map((letter) => 0x1f1e6 + letter.charCodeAt(0) - 65)) : '';
-  let name = upper;
-  try { name = regionNames?.of(upper) || upper; } catch { /* keep the code */ }
-  return `${flag} ${name}`.trim();
-}
-
-const owner = (company) => company.ownerName || (company.ownerId ? `User #${company.ownerId}` : 'Unassigned');
-const added = (iso) => (iso ? new Date(iso).toLocaleDateString() : UNKNOWN);
-
 function SortHeader({ field, label, sortBy, sortOrder, onSort }) {
   const active = sortBy === field;
   return (
@@ -165,11 +146,11 @@ export default function CompaniesPanel() {
                         <Link to={`/company?id=${company.companyId}`}><b>{company.displayName || UNKNOWN}</b></Link>
                         <small>{company.primaryDomain || UNKNOWN}</small>
                       </td>
-                      <td>{KIND_LABELS[company.entityKind] || UNKNOWN}</td>
+                      <td>{kindLabel(company.entityKind)}</td>
                       <td>{market(company.countryCode)}</td>
-                      <td>{Number.isInteger(company.identityConfidence) ? company.identityConfidence : UNKNOWN}</td>
-                      <td>{owner(company)}</td>
-                      <td>{added(company.createdAt)}</td>
+                      <td>{confidenceLabel(company.identityConfidence)}</td>
+                      <td>{ownerLabel(company)}</td>
+                      <td>{dateLabel(company.createdAt)}</td>
                       <td><Link className="btn btn-sm btn-light" to={`/company?id=${company.companyId}`}>View</Link></td>
                     </tr>
                   ))}

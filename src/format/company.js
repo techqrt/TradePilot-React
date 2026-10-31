@@ -1,0 +1,29 @@
+// Display helpers shared by the Companies list and the company detail. Missing values read
+// "Unknown" (or "Unassigned" for a missing owner), never a zero or a blank that looks like a fact.
+export const UNKNOWN = 'Unknown';
+
+export const KIND_LABELS = { COMPANY: 'Company', BRAND: 'Brand', BOTH: 'Both', UNRESOLVED: 'Unresolved' };
+export const kindLabel = (kind) => KIND_LABELS[kind] || UNKNOWN;
+
+const regionNames = (() => {
+  try { return new Intl.DisplayNames(['en'], { type: 'region' }); } catch { return null; }
+})();
+
+// "US" -> "🇺🇸 United States"
+export function market(code) {
+  if (!code) return UNKNOWN;
+  const upper = String(code).toUpperCase();
+  const flag = /^[A-Z]{2}$/.test(upper) ? String.fromCodePoint(...[...upper].map((letter) => 0x1f1e6 + letter.charCodeAt(0) - 65)) : '';
+  let name = upper;
+  try { name = regionNames?.of(upper) || upper; } catch { /* keep the code */ }
+  return `${flag} ${name}`.trim();
+}
+
+export const ownerLabel = (company) => company.ownerName || (company.ownerId ? `User #${company.ownerId}` : 'Unassigned');
+export const dateLabel = (iso) => (iso ? new Date(iso).toLocaleDateString() : UNKNOWN);
+export const confidenceLabel = (value) => (Number.isInteger(value) ? String(value) : UNKNOWN);
+
+export function initials(name) {
+  const words = String(name || '').trim().split(/\s+/).filter(Boolean);
+  return words.length ? words.slice(0, 2).map((word) => [...word][0]).join('').toUpperCase() : '?';
+}

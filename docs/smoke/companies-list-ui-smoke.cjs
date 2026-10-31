@@ -183,7 +183,10 @@ const waitReq = async (log, n) => { for (let i = 0; i < 40 && log.reqs.length < 
 
   await page.click('#companiesTable tbody tr:nth-child(2) a.btn');
   await page.waitForURL(/\/company\?id=\d+/);
-  check('11 SIM: "View" opens /company?id=<companyId>, a not-yet-bound screen that carries the Demo data badge', /Demo data/.test(await page.locator('.page').innerText()), page.url().replace(BASE, ''));
+  // /company is now bound for its header: the stand-in only fakes the LIST, so the real detail endpoint answers
+  // 404 for the made-up id and the page shows its own not-found notice (no sample "Westfield" data).
+  await page.waitForSelector('#companyNotice, #companyHeader', { timeout: 8000 });
+  check('11 SIM: "View" opens /company?id=<companyId>, which now loads its own header from the server (here: not-found notice, sample sections hidden)', /\/company\?id=\d+/.test(page.url()) && (await page.locator('#companyDemoSections').isHidden()), page.url().replace(BASE, '')); 
   consoleAll.push(...log.console); await ctx.close();
 
   // ================= REAL: MANAGER and SALES =================
