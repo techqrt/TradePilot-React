@@ -11,6 +11,7 @@ import { canSeePage } from './auth/permissions.js';
 import ChangePasswordCard from './components/ChangePasswordCard.jsx';
 import CreateUserCard from './components/CreateUserCard.jsx';
 import LoginForm from './components/LoginForm.jsx';
+import RegisterForm from './components/RegisterForm.jsx';
 import UserChip from './components/UserChip.jsx';
 import LoadingState from './components/LoadingState.jsx';
 import { restoreSession } from './auth/restore.js';
@@ -19,16 +20,16 @@ function cleanMarkup(markup) {
   return markup || '<div class="alert alert-warning">This screen has no content yet.</div>';
 }
 
-function LoginPage() {
+// Public screens (login, register): static card markup with one React form mounted into it.
+function PublicPage({ markupName, rootId, Form }) {
   const { status } = useSession();
   const location = useLocation();
   const ref = useRef(null);
   const [formRoot, setFormRoot] = useState(null);
-  // The card around the form stays static markup; only the form itself is a React component.
   useEffect(() => {
-    setFormRoot(ref.current?.querySelector('#loginFormRoot') || null);
-  }, [status]);
-  // A reload on /login with a surviving refresh token should continue the session, not ask again.
+    setFormRoot(ref.current?.querySelector(`#${rootId}`) || null);
+  }, [status, rootId]);
+  // A reload with a surviving refresh token should continue the session, not ask again.
   useEffect(() => {
     if (status === 'restoring') restoreSession();
   }, [status]);
@@ -39,8 +40,8 @@ function LoginPage() {
   }
   return (
     <>
-      <div className="login-page" ref={ref} dangerouslySetInnerHTML={{ __html: cleanMarkup(pageMarkup.login) }} />
-      {formRoot && createPortal(<LoginForm />, formRoot)}
+      <div className="login-page" ref={ref} dangerouslySetInnerHTML={{ __html: cleanMarkup(pageMarkup[markupName]) }} />
+      {formRoot && createPortal(createElement(Form), formRoot)}
     </>
   );
 }
@@ -337,7 +338,8 @@ function hydrateScoreDetail(root) {
 }
 
 function RoutedPage({ name }) {
-  if (name === 'login') return <LoginPage />;
+  if (name === 'login') return <PublicPage markupName="login" rootId="loginFormRoot" Form={LoginForm} />;
+  if (name === 'register') return <PublicPage markupName="register" rootId="registerFormRoot" Form={RegisterForm} />;
   return <RequireAuth><AppShell><PageView name={name} key={name} /></AppShell></RequireAuth>;
 }
 

@@ -43,3 +43,11 @@ export async function createUser({ email, name, role, password }) {
   const { data } = await api.post('auth/user/create/', { email, name, role, password });
   return data;
 }
+
+// POST auth/register/ (public) -> 202 { status, message } with no data. The reply is identical whether or not
+// the email is already registered, so the screen must never claim an account exists or can sign in.
+// The account stays inactive until an ADMIN activates it. `role` is omitted: the server defaults to SALES
+// and an administrator decides the real role. Limited to 5 registrations an hour per address (429).
+export async function register({ email, name, password }) {
+  await api.post('auth/register/', { email, name, password }, { skipAuth: true });
+}

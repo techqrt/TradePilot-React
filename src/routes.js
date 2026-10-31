@@ -150,6 +150,11 @@ export const pageRoutes = [
     "title": "Login"
   },
   {
+    "path": "/register",
+    "name": "register",
+    "title": "Request Access"
+  },
+  {
     "path": "/workflow",
     "name": "workflow",
     "title": "Workflow"

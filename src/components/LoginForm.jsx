@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { yupResolver } from '@hookform/resolvers/yup';
 import * as yup from 'yup';
@@ -66,6 +67,9 @@ export default function LoginForm() {
       <button className="btn btn-brand text-white w-100 py-2 mt-3" type="submit" disabled={isSubmitting}>
         {isSubmitting ? 'Signing in…' : 'Sign in →'}
       </button>
+      <p className="small text-secondary text-center mt-3 mb-0">
+        No account yet? <Link to="/register">Request access</Link>
+      </p>
     </form>
   );
 }

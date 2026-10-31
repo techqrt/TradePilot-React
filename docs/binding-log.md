@@ -2,6 +2,46 @@
 
 Evidence for each binding step. Newest first.
 
+## 2026-10-31: POST auth/register/ — status: BOUND
+
+**Schema (re-fetched):** `POST /api/v1/auth/register/`, public (no security), body `{email (max 254), name (max 255), role (default SALES), password (max 128)}`, **202** `{status, message}` with no `data`. "Open to anyone. The account is created inactive … the role is only a request. The response is the same whether or not the email is already registered (202), and an existing account is never changed. Limited to 5 registrations an hour per address (429)."
+
+**Request budget (the limit is shared by every test and by the owner's manual tests):** 3 real registrations in the curl run and 1 in the UI run = 4 of 5 used in the hour. No attempt was made to provoke a real 429.
+
+**Step 4, backend only (`docs/smoke/register-curl.sh`, no Authorization header):**
+| # | Case | Result |
+|---|---|---|
+| 1 | NEW email `smoke-reg-1793431273@example.com`, role **ADMIN**, strong password | **202** `{"status":true,"message":"Registration received. If this email was not already registered, an administrator must activate the account before it can sign in."}` (this CREATED one inactive user) |
+| 2 | EXISTING email (`jordan.rivera@example.com`, the leftover test user) | **202**, body **byte-identical** to case 1 (no way to tell the two apart) |
+| 3 | invalid body (bad email, blank name, role BOSS, password `1`) | 400 `[{"email":["Enter a valid email address."],"name":["This field may not be blank."],"role":["\"BOSS\" is not a valid choice. Allowed values: ADMIN, MANAGER, SALES"]}]` (the password rule is not reported: serializer errors short-circuit the view-level password rules, as with create user) |
+| 5 | sign-in as the NEW account that asked for ADMIN | **401** (inactive: the requested role grants nothing) |
+| 6 | sign-in as the EXISTING account with the password sent in case 2, and with its old password | 401 and 401: **the existing account was not changed** |
+Not exercised on purpose: password-strength messages for register (a request that passes would create a user), real 429.
+
+**Step 6, UI (`docs/smoke/register-ui-smoke.cjs`, own dev server on 5174, real backend): 19 of 19 passed.**
+- New public screen **`/register`** ("Request access"), reached from a new link on the login card; no API call on load; fields Name, Email, Password, Repeat password; **no role field** (the server default SALES applies and an administrator decides); password fields are `type=password` with `autocomplete=new-password`.
+- Client checks send nothing: empty submit, invalid email, password under 8, confirmation mismatch, name over 255.
+- Stubbed answers (nothing reached the server): 429 shows "Too many registration requests from this address. Please try again later." (not the generic "in a moment", because the limit is hourly) and keeps the typed values; a 400 puts each message under its own field; unreachable server and 500 show friendly or generic text, the raw error never appears.
+- The ONE real request (existing email, double-clicked): exactly one `POST /api/v1/auth/register/`, **no Authorization header**, no query, body keys exactly `email,name,password`, answered 202.
+- The success panel says "Request received … You cannot sign in until the account has been activated." It never says an account was created or that the person can sign in; the form disappears, the password is nowhere on the page, and "Back to sign in" returns to `/login`.
+- A signed-in user opening `/register` is sent to `/dashboard`. Console: no password or token text.
+- Regression after refactoring `LoginPage` into a shared `PublicPage` wrapper: `login-ui` 21/21, `logout-ui` 15/15.
+
+**Design decisions:**
+- The UI shows its own fixed neutral text instead of the server's sentence, so it cannot drift into promising anything; the server sentence is consistent with it.
+- `role` is not sent. The schema allows a public caller to request ADMIN, which the server neutralizes, but offering it on a public form looked wrong; trivial to add if the owner wants it (the call site is `register()` in `src/api/auth.js`).
+
+**Not verified:**
+- A real 429 (spent budget would block the owner's manual tests for up to an hour).
+- Real password-strength and `role` messages for register through the UI.
+- That an administrator can later activate the account (there is no activation endpoint in the schema yet) and that it then signs in with the chosen password.
+- Whether a stale or expired `Authorization` header on this public endpoint would break it (the client never sends one: `skipAuth`).
+
+**Changed:** `src/api/auth.js` (`register`), new `src/components/RegisterForm.jsx`, new `src/page-content/register.html`, `src/pageMarkup.js`, `src/routes.js` (`/register`), `src/App.jsx` (`LoginPage` became the shared `PublicPage`; login and register use it), `src/components/LoginForm.jsx` ("Request access" link), `docs/smoke/register-curl.sh`, `docs/smoke/register-ui-smoke.cjs`.
+**Left in the database (owner to delete, no delete endpoint):** `smoke-reg-1793431273@example.com` (inactive), in addition to the two users already listed.
+**Checks:** `npm run lint` exit 0, `npm run build` exit 0, secret scan clean.
+**Proposed commit:** `feat(auth): add request-access screen bound to auth/register/`
+
 ## 2026-10-31: POST auth/user/create/ — status: BOUND (with an incident, see below)
 
 **Schema (re-fetched):** `POST /api/v1/auth/user/create/`, bearer required, ADMIN only; body `{email (max 254), name (max 255), role (ADMIN|MANAGER|SALES, default SALES), password (max 128)}`; 201 with the created `User`. The schema now also lists `companies/company/*` and `companies/contact/*` (create, get, get_all, update, delete): the S9 slice has landed. Not bound this turn.
