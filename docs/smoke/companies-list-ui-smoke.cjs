@@ -46,7 +46,7 @@ const openCompanies = async (page) => { await page.click('.sidebar a.side-link[h
 const SIM_ROWS = Array.from({ length: 23 }, (_, i) => ({
   companyId: 100 + i, displayName: `Sim Company ${String(i + 1).padStart(2, '0')}`, entityKind: ['COMPANY', 'BRAND', 'BOTH', 'UNRESOLVED'][i % 4],
   primaryDomain: `sim${i + 1}.example.com`, countryCode: ['US', 'DE', 'GB'][i % 3], identityConfidence: 50 + i, identityResolvedAt: null,
-  ownerId: 1, ownerName: 'Admin', externalRef: null, mergedIntoId: null, createdById: 1, createdAt: `2026-10-${String(10 + (i % 18)).padStart(2, '0')}T10:00:00Z`, updatedAt: '2026-10-30T10:00:00Z',
+  ownerId: 1, ownerName: 'Admin', externalRef: null, mergedIntoId: null, createdById: 1, createdAt: new Date(Date.UTC(2026, 9, 30, 23, 0, 0) - i * 3600e3).toISOString(), updatedAt: '2026-10-30T10:00:00Z',
 }));
 SIM_ROWS[0] = { ...SIM_ROWS[0], displayName: '<img src=x onerror="window.__xss=1">Hostile', primaryDomain: null, countryCode: null, identityConfidence: null, ownerId: null, ownerName: null };
 SIM_ROWS[1] = { ...SIM_ROWS[1], entityKind: 'WEIRD' };
@@ -81,7 +81,7 @@ const waitReq = async (log, n) => { for (let i = 0; i < 40 && log.reqs.length < 
   await page.waitForSelector('#companiesEmpty, #companiesTable', { timeout: 8000 });
   const q1 = log.reqs[0];
   const real = await page.locator('.page').innerText();
-  check('1  REAL: the list loads with ONE GET /api/v1/companies/company/get_all/?page_num=1&limit=10 (no `page`, no sort params), bearer present', log.reqs.length === 1 && q1.method === 'GET' && q1.path === '/api/v1/companies/company/get_all/' && JSON.stringify(q1.params) === JSON.stringify({ page_num: '1', limit: '10' }) && q1.headers.authorization?.startsWith('Bearer '), JSON.stringify(q1.params));
+  check('1  REAL: the list loads with ONE GET /api/v1/companies/company/get_all/?page_num=1&limit=10 (no `page`), newest first by default, bearer present', log.reqs.length === 1 && q1.method === 'GET' && q1.path === '/api/v1/companies/company/get_all/' && JSON.stringify(q1.params) === JSON.stringify({ page_num: '1', limit: '10', sort_by: 'createdAt', sort_order: 'desc' }) && q1.headers.authorization?.startsWith('Bearer '), JSON.stringify(q1.params));
   check('1  REAL: the empty backend shows "There are no companies yet." and a count of 0', /There are no companies yet/.test(real) && /Companies\s*\n?\s*0/.test(real.replace(/\s+/g, ' ').replace('Companies 0', 'Companies\n0')), real.replace(/\s+/g, ' ').slice(0, 160));
   check('1  REAL: the sample rows and figures are gone (no Westfield, no 2,846) and there is no Demo badge on this bound screen', !/Westfield|Nikko|Haven|2,846|4,921/.test(real) && !/Demo data/.test(real));
 
@@ -141,6 +141,24 @@ const waitReq = async (log, n) => { for (let i = 0; i < 40 && log.reqs.length < 
   check('5  SIM: server unreachable: friendly message with "Try again"', /Cannot reach the server/.test(await page.locator('.page').innerText()));
   await page.unroute(LIST);
   consoleAll.push(...log.console); await ctx.close();
+  }
+
+  // ================= REAL (only when the database holds data): newest first by default =================
+  if (!EMPTY) {
+    await sleep(10000);
+    const ctxN = await browser.newContext(); const pageN = await ctxN.newPage(); const logN = track(pageN);
+    await uiLogin(pageN, E.TP_ADMIN_EMAIL, E.TP_ADMIN_PASSWORD);
+    const tokenN = (await (await fetch(`${API}/auth/login/`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: E.TP_ADMIN_EMAIL, password: E.TP_ADMIN_PASSWORD }) })).json()).data.accessToken;
+    const truthN = (await (await fetch(`${API}/companies/company/get_all/?page_num=1&limit=10&sort_by=createdAt&sort_order=desc`, { headers: { Authorization: `Bearer ${tokenN}` } })).json()).data;
+    logN.reqs.length = 0;
+    await openCompanies(pageN); await pageN.waitForSelector('#companiesTable tbody tr');
+    check('1  REAL: with data in the database the first request asks for newest first (sort_by=createdAt&sort_order=desc), once, with a bearer', logN.reqs.length === 1 && JSON.stringify(logN.reqs[0].params) === JSON.stringify({ page_num: '1', limit: '10', sort_by: 'createdAt', sort_order: 'desc' }) && logN.reqs[0].headers.authorization?.startsWith('Bearer '), JSON.stringify(logN.reqs.map((r) => r.params)));
+    const namesN = await rowNames(pageN);
+    check('1  REAL: the first row is the NEWEST company (what the API returns first for createdAt desc), the rows match the API, and the Added header shows the descending arrow', JSON.stringify(namesN) === JSON.stringify(truthN.data.map((c) => c.displayName)) && (await pageN.locator('#companiesTable th[aria-sort="descending"]').innerText()).includes('Added'), `${namesN[0]} | newest id ${truthN.data[0].companyId}`);
+    logN.reqs.length = 0;
+    await pageN.click('#companiesTable th:has-text("Added") button, #companiesTable th:has-text("Added")'); await waitReq(logN, 1);
+    check('1  REAL: clicking Added flips to oldest first (sort_order=asc, page 1)', last(logN).params.sort_by === 'createdAt' && last(logN).params.sort_order === 'asc' && last(logN).params.page_num === '1', JSON.stringify(last(logN).params));
+    await ctxN.close();
   }
 
   // ================= SIM: rows, paging, sorting, filters, nulls =================
