@@ -15,6 +15,7 @@ import CompanyContactsCard from './components/CompanyContactsCard.jsx';
 import CompanyHeader from './components/CompanyHeader.jsx';
 import CompanyNewForm from './components/CompanyNewForm.jsx';
 import ContactDetail from './components/ContactDetail.jsx';
+import FollowupsPanel from './components/FollowupsPanel.jsx';
 import ContactNewForm from './components/ContactNewForm.jsx';
 import ContactsPanel from './components/ContactsPanel.jsx';
 import CreateUserCard from './components/CreateUserCard.jsx';
@@ -198,6 +199,7 @@ const pagePanels = {
   ],
   'company-new': [{ rootId: 'companyNewRoot', Component: CompanyNewForm }],
   contacts: [{ rootId: 'contactsRoot', Component: ContactsPanel }],
+  followups: [{ rootId: 'followupsRoot', Component: FollowupsPanel }],
   'contact-new': [{ rootId: 'contactNewRoot', Component: ContactNewForm }],
   'contact-detail': [{ rootId: 'contactDetailRoot', Component: ContactDetail }],
 };
