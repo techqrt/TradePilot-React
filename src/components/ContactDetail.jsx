@@ -1,10 +1,14 @@
 import { useEffect, useState } from 'react';
 import axios from 'axios';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { fetchCompany } from '../api/companies.js';
 import { fetchContact } from '../api/contacts.js';
+import { canEditContact } from '../auth/permissions.js';
+import { useSession } from '../auth/session.js';
 import { UNKNOWN, confidenceLabel, dateLabel, initials } from '../format/company.js';
 import { BUYING_ROLE, CHANNEL, DEPARTMENT, INFLUENCE, SENIORITY, humanize, label, safeUrl } from '../format/contact.js';
 import ApiErrorAlert from './ApiErrorAlert.jsx';
+import ContactEditForm from './ContactEditForm.jsx';
 import { EmailLink, LinkedInLink } from './ContactFields.jsx';
 import LoadingState from './LoadingState.jsx';
 import StatusBadge from './StatusBadge.jsx';
@@ -31,11 +35,18 @@ export default function ContactDetail() {
   const id = VALID_ID.test(raw || '') ? raw : null;
   const [state, setState] = useState({ loading: Boolean(id), error: null, contact: null });
   const [reloadKey, setReloadKey] = useState(0);
+  const { user } = useSession();
+  const [editing, setEditing] = useState(false);
+  const [updated, setUpdated] = useState(false);
+  // undefined = not looked up yet, null = unknown (lookup failed), number = the sales owner of the contact's company
+  const [companyOwner, setCompanyOwner] = useState({ companyId: null, ownerId: undefined });
 
   useEffect(() => {
     if (!id) return undefined;
     const controller = new AbortController();
     setState({ loading: true, error: null, contact: null });
+    setEditing(false);
+    setUpdated(false);
     fetchContact(id, { signal: controller.signal })
       .then((contact) => setState({ loading: false, error: null, contact }))
       .catch((error) => {
@@ -50,6 +61,19 @@ export default function ContactDetail() {
     const sections = document.getElementById('contactDemoSections');
     if (sections) sections.hidden = !loaded;
   }, [loaded]);
+
+  // A contact carries who added it but not who owns its company. A SALES user who did not add it may still edit it as the company's
+  // owner, so look that up (one request) only when it can change the answer.
+  const contactForOwner = state.contact;
+  const needsOwner = Boolean(contactForOwner && user?.userId && user.role === 'SALES' && contactForOwner.createdById !== user.userId);
+  useEffect(() => {
+    if (!needsOwner) return undefined;
+    const controller = new AbortController();
+    fetchCompany(contactForOwner.companyId, { signal: controller.signal })
+      .then((company) => setCompanyOwner({ companyId: contactForOwner.companyId, ownerId: company.ownerId }))
+      .catch((error) => { if (!axios.isCancel(error)) setCompanyOwner({ companyId: contactForOwner.companyId, ownerId: null }); });
+    return () => controller.abort();
+  }, [needsOwner, contactForOwner?.companyId]);
 
   const back = <Link className="btn btn-sm btn-outline-brand" to="/contacts">Back to contacts</Link>;
 
@@ -83,6 +107,11 @@ export default function ContactDetail() {
   }
 
   const contact = state.contact;
+  const ownerKnown = companyOwner.companyId === contact.companyId ? companyOwner.ownerId : undefined;
+  const ownerPending = needsOwner && ownerKnown === undefined;
+  // If the company lookup fails the button stays enabled and the server's 403 speaks.
+  const mayEdit = canEditContact(user, contact, ownerKnown) || (needsOwner && ownerKnown === null);
+  const editTitle = !user?.userId ? 'Loading your profile…' : ownerPending ? 'Checking whether you may edit this contact…' : mayEdit ? 'Edit this contact' : 'Only the person who added this contact, the owner of its company, a manager or an admin can edit it.';
   const doNotContact = contact.doNotContact === true;
   return (
     <>
@@ -107,15 +136,24 @@ export default function ContactDetail() {
           {doNotContact
             ? <button type="button" className="btn btn-brand text-white" disabled title="This person is marked Do not contact">Start follow-up</button>
             : <Link className="btn btn-brand text-white" to="/followup-new">Start follow-up</Link>}
-          <button type="button" className="btn btn-outline-brand" disabled title="Editing is not connected to the server yet">Edit</button>
+          <button type="button" className="btn btn-outline-brand" id="contactEditButton" disabled={!mayEdit || editing} title={editTitle} onClick={() => { setUpdated(false); setEditing(true); }}>Edit</button>
         </div>
       </div>
+      {updated && <div className="alert alert-success small mt-3 mb-0" role="status" id="contactUpdatedNote">Contact updated.</div>}
       {justCreated && <div className="alert alert-success small mt-3 mb-0" role="status" id="contactCreatedNote">Contact added.</div>}
       {doNotContact && (
         <div className="alert alert-danger small mt-3 mb-0" role="note" id="contactDncNote">
           <b>Do not contact.</b> This person has asked not to be contacted, so no outreach should be started.
         </div>
       )}
+      {editing && (
+        <ContactEditForm
+          contact={contact}
+          onCancel={() => setEditing(false)}
+          onSaved={(saved) => { setState({ loading: false, error: null, contact: saved }); setEditing(false); setUpdated(true); }}
+        />
+      )}
+      {!editing && (
       <div className="row g-3 mt-0 mb-3">
         <div className="col-lg-4">
           <div className="card p-3 h-100" id="contactDetails">
@@ -153,6 +191,7 @@ export default function ContactDetail() {
           </div>
         </div>
       </div>
+      )}
     </>
   );
 }

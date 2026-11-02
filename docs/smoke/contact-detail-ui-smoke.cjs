@@ -102,7 +102,7 @@ const fulfill = (route, contact) => route.fulfill({ status: 200, contentType: 'a
       if (s.d.Added.text !== dateText(truth.createdAt) || s.d['Last updated'].text !== dateText(truth.updatedAt)) problems.push(`${t}:dates`);
       if (s.dnc !== (truth.doNotContact === true) || s.dncNote !== s.dnc) problems.push(`${t}:dnc`);
       if (s.dnc ? !(s.followup?.tag === 'BUTTON' && s.followup.disabled) : !(s.followup?.tag === 'A' && s.followup.href === '/followup-new')) problems.push(`${t}:follow-up button`);
-      if (s.editDisabled !== true) problems.push(`${t}:edit`);
+      if (s.editDisabled !== false) problems.push(`${t}:edit`); // Edit is live: ADMIN may edit any contact (the edit form is covered by contact-edit-ui-smoke)
     }
     check(`2  REAL: all ${kept.length} kept contacts: name, title · company link, status badge, mailto, phone, safe LinkedIn, channel, seniority, department, buying role, influence, origin, reference, confidence, dates, Do-not-contact (badge + note + disabled Start follow-up) equal the API`, problems.length === 0, problems.join('; ') || `${kept.length} contacts, 17 fields each`);
 

@@ -44,3 +44,15 @@ export async function createContact(body) {
   const { data } = await api.post('companies/contact/create/', body);
   return data;
 }
+
+// PUT companies/contact/update/ -> Contact (200). Send ONLY the fields that changed: null clears a nullable field (an enum can
+// ONLY be cleared with null; "" is a 400), "" also clears text fields and the email, a field left out is untouched. An update with
+// nothing to change is a 400 ("Provide at least one field to change"), the name can never be blank or null, do_not_contact is a
+// real boolean (null is a 400), and system fields or a company_id in the body are IGNORED (a contact cannot move). The email is
+// lower-cased and a duplicate within the company is a 409 (re-sending its own email is fine). 403 unless the caller added the
+// contact, owns its company, or is a MANAGER/ADMIN; a missing or deactivated contact is a 404. The server also coerces a number
+// name to text and the text "yes" to true, so send real strings and a real boolean.
+export async function updateContact(body) {
+  const { data } = await api.put('companies/contact/update/', body);
+  return data;
+}
