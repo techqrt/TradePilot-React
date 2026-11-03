@@ -78,3 +78,16 @@ export async function updateActionStatus(body) {
 // Tells other parts of the page (the sidebar badge) that a follow-up changed.
 export const FOLLOWUPS_CHANGED = 'tp:followups-changed';
 export const announceFollowupsChanged = () => window.dispatchEvent(new Event(FOLLOWUPS_CHANGED));
+
+// PUT notes-actions/action/update/ -> Action (200). Send ONLY the fields that changed: null clears a field where it may be empty; the title, type
+// and priority can never be cleared (400) and the status and company cannot change here. An update with only action_id is a 400. Works on EVERY status
+// (done and cancelled too). Rules: a quotation value needs a currency (409) and belongs only to SEND_QUOTATION, so changing the type away from it
+// while a value or currency is stored is a 409; a DONE action cannot lose its outcome (409); an OPEN, IN_PROGRESS or DONE action cannot lose its
+// assignee (409); **clearing due_at on an OPEN or IN_PROGRESS action is an HTTP 500 (backend bug), so the screen never sends it**; clearing the
+// channel makes the server re-derive it from the type; changing the type does not change the channel; "" clears subject and message;
+// contact_id must be an active contact of the same company (400/409) and the server does NOT refuse a Do-not-contact contact. 403 for anyone
+// but the creator, the assignee, a MANAGER or an ADMIN. It coerces a number title to text.
+export async function updateAction(body) {
+  const { data } = await api.put('notes-actions/action/update/', body);
+  return data;
+}

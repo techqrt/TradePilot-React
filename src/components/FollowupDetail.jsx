@@ -10,6 +10,7 @@ import {
 } from '../format/action.js';
 import { UNKNOWN, dateLabel } from '../format/company.js';
 import ApiErrorAlert from './ApiErrorAlert.jsx';
+import FollowupEditForm from './FollowupEditForm.jsx';
 import FollowupStatusForm from './FollowupStatusForm.jsx';
 import LoadingState from './LoadingState.jsx';
 
@@ -31,6 +32,8 @@ export default function FollowupDetail() {
   const { user } = useSession();
   const [changing, setChanging] = useState(false);
   const [changed, setChanged] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [updated, setUpdated] = useState(false);
 
   useEffect(() => {
     if (!id) return undefined;
@@ -38,6 +41,8 @@ export default function FollowupDetail() {
     setState({ loading: true, error: null, action: null });
     setChanging(false);
     setChanged(false);
+    setEditing(false);
+    setUpdated(false);
     fetchAction(id, { signal: controller.signal })
       .then((action) => setState({ loading: false, error: null, action }))
       .catch((error) => {
@@ -80,6 +85,7 @@ export default function FollowupDetail() {
 
   const a = state.action;
   const mayChange = canChangeStatus(user, a);
+  const editTitle = !user?.userId ? 'Loading your profile…' : mayChange ? 'Edit this follow-up' : 'Only the creator, the assignee, a manager or an admin can edit it.';
   const changeTitle = !user?.userId ? 'Loading your profile…' : mayChange ? 'Move this follow-up to another status' : 'Only the creator, the assignee, a manager or an admin can change its status.';
   const due = dateTimeLabel(a.dueAt);
   const done = dateTimeLabel(a.completedAt);
@@ -103,12 +109,20 @@ export default function FollowupDetail() {
           </div>
         </div>
         <div className="profile-actions">
-          <button type="button" className="btn btn-brand text-white" id="followupChangeStatus" disabled={!mayChange || changing} title={changeTitle} onClick={() => { setChanged(false); setChanging(true); }}>Change status</button>
-          <button type="button" className="btn btn-outline-brand" disabled title="Editing is not connected to the server yet">Edit</button>
+          <button type="button" className="btn btn-brand text-white" id="followupChangeStatus" disabled={!mayChange || changing || editing} title={changeTitle} onClick={() => { setChanged(false); setUpdated(false); setEditing(false); setChanging(true); }}>Change status</button>
+          <button type="button" className="btn btn-outline-brand" id="followupEdit" disabled={!mayChange || editing || changing} title={editTitle} onClick={() => { setChanged(false); setUpdated(false); setChanging(false); setEditing(true); }}>Edit</button>
         </div>
       </div>
 
       {changed && <div className="alert alert-success small mt-3 mb-0" role="status" id="followupStatusChanged">Status changed to {pick(ACTION_STATUS, a.status)}.</div>}
+      {updated && <div className="alert alert-success small mt-3 mb-0" role="status" id="followupUpdatedNote">Follow-up updated.</div>}
+      {editing && (
+        <FollowupEditForm
+          action={a}
+          onCancel={() => setEditing(false)}
+          onSaved={(saved) => { setState({ loading: false, error: null, action: saved }); setEditing(false); setUpdated(true); announceFollowupsChanged(); }}
+        />
+      )}
       {changing && (
         <FollowupStatusForm
           action={a}
