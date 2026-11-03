@@ -29,3 +29,15 @@ export async function fetchActions(
   const { data } = await api.get('notes-actions/action/get_all/', { params, signal });
   return data;
 }
+
+// GET notes-actions/action/count/ -> { total, overdue, byStatus: { DRAFT, OPEN, IN_PROGRESS, DONE, CANCELLED } }
+// Takes the same filters as the list (status, priority, action_type, channel, outcome, company_id, contact_id, assigned_to=<id>|me,
+// due, due_from/due_to, search_key). All five byStatus keys are always present (0 when none). A `status` filter limits byStatus to
+// that one status. Paging parameters are ignored. company_id for a missing or deactivated company is a 404. Every role gets the
+// same global numbers; assigned_to=me narrows them to the signed-in user.
+export async function fetchActionCount({ assignedTo = '' } = {}, { signal } = {}) {
+  const params = {};
+  if (assignedTo) params.assigned_to = assignedTo;
+  const { data } = await api.get('notes-actions/action/count/', { params, signal });
+  return data;
+}

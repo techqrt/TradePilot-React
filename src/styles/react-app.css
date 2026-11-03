@@ -20,3 +20,5 @@ body { font-size: 1rem; }
 /* Verification status badges (StatusBadge): the five statuses each get a distinct colour AND a text label. */
 .pill-grey{background:#eceff3;color:#55606e}
 .pill-red{background:#fde8e8;color:#b42318}
+/* sidebar badge next to Follow-ups: red when the signed-in user has overdue follow-ups */
+.badge-count-overdue{background:#d92d20;color:#fff;border-radius:999px}

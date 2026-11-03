@@ -45,6 +45,7 @@ const SIGN_OUT = '.sidebar a.side-link[href="login.html"]';
   await login(page);
   await page.click('.sidebar a.side-link[href="followups.html"]');
   await page.waitForURL('**/followups');
+  await page.waitForSelector('#followupsTable, #followupsEmpty'); await page.waitForTimeout(900); // the page's own list and badge calls must be finished first
   const r1 = await stored(page);
   log.reqs.length = 0;
   await page.click(SIGN_OUT, { clickCount: 2 }); // double click: must still be one logout call

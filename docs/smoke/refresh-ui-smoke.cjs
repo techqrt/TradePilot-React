@@ -120,7 +120,9 @@ const callMe = (page, n = 1) => page.evaluate(async (times) => {
   log.reqs.length = 0;
   await page.goto(`${BASE}/dashboard`);
   await page.waitForFunction(() => document.querySelector('.top-actions')?.innerText.includes('Administrator'), null, { timeout: 8000 });
-  check('5  reload restores the session with exactly ONE refresh, then auth/me/', seq(log).join() === 'auth/refresh/,auth/me/', seq(log).join());
+  // only the auth calls matter here; the sidebar's Follow-ups badge adds its own count call
+  const authSeq = seq(log).filter((path) => path.startsWith('auth/'));
+  check('5  reload restores the session with exactly ONE refresh, then auth/me/', authSeq.join() === 'auth/refresh/,auth/me/', authSeq.join());
 
   // 6. restore while the server is unreachable: go to sign-in, but KEEP the refresh token so a reload retries
   await page.route('**/api/v1/auth/refresh/', (r) => r.abort());

@@ -176,7 +176,7 @@ const simHandler = (route) => {
     const firstContact = await page.$eval('#followupsTable tbody tr td:nth-child(4) a', (a) => a.getAttribute('href'));
     await page.click('#followupsTable tbody tr td:nth-child(4) a'); await page.waitForURL(`**${firstContact}`, { timeout: 5000 }); await page.waitForSelector('#contactHeader');
     check('5  REAL: a contact name in the list opens that contact\'s detail', true, firstContact);
-    check('5  REAL: the sidebar still shows the sample badge "12" on Follow-ups (action/count is the NEXT endpoint); it is NOT part of this binding', /12/.test(await page.locator('.sidebar a[href="followups.html"]').innerText()));
+    check('5  REAL: the sidebar badge on Follow-ups is the REAL count now (covered by followups-badge-ui-smoke); it is never the old sample "12" unless the API says 12', !/\b12\b/.test(await page.locator('.sidebar a[href="followups.html"]').innerText()) || (await call('notes-actions/action/count/?assigned_to=me')).json.data.byStatus.OPEN === 12);
   }
   consoleAll.push(...log.console);
 

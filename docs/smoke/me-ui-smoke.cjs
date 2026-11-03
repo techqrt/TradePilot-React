@@ -70,7 +70,8 @@ const stubMe = (page, status, body) => page.route('**/api/v1/auth/me/', (r) => r
   log.reqs.length = 0;
   await page.goto(`${BASE}/dashboard`);
   await page.waitForFunction(() => document.querySelector('.top-actions')?.innerText.includes('Administrator'), null, { timeout: 8000 });
-  const order = log.reqs.map((r) => new URL(r.url).pathname.replace('/api/v1/', ''));
+  // only the auth calls matter here; the sidebar's Follow-ups badge adds its own notes-actions/action/count/ call
+  const order = log.reqs.map((r) => new URL(r.url).pathname.replace('/api/v1/', '')).filter((path) => path.startsWith('auth/'));
   check('C1 after a reload the chip is filled from auth/me/ (restore, then me, in that order, one each)', order.join() === 'auth/refresh/,auth/me/', order.join());
 
   // ---------- D. simulated hostile name + unknown role ----------

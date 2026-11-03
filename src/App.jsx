@@ -15,6 +15,7 @@ import CompanyContactsCard from './components/CompanyContactsCard.jsx';
 import CompanyHeader from './components/CompanyHeader.jsx';
 import CompanyNewForm from './components/CompanyNewForm.jsx';
 import ContactDetail from './components/ContactDetail.jsx';
+import FollowupsBadge from './components/FollowupsBadge.jsx';
 import FollowupsPanel from './components/FollowupsPanel.jsx';
 import ContactNewForm from './components/ContactNewForm.jsx';
 import ContactsPanel from './components/ContactsPanel.jsx';
@@ -61,11 +62,13 @@ function AppShell({ children }) {
   const shellRef = useRef(null);
   const { user } = useSession();
   const [userRoot, setUserRoot] = useState(null);
+  const [badgeRoot, setBadgeRoot] = useState(null);
   const role = user?.role;
 
   // The header and sidebar stay static markup; the user chip is a React component mounted into it.
   useEffect(() => {
     setUserRoot(shellRef.current?.querySelector('#headerUserRoot') || null);
+    setBadgeRoot(shellRef.current?.querySelector('#followupsBadgeRoot') || null);
   }, []);
 
   // Menu visibility by role. Unknown or missing role gets the least access (see permissions.js).
@@ -179,6 +182,7 @@ function AppShell({ children }) {
       <main className="main">
         <div dangerouslySetInnerHTML={{ __html: headerMarkup }} />
         {userRoot && createPortal(<UserChip />, userRoot)}
+        {badgeRoot && createPortal(<FollowupsBadge />, badgeRoot)}
         {children}
       </main>
       <div className="toast bg-dark text-white px-3 py-2 rounded small" id="toast" role="status" />
