@@ -54,3 +54,11 @@ export async function createAction(body) {
   const { data } = await api.post('notes-actions/action/create/', body);
   return data;
 }
+
+// GET notes-actions/action/get/?action_id=<n> -> Action (see fetchActions for the fields). action_id must be a positive integer (400
+// otherwise); a never-existing id (and the 20-digit id) is a clean 404 "Action not found"; `values` is validated BEFORE the lookup; a
+// repeated action_id takes the LAST value. Every role can read. quotationValue is a plain JSON number.
+export async function fetchAction(actionId, { signal } = {}) {
+  const { data } = await api.get('notes-actions/action/get/', { params: { action_id: actionId }, signal });
+  return data;
+}

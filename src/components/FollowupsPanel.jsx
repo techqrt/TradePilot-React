@@ -165,7 +165,7 @@ export default function FollowupsPanel() {
                           {done && <small>Done {done}</small>}
                         </td>
                         <td>
-                          <b>{action.title || UNKNOWN}</b>
+                          <Link to={`/followup-detail?id=${action.actionId}`}><b>{action.title || UNKNOWN}</b></Link>
                           <small>{pick(ACTION_TYPE, action.actionType)}</small>
                         </td>
                         <td>{action.companyId ? <Link to={`/company?id=${action.companyId}`}>{action.companyName || UNKNOWN}</Link> : UNKNOWN}</td>

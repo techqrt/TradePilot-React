@@ -6,6 +6,7 @@ import companiesMarkup from './page-content/companies.html?raw';
 import company_newMarkup from './page-content/company-new.html?raw';
 import companyMarkup from './page-content/company.html?raw';
 import contact_detailMarkup from './page-content/contact-detail.html?raw';
+import followup_detailMarkup from './page-content/followup-detail.html?raw';
 import contact_newMarkup from './page-content/contact-new.html?raw';
 import contactsMarkup from './page-content/contacts.html?raw';
 import dashboardMarkup from './page-content/dashboard.html?raw';
@@ -47,6 +48,7 @@ export const pageMarkup = {
   'company-new': company_newMarkup,
   'company': companyMarkup,
   'contact-detail': contact_detailMarkup,
+  'followup-detail': followup_detailMarkup,
   'contact-new': contact_newMarkup,
   'contacts': contactsMarkup,
   'dashboard': dashboardMarkup,

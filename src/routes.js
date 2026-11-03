@@ -193,5 +193,10 @@ export const pageRoutes = [
     "path": "/contact-detail",
     "name": "contact-detail",
     "title": "Contact Detail"
+  },
+  {
+    "path": "/followup-detail",
+    "name": "followup-detail",
+    "title": "Follow-up"
   }
 ];

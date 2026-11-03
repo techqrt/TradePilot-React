@@ -29,3 +29,20 @@ export function dateTimeLabel(iso) {
 }
 
 export const assigneeLabel = (action) => action.assignedToName || (action.assignedToId ? `User #${action.assignedToId}` : 'Unassigned');
+
+export const ACTION_SENTIMENT = { POSITIVE: 'Positive', NEUTRAL: 'Neutral', NEGATIVE: 'Negative' };
+
+// "MANUAL" -> "Manual"; the set of origins is not documented, so any text is humanised.
+export function humanizeOrigin(value) {
+  if (!value) return UNKNOWN;
+  const text = String(value).replace(/_/g, ' ').toLowerCase();
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+// 2500.5 + "EUR" -> "€2,500.50" (viewer's locale); an unknown or invalid currency falls back to "2500.50 CODE". Null value reads "Unknown".
+export function moneyLabel(value, currency) {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return UNKNOWN;
+  const code = /^[A-Za-z]{3}$/.test(currency || '') ? currency.toUpperCase() : null;
+  if (!code) return value.toFixed(2);
+  try { return new Intl.NumberFormat([], { style: 'currency', currency: code }).format(value); } catch { return `${value.toFixed(2)} ${code}`; }
+}
