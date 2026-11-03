@@ -1,13 +1,16 @@
 import { useEffect, useState } from 'react';
 import axios from 'axios';
 import { Link, useSearchParams } from 'react-router-dom';
-import { fetchAction } from '../api/actions.js';
+import { announceFollowupsChanged, fetchAction } from '../api/actions.js';
+import { canChangeStatus } from '../auth/permissions.js';
+import { useSession } from '../auth/session.js';
 import {
   ACTION_CHANNEL, ACTION_OUTCOME, ACTION_PRIORITY, ACTION_SENTIMENT, ACTION_STATUS, ACTION_TYPE, PRIORITY_PILL, STATUS_PILL,
   assigneeLabel, dateTimeLabel, humanizeOrigin, moneyLabel, pick, pillOf,
 } from '../format/action.js';
 import { UNKNOWN, dateLabel } from '../format/company.js';
 import ApiErrorAlert from './ApiErrorAlert.jsx';
+import FollowupStatusForm from './FollowupStatusForm.jsx';
 import LoadingState from './LoadingState.jsx';
 
 // action_id must be a positive integer. The digit cap keeps it exact as a JavaScript number.
@@ -25,11 +28,16 @@ export default function FollowupDetail() {
   const id = VALID_ID.test(raw || '') ? raw : null;
   const [state, setState] = useState({ loading: Boolean(id), error: null, action: null });
   const [reloadKey, setReloadKey] = useState(0);
+  const { user } = useSession();
+  const [changing, setChanging] = useState(false);
+  const [changed, setChanged] = useState(false);
 
   useEffect(() => {
     if (!id) return undefined;
     const controller = new AbortController();
     setState({ loading: true, error: null, action: null });
+    setChanging(false);
+    setChanged(false);
     fetchAction(id, { signal: controller.signal })
       .then((action) => setState({ loading: false, error: null, action }))
       .catch((error) => {
@@ -71,6 +79,8 @@ export default function FollowupDetail() {
   }
 
   const a = state.action;
+  const mayChange = canChangeStatus(user, a);
+  const changeTitle = !user?.userId ? 'Loading your profile…' : mayChange ? 'Move this follow-up to another status' : 'Only the creator, the assignee, a manager or an admin can change its status.';
   const due = dateTimeLabel(a.dueAt);
   const done = dateTimeLabel(a.completedAt);
   const hasQuotation = a.actionType === 'SEND_QUOTATION' || a.quotationValue !== null || a.quotationCurrency !== null;
@@ -93,11 +103,19 @@ export default function FollowupDetail() {
           </div>
         </div>
         <div className="profile-actions">
-          <button type="button" className="btn btn-brand text-white" disabled title="Changing the status is not connected to the server yet">Change status</button>
+          <button type="button" className="btn btn-brand text-white" id="followupChangeStatus" disabled={!mayChange || changing} title={changeTitle} onClick={() => { setChanged(false); setChanging(true); }}>Change status</button>
           <button type="button" className="btn btn-outline-brand" disabled title="Editing is not connected to the server yet">Edit</button>
         </div>
       </div>
 
+      {changed && <div className="alert alert-success small mt-3 mb-0" role="status" id="followupStatusChanged">Status changed to {pick(ACTION_STATUS, a.status)}.</div>}
+      {changing && (
+        <FollowupStatusForm
+          action={a}
+          onCancel={() => setChanging(false)}
+          onSaved={(saved) => { setState({ loading: false, error: null, action: saved }); setChanging(false); setChanged(true); announceFollowupsChanged(); }}
+        />
+      )}
       <div className="row g-3 mt-0 mb-3">
         <div className="col-lg-4">
           <div className="card p-3 h-100" id="followupSchedule">

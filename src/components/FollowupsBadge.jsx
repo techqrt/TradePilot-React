@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import axios from 'axios';
 import { useLocation } from 'react-router-dom';
-import { fetchActionCount } from '../api/actions.js';
+import { FOLLOWUPS_CHANGED, fetchActionCount } from '../api/actions.js';
 import { canSeePage } from '../auth/permissions.js';
 import { useSession } from '../auth/session.js';
 
@@ -28,7 +28,8 @@ export default function FollowupsBadge() {
     load();
     const onVisible = () => { if (document.visibilityState === 'visible') load(); };
     document.addEventListener('visibilitychange', onVisible);
-    return () => { controller.abort(); document.removeEventListener('visibilitychange', onVisible); };
+    window.addEventListener(FOLLOWUPS_CHANGED, load);
+    return () => { controller.abort(); document.removeEventListener('visibilitychange', onVisible); window.removeEventListener(FOLLOWUPS_CHANGED, load); };
   }, [allowed, location.pathname, location.search]);
 
   if (!counts || !counts.byStatus) return null;

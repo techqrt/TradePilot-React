@@ -62,3 +62,19 @@ export async function fetchAction(actionId, { signal } = {}) {
   const { data } = await api.get('notes-actions/action/get/', { params: { action_id: actionId }, signal });
   return data;
 }
+
+// PUT notes-actions/action/update_status/ -> Action (200). Body: action_id, status (OPEN | IN_PROGRESS | DONE | CANCELLED; nothing moves TO
+// DRAFT) plus optional outcome, outcome_note, response_sentiment, assigned_to_id, due_at. Allowed moves: DRAFT -> OPEN|CANCELLED,
+// OPEN -> IN_PROGRESS|DONE|CANCELLED, IN_PROGRESS -> DONE|CANCELLED, DONE|CANCELLED -> OPEN; anything else (including the same status
+// and IN_PROGRESS -> OPEN) is a 409 "An action cannot move from X to Y". OPEN needs an assignee AND a due time, sent here or already set
+// (409); DONE needs an outcome (409) and stamps completedAt; reopening needs a reason in outcome_note (409, blank is refused), CLEARS
+// completedAt, KEEPS the old outcome and sentiment, and REPLACES the old outcome_note with the reason. 403 unless the caller is the
+// creator, the assignee, a MANAGER or an ADMIN. A past due_at is accepted (it becomes overdue). The server does not check Do not contact.
+export async function updateActionStatus(body) {
+  const { data } = await api.put('notes-actions/action/update_status/', body);
+  return data;
+}
+
+// Tells other parts of the page (the sidebar badge) that a follow-up changed.
+export const FOLLOWUPS_CHANGED = 'tp:followups-changed';
+export const announceFollowupsChanged = () => window.dispatchEvent(new Event(FOLLOWUPS_CHANGED));
