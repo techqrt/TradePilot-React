@@ -41,3 +41,16 @@ export async function fetchActionCount({ assignedTo = '' } = {}, { signal } = {}
   const { data } = await api.get('notes-actions/action/count/', { params, signal });
   return data;
 }
+
+// POST notes-actions/action/create/ -> Action (201). Body is snake_case; required: action_type, company_id.
+// A TITLE is required for a draft or scheduled action (blank/null is a 400; only a logged activity, status DONE, may leave it out and
+// then gets the type's name). status is DRAFT (default), OPEN (needs assigned_to_id AND due_at: 409) or DONE (needs outcome: 400;
+// completed_at defaults to now; completed_at on a non-DONE is a 400). IN_PROGRESS and CANCELLED cannot be created. contact_id must be an
+// active contact OF THE SAME COMPANY (400 / 409). A quotation value and currency belong only to SEND_QUOTATION (409) and a value needs
+// a currency (409; a currency alone is accepted). The channel does NOT have to match the type. The server does NOT refuse an action for
+// a contact marked Do not contact, and it reads a date-time without a zone as UTC, so the screen sends explicit UTC and blocks outreach
+// to a Do-not-contact contact itself. It coerces a number title to text. Nothing is ever sent to anyone: a message is only a draft.
+export async function createAction(body) {
+  const { data } = await api.post('notes-actions/action/create/', body);
+  return data;
+}

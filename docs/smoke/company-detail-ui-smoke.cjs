@@ -100,7 +100,7 @@ const simHandler = (route) => {
   const shown = await page.locator('.alert-warning:has-text("Demo data")').count();
   check('4  SIM: once a company has loaded the sample sections appear with exactly one scoped "Demo data below" notice', (await page.locator('#companyDemoSections').isVisible()) && shown === 1 && /Only the header above and the Contacts card come from the server/.test(full), `notices=${shown}`);
   await page.waitForFunction(() => document.querySelector('#companyEditButton')?.title !== 'Loading your profile…');
-  check('4  SIM: Edit is enabled for this signed-in user (ADMIN may edit any company; the edit form itself is covered by company-edit-ui-smoke) and Start follow-up links to /followup-new', !(await page.locator('#companyEditButton').isDisabled()) && (await page.locator('#companyHeader a:has-text("Start follow-up")').getAttribute('href')) === '/followup-new');
+  check('4  SIM: Edit is enabled for this signed-in user (ADMIN may edit any company; the edit form itself is covered by company-edit-ui-smoke) and Start follow-up carries the company (/followup-new?company_id=<id>)', !(await page.locator('#companyEditButton').isDisabled()) && /^\/followup-new\?company_id=\d+$/.test(await page.locator('#companyHeader a:has-text("Start follow-up")').getAttribute('href')));
   await go(page, '/company?id=102');
   await page.waitForFunction(() => document.querySelector('#companyHeader h1')?.textContent.includes('Hostile'));
   const hostile = await page.evaluate(() => ({ flag: window.__xss, imgs: document.querySelectorAll('#companyHeader img').length, name: document.querySelector('#companyHeader h1').textContent }));

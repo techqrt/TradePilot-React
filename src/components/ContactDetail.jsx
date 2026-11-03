@@ -135,7 +135,7 @@ export default function ContactDetail() {
         <div className="profile-actions">
           {doNotContact
             ? <button type="button" className="btn btn-brand text-white" disabled title="This person is marked Do not contact">Start follow-up</button>
-            : <Link className="btn btn-brand text-white" to="/followup-new">Start follow-up</Link>}
+            : <Link className="btn btn-brand text-white" to={`/followup-new?contact_id=${contact.contactId}&company_id=${contact.companyId}`}>Start follow-up</Link>}
           <button type="button" className="btn btn-outline-brand" id="contactEditButton" disabled={!mayEdit || editing} title={editTitle} onClick={() => { setUpdated(false); setEditing(true); }}>Edit</button>
         </div>
       </div>

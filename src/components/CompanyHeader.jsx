@@ -113,7 +113,7 @@ export default function CompanyHeader() {
         </div>
         <div>
           <button type="button" className="btn btn-outline-brand me-2" id="companyEditButton" disabled={!mayEdit || editing} title={editTitle} onClick={() => { setUpdated(false); setEditing(true); }}>Edit</button>
-          <Link className="btn btn-brand text-white" to="/followup-new">Start follow-up</Link>
+          <Link className="btn btn-brand text-white" to={`/followup-new?company_id=${company.companyId}`}>Start follow-up</Link>
         </div>
       </div>
       {updated && <div className="alert alert-success small" role="status" id="companyUpdatedNote">Company updated.</div>}

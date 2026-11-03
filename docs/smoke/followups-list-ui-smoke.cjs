@@ -98,8 +98,8 @@ const simHandler = (route) => {
     const text = await page.locator('.page').innerText();
     const q1 = log.reqs[0];
     check('1  REAL: opening Follow-ups sends ONE GET get_all?page_num=1&limit=10&sort_by=createdAt&sort_order=desc (newest first, no `page`) with a bearer token', log.reqs.length === 1 && q1.method === 'GET' && JSON.stringify(q1.params) === JSON.stringify({ page_num: '1', limit: '10', sort_by: 'createdAt', sort_order: 'desc' }) && q1.auth?.startsWith('Bearer '), JSON.stringify(log.reqs.map((r) => r.params)));
-    check('1  REAL: no generic Demo badge, none of the sample content (Westfield, Nikko, James Davis, Aakash, Rahul, Priya, "Team-owned fields"), and "+ Log activity" is DISABLED with a tooltip saying why',
-      (await page.locator('.page .alert-warning').count()) === 0 && !/Westfield|Nikko|James Davis|Aakash|Rahul|Priya|Maison|Team-owned/i.test(text) && (await page.locator('.page-header button:has-text("Log activity")').isDisabled()) && /not connected/.test(await page.locator('.page-header button:has-text("Log activity")').getAttribute('title')));
+    check('1  REAL: no generic Demo badge, none of the sample content (Westfield, Nikko, James Davis, Aakash, Rahul, Priya, "Team-owned fields"), and "+ Start follow-up" / "+ Log activity" are working links (covered by followup-create-ui-smoke)',
+      (await page.locator('.page .alert-warning').count()) === 0 && !/Westfield|Nikko|James Davis|Aakash|Rahul|Priya|Maison|Team-owned/i.test(text) && (await page.locator('.page-header a:has-text("Log activity")').count()) === 1 && (await page.locator('.page-header a:has-text("Start follow-up")').count()) === 1);
     const t0 = await truth(base);
     const shown = await cells(page);
     const dueText = (iso) => page.evaluate((v) => new Date(v).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }), iso);
@@ -123,10 +123,16 @@ const simHandler = (route) => {
     }
     check(`2  REAL: all ${t0.data.length} rows (due + overdue pill, title and type, company link, contact link or "Not linked", channel or "None", status, priority, assignee, outcome or "None yet", added) equal the API's page, in the API's order`, problems.length === 0 && shown.length === t0.data.length, problems.join('; ') || `${shown.length} rows`);
     check('2  REAL: the counter reads the API total; the range line reads "Showing 1–N of N"; there is no stray sample row', new RegExp(`Follow-ups\\s*\\n?\\s*${t0.totalCount}`).test(text.replace(/[ \t]+/g, ' ')) && new RegExp(`Showing 1–${t0.data.length} of ${t0.totalCount}`).test(await page.locator('#followupsRange').innerText()));
+    // The seeded set no longer fits on one page of 10 (more follow-ups were added by the create tests), so look at a page of 50 for the two
+    // checks that need every status and the hostile row, then go back to 10 so the filter and sort checks compare with limit=10.
+    log.reqs.length = 0; await page.selectOption('[aria-label="Rows per page"]', '50'); await waitReq(log, 1);
+    const shownAll = await cells(page);
     const x = await page.evaluate(() => ({ flag: window.__xss, imgs: document.querySelectorAll('#followupsTable img').length, bolds: [...document.querySelectorAll('#followupsTable td:nth-child(2) b')].filter((b) => b.querySelector('b,img,script')).length }));
-    check('2  REAL: the stored hostile title (<b>Hostile</b> <img onerror>) is shown as TEXT: no element injected, no script ran', x.imgs === 0 && x.bolds === 0 && x.flag === undefined && shown.some((r) => r.title.includes('<img')), JSON.stringify(x));
-    const st = shown.find((r) => r.status === 'Open'); const ip = shown.find((r) => r.status === 'In progress'); const dn = shown.find((r) => r.status === 'Done'); const dr = shown.find((r) => r.status === 'Draft'); const ca = shown.find((r) => r.status === 'Cancelled');
-    check('2  REAL: the five statuses each have their own label and colour (Open blue, In progress yellow, Done green, Draft and Cancelled grey); High is red', [st, ip, dn, dr, ca].every(Boolean) && /pill-blue/.test(st.statusCls) && /pill-yellow/.test(ip.statusCls) && /pill-green/.test(dn.statusCls) && /pill-grey/.test(dr.statusCls) && /pill-grey/.test(ca.statusCls) && shown.some((r) => r.priority === 'High' && /pill-red/.test(r.priorityCls)));
+    check('2  REAL: the stored hostile title (<b>Hostile</b> <img onerror>) is shown as TEXT: no element injected, no script ran', x.imgs === 0 && x.bolds === 0 && x.flag === undefined && shownAll.some((r) => r.title.includes('<img')), JSON.stringify(x));
+    const st = shownAll.find((r) => r.status === 'Open'); const ip = shownAll.find((r) => r.status === 'In progress'); const dn = shownAll.find((r) => r.status === 'Done'); const dr = shownAll.find((r) => r.status === 'Draft'); const ca = shownAll.find((r) => r.status === 'Cancelled');
+    check('2  REAL: the five statuses each have their own label and colour (Open blue, In progress yellow, Done green, Draft and Cancelled grey); High is red', [st, ip, dn, dr, ca].every(Boolean) && /pill-blue/.test(st.statusCls) && /pill-yellow/.test(ip.statusCls) && /pill-green/.test(dn.statusCls) && /pill-grey/.test(dr.statusCls) && /pill-grey/.test(ca.statusCls) && shownAll.some((r) => r.priority === 'High' && /pill-red/.test(r.priorityCls)));
+
+    log.reqs.length = 0; await page.selectOption('[aria-label="Rows per page"]', '10'); await waitReq(log, 1);
 
     // ---- filters
     const expectRows = async (name, setup, query, extra = () => true) => {

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import axios from 'axios';
-import { Link } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { fetchActions } from '../api/actions.js';
 import {
   ACTION_OUTCOME, ACTION_PRIORITY, ACTION_CHANNEL, ACTION_STATUS, ACTION_TYPE, DUE_FILTER, PRIORITY_PILL, STATUS_PILL,
@@ -16,6 +16,13 @@ const SEARCH_DELAY_MS = 300;
 
 // Follow-ups list, bound to GET notes-actions/action/get_all/. It shows only what the API provides.
 export default function FollowupsPanel() {
+  const location = useLocation();
+  const navigate = useNavigate();
+  // Arriving from the Start follow-up form: show "saved" once, then drop it from the history entry so a reload does not repeat it.
+  const [justCreated] = useState(() => location.state?.created === true);
+  useEffect(() => {
+    if (justCreated) navigate(`${location.pathname}${location.search}`, { replace: true, state: null });
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   // Newest first by default (the server's own default); the Due header sorts by due date.
   const [filters, setFilters] = useState({ search: '', status: '', priority: '', actionType: '', due: '', mine: false, sortBy: 'createdAt', sortOrder: 'desc', page: 1, limit: 10 });
   const [searchText, setSearchText] = useState('');
@@ -64,6 +71,7 @@ export default function FollowupsPanel() {
 
   return (
     <>
+      {justCreated && <div className="alert alert-success small" role="status" id="followupCreatedNote">Follow-up saved. It is at the top of the list.</div>}
       <div className="row g-3 mb-3">
         <div className="col-md-3">
           <div className="card p-3">
