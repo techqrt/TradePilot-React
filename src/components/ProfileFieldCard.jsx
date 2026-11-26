@@ -1,0 +1,78 @@
+import { UNKNOWN, dateLabel, market } from '../format/company.js';
+import { safeUrl } from '../format/contact.js';
+import { ENUM_LABELS, GAP_REASONS, dayLabel, isEmptyValue, momentLabel } from '../format/profile.js';
+import { EmailLink } from './ContactFields.jsx';
+import StatusBadge from './StatusBadge.jsx';
+
+const VERIFICATION_FIELD = 'people.decision_maker_verification';
+
+const muted = (text) => <span className="text-secondary fw-normal">{text}</span>;
+
+// One value, shown according to the field's data type. Everything is rendered as text; only http(s) URLs and
+// well-formed email addresses become links.
+function Single({ value, field }) {
+  if (isEmptyValue(value)) return muted(UNKNOWN);
+  if (typeof value === 'boolean') return value ? 'Yes' : 'No';
+  if (typeof value === 'number') return value.toLocaleString(undefined, { maximumFractionDigits: 20 });
+  if (typeof value === 'object') {
+    return Object.entries(value).map(([key, entry]) => `${key}: ${typeof entry === 'object' ? JSON.stringify(entry) : entry}`).join(' · ') || muted(UNKNOWN);
+  }
+  const text = String(value);
+  if (field.fieldKey === VERIFICATION_FIELD) return <StatusBadge status={text} />;
+  switch (field.dataType) {
+    case 'EMAIL': return <EmailLink value={text} />;
+    case 'URL': {
+      const href = safeUrl(text);
+      return href ? <a href={href} target="_blank" rel="noopener noreferrer">{text}</a> : text;
+    }
+    case 'COUNTRY': return /^[A-Za-z]{2}$/.test(text) ? market(text) : text;
+    case 'ENUM': return Object.hasOwn(ENUM_LABELS, text) ? ENUM_LABELS[text] : text;
+    case 'DATE': return dayLabel(text);
+    case 'DATETIME': return momentLabel(text);
+    default: return <span style={{ whiteSpace: 'pre-wrap' }}>{text}</span>;
+  }
+}
+
+function Value({ field }) {
+  if (isEmptyValue(field.value)) return field.hasRestrictedEvidence ? muted('Withheld (restricted source)') : muted(UNKNOWN);
+  if (Array.isArray(field.value)) {
+    return (
+      <ul className="mb-0 ps-3">
+        {field.value.map((entry, index) => <li key={index}><Single value={entry} field={field} /></li>)}
+      </ul>
+    );
+  }
+  return <Single value={field.value} field={field} />;
+}
+
+export function GapLine({ gap }) {
+  const reason = Object.hasOwn(GAP_REASONS, gap.reason) ? GAP_REASONS[gap.reason] : gap.reason;
+  return <div className="profile-note text-secondary"><b>Research gap:</b> {reason}{gap.description ? `. ${gap.description}` : ''}</div>;
+}
+
+export default function ProfileFieldCard({ field }) {
+  // A status is shown whenever the server sends one, and a value without a status reads "Unknown".
+  const showStatus = Boolean(field.verificationStatus) || !isEmptyValue(field.value);
+  const facts = [
+    field.claimCount > 0 && `${field.claimCount} claim${field.claimCount === 1 ? '' : 's'}`,
+    Number.isFinite(field.confidence) && `Confidence ${field.confidence}`,
+    field.lastVerifiedAt && `Last verified ${dateLabel(field.lastVerifiedAt)}`,
+  ].filter(Boolean);
+  return (
+    <div className="field-card" data-field-key={field.fieldKey}>
+      <div className="field-label">{field.label}</div>
+      <div className="field-value"><Value field={field} /></div>
+      {showStatus && (
+        <div className="mt-1 profile-status">
+          {field.fieldKey === VERIFICATION_FIELD && <span className="profile-note text-secondary me-1">Entry status:</span>}
+          <StatusBadge status={field.verificationStatus} />
+        </div>
+      )}
+      {field.hasConflict && <div className="mt-1"><span className="badge text-bg-danger">Open conflict</span></div>}
+      {field.hasRestrictedEvidence && <div className="mt-1"><span className="badge text-bg-secondary">Restricted evidence</span></div>}
+      {facts.length > 0 && <div className="profile-note text-secondary mt-1">{facts.join(' · ')}</div>}
+      {(field.openGaps || []).map((gap) => <GapLine key={gap.gapId} gap={gap} />)}
+      {field.dictionaryStatus && field.dictionaryStatus !== 'APPROVED' && <div className="mt-1"><span className="badge text-bg-warning">Draft field</span></div>}
+    </div>
+  );
+}

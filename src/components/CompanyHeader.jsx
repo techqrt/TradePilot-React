@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import axios from 'axios';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
-import { fetchCompany } from '../api/companies.js';
+import { announceCompanyChanged, fetchCompany } from '../api/companies.js';
 import { canEditCompany } from '../auth/permissions.js';
 import { useSession } from '../auth/session.js';
 import { UNKNOWN, confidenceLabel, dateLabel, initials, kindLabel, market, ownerLabel } from '../format/company.js';
@@ -57,7 +57,7 @@ export default function CompanyHeader() {
     return () => controller.abort();
   }, [id, reloadKey]);
 
-  // The sample sections below (scores, brief, contacts, 144-field profile) only make sense next to a real
+  // The sections below (sample scores and brief, plus the live contacts and profile) only make sense next to a real
   // company, so they stay hidden while loading, on an error and for a company that was not found.
   const loaded = Boolean(state.company);
   useEffect(() => {
@@ -127,7 +127,7 @@ export default function CompanyHeader() {
         <CompanyEditForm
           company={company}
           onCancel={() => setEditing(false)}
-          onSaved={(saved) => { setState({ loading: false, error: null, company: saved }); setEditing(false); setUpdated(true); }}
+          onSaved={(saved) => { setState({ loading: false, error: null, company: saved }); setEditing(false); setUpdated(true); announceCompanyChanged(); }}
         />
       )}
       {!editing && (

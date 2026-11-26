@@ -14,6 +14,7 @@ import CompaniesPanel from './components/CompaniesPanel.jsx';
 import CompanyContactsCard from './components/CompanyContactsCard.jsx';
 import CompanyHeader from './components/CompanyHeader.jsx';
 import CompanyNewForm from './components/CompanyNewForm.jsx';
+import CompanyProfileCard from './components/CompanyProfileCard.jsx';
 import ContactDetail from './components/ContactDetail.jsx';
 import FollowupDetail from './components/FollowupDetail.jsx';
 import FollowupNewForm from './components/FollowupNewForm.jsx';
@@ -171,7 +172,7 @@ function AppShell({ children }) {
     if (!root) return undefined;
     const timer = window.setTimeout(() => {
       if (location.pathname === '/schema') buildSchema(root);
-      if (location.pathname === '/company') { buildCompanyProfile(root); hydrateCompanyScores(root); }
+      if (location.pathname === '/company') hydrateCompanyScores(root);
       if (location.pathname === '/opportunity-scoring') initScoringQueue(root, navigate);
       if (location.pathname === '/opportunity-score-detail') hydrateScoreDetail(root);
     }, 0);
@@ -202,6 +203,7 @@ const pagePanels = {
   company: [
     { rootId: 'companyHeaderRoot', Component: CompanyHeader },
     { rootId: 'companyContactsRoot', Component: CompanyContactsCard },
+    { rootId: 'companyProfileRoot', Component: CompanyProfileCard },
   ],
   'company-new': [{ rootId: 'companyNewRoot', Component: CompanyNewForm }],
   contacts: [{ rootId: 'contactsRoot', Component: ContactsPanel }],
@@ -255,15 +257,6 @@ function buildSchema(root) {
   if (!grid || grid.dataset.rendered) return;
   grid.dataset.rendered = 'true';
   grid.innerHTML = Object.entries(schemaGroups).map(([group, fields]) => `<div class="col-xl-6"><div class="schema-group"><div class="schema-group-header">${group}<span class="float-end text-secondary">${fields.length} fields</span></div><div class="schema-list">${fields.map((field, index) => `<div><span>${index + 1}. ${field}</span><span>${/status|date|action|follow|quotation|meeting|sample|outreach|response|owner|stage|value|probability|order|po|customer/i.test(field) ? 'Team / CRM' : 'Research'}</span></div>`).join('')}</div></div></div>`).join('');
-}
-
-function buildCompanyProfile(root) {
-  const grid = root.querySelector('#profileFields');
-  if (!grid || grid.dataset.rendered) return;
-  grid.dataset.rendered = 'true';
-  const values = {'Company Name':'Westfield Home','Status':'Active','Website Domain':'westfieldhome.com','Business Type':'Retailer / Importer','Business Model':'B2B + D2C','Distribution Model':'Multi-channel','City':'Chicago','Country':'USA','Primary Product Category':'Furniture','Estimated Company Size':'500–1,000','Estimated Annual Revenue':'$50M–$100M','Number of Stores':'120','Sourcing Countries':'China, Vietnam','Recent Sourcing Signals':'246 shipments','Likely Buying Need':'Private-label wooden furniture','Potential India Sourcing Opportunity':'High','Private Label Opportunity':'High','OEM Opportunity':'High','Buying Trigger':'Assortment expansion','Sales Priority':'A','Recommended MOQ':'100–250 units','Recommended Outreach Channel':'Email + LinkedIn','Next Best Action':'Send sourcing deck','Research Confidence':'89%','Account Fit Score':'96','Buying Intent Score':'94','Opportunity Score':'94','Executive Decision Maker':'James Davis','Executive Role':'VP Procurement','Buying / Sourcing Decision Maker':'Sarah Miller','Buying / Sourcing Role':'Sourcing Manager','Decision Maker Public Email':'james.davis@westfieldhome.com','Preferred Contact Channel':'Email'};
-  const fields = Object.values(schemaGroups).flat();
-  grid.innerHTML = fields.map((field) => `<div class="col-xl-3 col-lg-4 col-md-6"><div class="field-card"><label>${field}</label><b>${values[field] || 'Not researched'}</b>${values[field] ? '<em> · Verified</em>' : ''}</div></div>`).join('');
 }
 
 function initScoringQueue(root, navigate) {

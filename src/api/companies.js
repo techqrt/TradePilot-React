@@ -50,3 +50,7 @@ export async function updateCompany(body) {
   const { data } = await api.put('companies/company/update/', body);
   return data;
 }
+
+// Sections that show something derived from the company (the profile's Sales Owner) listen for this and read again.
+export const COMPANY_CHANGED = 'tp:company-changed';
+export const announceCompanyChanged = () => window.dispatchEvent(new Event(COMPANY_CHANGED));

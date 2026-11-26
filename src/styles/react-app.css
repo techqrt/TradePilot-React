@@ -22,3 +22,8 @@ body { font-size: 1rem; }
 .pill-red{background:#fde8e8;color:#b42318}
 /* sidebar badge next to Follow-ups: red when the signed-in user has overdue follow-ups */
 .badge-count-overdue{background:#d92d20;color:#fff;border-radius:999px}
+/* company profile (CompanyProfileCard) */
+.profile-group-title{font-size:.8rem;font-weight:700;margin:0}
+.field-card .field-label{font-size:.62rem;text-transform:uppercase;color:#6b7684;letter-spacing:.4px;margin-bottom:3px;line-height:1.35}
+.field-card .field-value{font-size:.75rem;color:#405065;font-weight:700;overflow-wrap:anywhere}
+.field-card .profile-note{font-size:.65rem;overflow-wrap:anywhere}

@@ -2,6 +2,31 @@
 
 Evidence for each binding step. Newest first.
 
+## 2026-11-26: GET profile/get/ — status: BOUND (the company page's profile card, read-only). ADMIN not verified
+
+**Scope:** the sample "Company intelligence & 144-field profile" card on `/company?id=<n>` is replaced by a live card: every field the server returns (146 today), grouped by the dictionary's group, with search, a group picker and "Only fields with information". Read-only; `profile/field/update` and `profile/field/clear` are NOT bound. The `schema` screen is NOT bound. No test data was created or changed.
+
+**Step 1, schema (49 paths; new since the last binding: `research/run/cancel|create|get|get_all`):** `GET /api/v1/profile/get/?company_id=<n>`, required integer; 200 `Profile {companyId, companyName, companyGaps[], modules[{module, fields[]}]}`; 400, 401, 403, 404, 409. A field nobody researched has `verificationStatus: null`; a value resting only on RESTRICTED sources is withheld (`hasRestrictedEvidence: true`, value null); Sales Owner is served from the company's owner. `value` is "any JSON" in the schema. Gap reasons (from `research/gap/get_all`): UNKNOWN, AMBIGUOUS, RESTRICTED, CONFLICTING, UNAVAILABLE, BELOW_THRESHOLD, NEEDS_VERIFICATION.
+
+**Step 4, backend (`docs/smoke/profile-get-curl.sh`, GET only, 17 cases + shape checks, MANAGER and SALES):** 401 (no token, garbage bearer); 400 for `company_id` missing / `abc` / `0` / `-1` / `1.5` / `1 OR 1=1`; 404 "Company not found" for the 20-digit id, a never-existing id and deactivated company 7; a repeated `company_id` takes the LAST; unknown parameters (`values`, `include_restricted`) are ignored; POST is 405. Companies 14, 23 and 26: 14 modules, 146 fields, no duplicate keys, every field has exactly the schema's 19 keys, **145 have status null and 1 (`internal.sales_owner`) is USER_PROVIDED**, no claims, conflicts, restricted values or gaps; MANAGER and SALES get identical bodies. The dictionary was empty on 2026-11-03 and is now loaded.
+
+**Step 6, UI (`docs/smoke/company-profile-ui-smoke.cjs`, own dev server on 5174, headless installed Chrome): 39 of 39 passed on the first run.**
+- REAL: one request per company with bearer; all 146 fields shown once, in 10 groups in dictionary order; label, value and status of every field equal the API; the counter "1 of 146 fields have information"; the sample profile is gone and the notice names what is real; search, group picker and the checkbox match the API and send no request; switching company reads its profile and resets the filters; reload; nothing sticks out at 375px; a missing company is quiet and an invalid link sends no request; "Try again" recovery; loading state; SALES sees the same.
+- SIM (stand-in; proves UI logic, NOT the server, because the real data has no such values): 0 and false shown as "0" / "No"; lists, empty list, objects; only http(s) URLs and well-formed emails become links; country, enum, date, datetime; every status badge and an unrecognised one as "Unknown"; conflict, restricted/withheld, field and company gaps, draft field, missing group ("Other"); hostile text stays text; empty dictionary; 500 and unreachable; a late answer for the previous company is ignored; after a company save (the PUT answered by the stand-in, the server record verified unchanged) the profile is read again.
+- Regression: `company-detail-ui` 20/20, `company-contacts-ui` 24/24 (both updated for the new notice wording). `company-edit-ui` NOT rerun (it writes data).
+
+**Accounts:** the ADMIN password given earlier now answers 401, so every run used MANAGER and SALES (the older suites' ADMIN slots were filled with the MANAGER login). ADMIN is not verified for this endpoint.
+**Tooling:** Playwright's downloaded browser is missing on this machine (its cache is empty), so the suites ran with `node -r ./docs/smoke/use-installed-chrome.cjs`. Nothing was downloaded.
+
+**Design decisions:** grouped by `uiGroup` (the 10 groups the sample screen used), ordered by field definition id; an unresearched field reads "Unknown" with no badge (a badge appears whenever the server sends a status, and a value without one reads "Unknown"); the old tabs (Imported data, Entity resolution, ...) were removed because nothing in the API maps to them; "144-field" is no longer claimed in the card title (the count comes from the server); no edit control.
+
+**Not verified:** real values other than Sales Owner (no research data exists); the real shape of list, object, date and restricted values; ADMIN.
+**Backend notes for the owner:** the profile has no schema type for `value`; the dictionary now holds 146 fields while the UI and docs said 144.
+
+**Changed:** new `src/api/profile.js`, `src/format/profile.js`, `src/components/CompanyProfileCard.jsx`, `src/components/ProfileFieldCard.jsx`, `docs/smoke/profile-get-curl.sh`, `docs/smoke/company-profile-ui-smoke.cjs`, `docs/smoke/use-installed-chrome.cjs`; `src/App.jsx` (panel; `buildCompanyProfile` removed), `src/page-content/company.html`, `src/api/companies.js` and `src/components/CompanyHeader.jsx` (the profile re-reads after a company save), `src/styles/react-app.css`, two older suites.
+**Checks:** `npm run lint` exit 0, `npm run build` exit 0.
+**Proposed commit:** `feat(companies): bind the company profile to profile/get/`
+
 ## 2026-11-03: DELETE notes-actions/action/delete/ — status: BOUND ("Delete" on the follow-up detail, a soft delete) — WRITES DATA, NOT REVERSIBLE
 
 **Scope:** a new red-outlined "Delete" button on `/followup-detail?id=<n>` with a confirmation step; after a delete the app returns to the Follow-ups list with a one-time "Follow-up deleted." note. There was no delete control anywhere before.
