@@ -35,9 +35,10 @@ export async function fetchActions(
 // due, due_from/due_to, search_key). All five byStatus keys are always present (0 when none). A `status` filter limits byStatus to
 // that one status. Paging parameters are ignored. company_id for a missing or deactivated company is a 404. Every role gets the
 // same global numbers; assigned_to=me narrows them to the signed-in user.
-export async function fetchActionCount({ assignedTo = '' } = {}, { signal } = {}) {
+export async function fetchActionCount({ assignedTo = '', contactId = '' } = {}, { signal } = {}) {
   const params = {};
   if (assignedTo) params.assigned_to = assignedTo;
+  if (contactId) params.contact_id = contactId;
   const { data } = await api.get('notes-actions/action/count/', { params, signal });
   return data;
 }

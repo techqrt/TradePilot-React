@@ -56,3 +56,12 @@ export async function updateContact(body) {
   const { data } = await api.put('companies/contact/update/', body);
   return data;
 }
+
+// DELETE companies/contact/delete/?contact_id=<n> -> envelope only (200 "Contact deleted", no data). A SOFT delete: the contact disappears
+// from every contact read and list (get, update and a second delete then answer 404) and its email can be used again in that company.
+// Only the person who added it, a MANAGER or an ADMIN (403 otherwise; owning the company is NOT enough). Not reversible through the API.
+// Follow-ups linked to it are NOT touched: they keep contactId and contactName, can still be moved, and only reject re-choosing it.
+// Quirk: the server also accepts contact_id in a JSON body; always use the documented query parameter.
+export async function deleteContact(contactId) {
+  await api.delete('companies/contact/delete/', { params: { contact_id: contactId } });
+}

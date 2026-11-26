@@ -17,6 +17,7 @@ export default function FollowupStatusForm({ action, onSaved, onCancel }) {
   const moves = TRANSITIONS[action.status] || [];
   const [formError, setFormError] = useState(null);
   const [contactDnc, setContactDnc] = useState(false);
+  const [contactGone, setContactGone] = useState(false);
   const { register, handleSubmit, setError, watch, formState: { errors, isSubmitting } } = useForm({
     resolver: yupResolver(statusSchema(action.status)),
     defaultValues: { target: moves.length === 1 ? moves[0] : '', dueAt: toLocalInput(action.dueAt), assignee: 'keep', outcome: '', responseSentiment: '', note: '' },
@@ -25,14 +26,18 @@ export default function FollowupStatusForm({ action, onSaved, onCancel }) {
   const reopening = isReopen(action.status, target);
 
   // The server does not refuse scheduling outreach for a Do-not-contact contact, so look the contact up and block it here.
+  // A deleted contact stays linked to its follow-ups and answers 404, so its flag can no longer be checked: block that too.
   useEffect(() => {
     setContactDnc(false);
+    setContactGone(false);
     if (!action.contactId) return undefined;
     const controller = new AbortController();
-    fetchContact(action.contactId, { signal: controller.signal }).then((contact) => setContactDnc(contact.doNotContact === true)).catch(() => {});
+    fetchContact(action.contactId, { signal: controller.signal })
+      .then((contact) => setContactDnc(contact.doNotContact === true))
+      .catch((error) => { if (error.status === 404) setContactGone(true); });
     return () => controller.abort();
   }, [action.contactId]);
-  const blocked = contactDnc && target === 'OPEN';
+  const blocked = (contactDnc || contactGone) && target === 'OPEN';
 
   const onSubmit = async (values) => {
     setFormError(null);
@@ -67,7 +72,10 @@ export default function FollowupStatusForm({ action, onSaved, onCancel }) {
         {errors.target && <div className="invalid-feedback d-block fw-normal">{errors.target.message}</div>}
       </div>
 
-      {blocked && (
+      {blocked && contactGone && (
+        <div className="alert alert-danger small" role="alert" id="followupStatusContactGone"><b>Contact deleted.</b> The contact on this follow-up has been deleted, so it cannot be checked for Do not contact and you cannot schedule it. Use Edit to choose another contact or none, or cancel it.</div>
+      )}
+      {blocked && contactDnc && (
         <div className="alert alert-danger small" role="alert" id="followupStatusDnc"><b>Do not contact.</b> The contact on this follow-up has asked not to be contacted, so you cannot schedule it. You can cancel it instead.</div>
       )}
 

@@ -2,6 +2,38 @@
 
 Evidence for each binding step. Newest first.
 
+## 2026-11-26: DELETE companies/contact/delete/ — status: BOUND ("Delete" on the contact page, a soft delete) — WRITES DATA, NOT REVERSIBLE. ADMIN not verified
+
+**Scope:** a red-outlined "Delete" on `/contact-detail?id=<n>` with a confirmation step; after a delete the app returns to the Contacts list with a one-time "Contact deleted." note. One related safety change: "Change status" on a follow-up now blocks scheduling when its contact has been deleted.
+
+**Permission and data:** the owner chose "fresh throwaways only". Created and deleted: curl run contacts #29 to #36 and follow-up #40; UI run contacts #37 to #42 and follow-ups #41 to #44. **Every earlier contact (28) and follow-up (25) is identical afterwards** (checked by both runs).
+
+**Step 1, schema (49 paths):** `DELETE /api/v1/companies/contact/delete/?contact_id=<n>`; 200 envelope; "Deactivate a contact (soft delete). Only the person who added it, a MANAGER or an ADMIN (403 otherwise)"; 400, 401, 403, 404, 409.
+
+**Step 4, backend (`docs/smoke/contact-delete-curl.sh`, MANAGER and SALES):**
+- Refused, with malformed ids built from a throwaway id: 401 (no token, garbage bearer); 400 (missing, `abc`, `0`, negative, `<n>.5`, `<n> OR 1=1`); 404 (20-digit, never existed); 405 (POST, GET). The target stayed readable.
+- Permissions: SALES gets 403 "Only the person who created this record, a manager or an admin can do this" for a contact it did not add, **also when SALES owns the company**; SALES deletes its own (200); MANAGER deletes anyone's (200).
+- Afterwards: get, update and a second delete are 404; the contact leaves the list and the company's count; **its email can be used again** in the same company.
+- Quirks: `contact_id` in a JSON body also deletes; a repeated parameter takes the last.
+- **A linked follow-up is not touched:** still open, still listed (also by `contact_id`), still counted, still carries `contactId` and `contactName`; editing its subject works, moving it to IN_PROGRESS works, removing the contact works; re-sending the same contact and creating a new follow-up for it are 400 "No active contact has this id".
+- Read-only extra check: `action/count/?contact_id=` equals the list for 7 contacts and a missing id (0).
+
+**Step 6, UI (`docs/smoke/contact-delete-ui-smoke.cjs`, own dev server on 5174, headless installed Chrome): 32 of 32.**
+- REAL: one click sends nothing; the confirmation names the contact and company; unfinished follow-ups counted (draft and open, not done; singular and plural); "Keep it"; exactly one DELETE with `contact_id`, bearer, no body; list note, gone from list and company card, old link says not found; the linked follow-up survives; "Open" is blocked for it ("Contact deleted"), "Cancelled" is not, editing it sends only the change; Do-not-contact warning; someone-else-deleted-first ("already gone"); SALES as company owner sees Edit enabled and Delete disabled; SALES deletes its own. Control: before the delete, "Open" was not blocked.
+- SIM (delete requests intercepted; UI logic only, NOT the server): 403, 500 without raw text, unreachable, double click, count pending / 500 / malformed ("could not check", never "none").
+- Regression: `contact-detail-ui` 27/27, `contacts-list-ui` 20/20 (empty-state checks skipped, data exists), plus a read-only check that the Do-not-contact block still shows on follow-up #19. `followup-status-ui` and `contact-edit-ui` NOT rerun (they write data).
+
+**Accounts:** MANAGER and SALES only; the older suites' ADMIN slots were filled with the MANAGER login. The ADMIN password given earlier answers 401.
+
+**Design decisions:** Delete is enabled for the creator, MANAGER and ADMIN (not the company owner, matching the server); two clicks; the confirmation counts unfinished linked follow-ups with one `action/count` call and waits for it; a Do-not-contact contact gets an extra warning; follow-ups are never cancelled automatically.
+
+**Not verified:** ADMIN; whether the server itself would refuse scheduling a follow-up whose contact is deleted (only IN_PROGRESS was tried; the screen blocks "Open"); a lookup failure other than 404 in "Change status" still does not block, as before.
+**Backend notes for the owner:** follow-ups of a deleted contact stay live and nothing in them says the contact is gone; deleting a Do-not-contact contact lets the same person be re-added without the flag; DELETE also reads a JSON body.
+
+**Changed:** new `src/components/ContactDeleteConfirm.jsx`, `docs/smoke/contact-delete-curl.sh`, `docs/smoke/contact-delete-ui-smoke.cjs`; `src/api/contacts.js` (`deleteContact`), `src/api/actions.js` (`fetchActionCount` takes `contactId`), `src/auth/permissions.js` (`canDeleteContact`), `src/components/ContactDetail.jsx`, `src/components/ContactsPanel.jsx`, `src/components/FollowupStatusForm.jsx`.
+**Checks:** `npm run lint` exit 0, `npm run build` exit 0.
+**Proposed commit:** `feat(contacts): bind Delete contact to companies/contact/delete/`
+
 ## 2026-11-26: GET profile/get/ — status: BOUND (the company page's profile card, read-only). ADMIN not verified
 
 **Scope:** the sample "Company intelligence & 144-field profile" card on `/company?id=<n>` is replaced by a live card: every field the server returns (146 today), grouped by the dictionary's group, with search, a group picker and "Only fields with information". Read-only; `profile/field/update` and `profile/field/clear` are NOT bound. The `schema` screen is NOT bound. No test data was created or changed.

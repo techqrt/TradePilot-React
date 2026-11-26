@@ -3,11 +3,12 @@ import axios from 'axios';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { fetchCompany } from '../api/companies.js';
 import { fetchContact } from '../api/contacts.js';
-import { canEditContact } from '../auth/permissions.js';
+import { canDeleteContact, canEditContact } from '../auth/permissions.js';
 import { useSession } from '../auth/session.js';
 import { UNKNOWN, confidenceLabel, dateLabel, initials } from '../format/company.js';
 import { BUYING_ROLE, CHANNEL, DEPARTMENT, INFLUENCE, SENIORITY, humanize, label, safeUrl } from '../format/contact.js';
 import ApiErrorAlert from './ApiErrorAlert.jsx';
+import ContactDeleteConfirm from './ContactDeleteConfirm.jsx';
 import ContactEditForm from './ContactEditForm.jsx';
 import { EmailLink, LinkedInLink } from './ContactFields.jsx';
 import LoadingState from './LoadingState.jsx';
@@ -38,6 +39,7 @@ export default function ContactDetail() {
   const { user } = useSession();
   const [editing, setEditing] = useState(false);
   const [updated, setUpdated] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   // undefined = not looked up yet, null = unknown (lookup failed), number = the sales owner of the contact's company
   const [companyOwner, setCompanyOwner] = useState({ companyId: null, ownerId: undefined });
 
@@ -47,7 +49,8 @@ export default function ContactDetail() {
     setState({ loading: true, error: null, contact: null });
     setEditing(false);
     setUpdated(false);
-    fetchContact(id, { signal: controller.signal })
+    setDeleting(false);
+    fetchContact(id,{ signal: controller.signal })
       .then((contact) => setState({ loading: false, error: null, contact }))
       .catch((error) => {
         if (axios.isCancel(error)) return;
@@ -113,6 +116,8 @@ export default function ContactDetail() {
   const mayEdit = canEditContact(user, contact, ownerKnown) || (needsOwner && ownerKnown === null);
   const editTitle = !user?.userId ? 'Loading your profile…' : ownerPending ? 'Checking whether you may edit this contact…' : mayEdit ? 'Edit this contact' : 'Only the person who added this contact, the owner of its company, a manager or an admin can edit it.';
   const doNotContact = contact.doNotContact === true;
+  const mayDelete = canDeleteContact(user, contact);
+  const deleteTitle = !user?.userId ? 'Loading your profile…' : mayDelete ? 'Delete this contact' : 'Only the person who added this contact, a manager or an admin can delete it.';
   return (
     <>
       <div className="profile-hero card" id="contactHeader">
@@ -136,9 +141,17 @@ export default function ContactDetail() {
           {doNotContact
             ? <button type="button" className="btn btn-brand text-white" disabled title="This person is marked Do not contact">Start follow-up</button>
             : <Link className="btn btn-brand text-white" to={`/followup-new?contact_id=${contact.contactId}&company_id=${contact.companyId}`}>Start follow-up</Link>}
-          <button type="button" className="btn btn-outline-brand" id="contactEditButton" disabled={!mayEdit || editing} title={editTitle} onClick={() => { setUpdated(false); setEditing(true); }}>Edit</button>
+          <button type="button" className="btn btn-outline-brand" id="contactEditButton" disabled={!mayEdit || editing || deleting} title={editTitle} onClick={() => { setUpdated(false); setEditing(true); }}>Edit</button>
+          <button type="button" className="btn btn-outline-danger" id="contactDeleteButton" disabled={!mayDelete || editing || deleting} title={deleteTitle} onClick={() => { setUpdated(false); setDeleting(true); }}>Delete</button>
         </div>
       </div>
+      {deleting && (
+        <ContactDeleteConfirm
+          contact={contact}
+          onCancel={() => setDeleting(false)}
+          onDeleted={() => navigate('/contacts', { state: { deleted: true } })}
+        />
+      )}
       {updated && <div className="alert alert-success small mt-3 mb-0" role="status" id="contactUpdatedNote">Contact updated.</div>}
       {justCreated && <div className="alert alert-success small mt-3 mb-0" role="status" id="contactCreatedNote">Contact added.</div>}
       {doNotContact && (

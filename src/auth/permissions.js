@@ -33,6 +33,11 @@ export const canEditCompany = (user, company) => Boolean(user?.userId && company
 export const canEditContact = (user, contact, companyOwnerId) => Boolean(user?.userId && contact
   && (user.role === 'ADMIN' || user.role === 'MANAGER' || contact.createdById === user.userId || companyOwnerId === user.userId));
 
+// companies/contact/delete/ is narrower than update: only the person who added the contact, a MANAGER or an ADMIN (owning the company is
+// not enough). Only decides whether to enable "Delete"; the server stays the real control.
+export const canDeleteContact = (user, contact) => Boolean(user?.userId && contact
+  && (user.role === 'ADMIN' || user.role === 'MANAGER' || contact.createdById === user.userId));
+
 // notes-actions/action/update_status/ is allowed to the follow-up's creator, its assignee, a MANAGER or an ADMIN (403 otherwise).
 // Only decides whether to enable "Change status"; the server stays the real control.
 export const canChangeStatus = (user, action) => Boolean(user?.userId && action

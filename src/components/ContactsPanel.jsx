@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import axios from 'axios';
-import { Link } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { fetchContacts } from '../api/contacts.js';
 import { UNKNOWN, confidenceLabel, dateLabel } from '../format/company.js';
 import { BUYING_ROLE, DEPARTMENT, FILTERS, SENIORITY, humanize, label } from '../format/contact.js';
@@ -15,6 +15,13 @@ const SEARCH_DELAY_MS = 300;
 
 // Contacts list, bound to GET companies/contact/get_all/. It shows only what the API provides.
 export default function ContactsPanel() {
+  const location = useLocation();
+  const navigate = useNavigate();
+  // Arriving from a delete on the contact page: show "deleted" once, then drop it from the history entry so a reload does not repeat it.
+  const [justDeleted] = useState(() => location.state?.deleted === true);
+  useEffect(() => {
+    if (justDeleted) navigate(`${location.pathname}${location.search}`, { replace: true, state: null });
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   // Newest first by default: the server's own default order is not by age, which hides a contact you just added.
   const [filters, setFilters] = useState({ search: '', filterKey: '', filterValue: '', sortBy: 'createdAt', sortOrder: 'desc', page: 1, limit: 10 });
   const [searchText, setSearchText] = useState('');
@@ -64,6 +71,7 @@ export default function ContactsPanel() {
 
   return (
     <>
+      {justDeleted && <div className="alert alert-success small" role="status" id="contactsDeletedNote">Contact deleted.</div>}
       <div className="row g-3 mb-3">
         <div className="col-md-3">
           <div className="card p-3">
