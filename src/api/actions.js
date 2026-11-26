@@ -91,3 +91,11 @@ export async function updateAction(body) {
   const { data } = await api.put('notes-actions/action/update/', body);
   return data;
 }
+
+// DELETE notes-actions/action/delete/?action_id=<n> -> envelope only (200 "Action deleted", no data). A SOFT delete: the row stays for audit but the
+// action disappears from every read, list and count (get, update and update_status then answer 404, a second delete is a 404). Any status can be
+// deleted. 403 "Only the creator, the assignee, a manager or an admin can change an action" otherwise. Not reversible through the API.
+// Quirk: the server also accepts action_id in a JSON body; always use the documented query parameter.
+export async function deleteAction(actionId) {
+  await api.delete('notes-actions/action/delete/', { params: { action_id: actionId } });
+}

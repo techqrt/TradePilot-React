@@ -20,8 +20,9 @@ export default function FollowupsPanel() {
   const navigate = useNavigate();
   // Arriving from the Start follow-up form: show "saved" once, then drop it from the history entry so a reload does not repeat it.
   const [justCreated] = useState(() => location.state?.created === true);
+  const [justDeleted] = useState(() => location.state?.deleted === true);
   useEffect(() => {
-    if (justCreated) navigate(`${location.pathname}${location.search}`, { replace: true, state: null });
+    if (justCreated || justDeleted) navigate(`${location.pathname}${location.search}`, { replace: true, state: null });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   // Newest first by default (the server's own default); the Due header sorts by due date.
   const [filters, setFilters] = useState({ search: '', status: '', priority: '', actionType: '', due: '', mine: false, sortBy: 'createdAt', sortOrder: 'desc', page: 1, limit: 10 });
@@ -72,6 +73,7 @@ export default function FollowupsPanel() {
   return (
     <>
       {justCreated && <div className="alert alert-success small" role="status" id="followupCreatedNote">Follow-up saved. It is at the top of the list.</div>}
+      {justDeleted && <div className="alert alert-success small" role="status" id="followupDeletedNote">Follow-up deleted. It no longer appears in the list or the sidebar count.</div>}
       <div className="row g-3 mb-3">
         <div className="col-md-3">
           <div className="card p-3">

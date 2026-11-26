@@ -133,7 +133,7 @@ const base = (over = {}) => ({
     const currencyOnly = rows.find((r) => r.quotationValue === null && r.quotationCurrency);
     if (currencyOnly) { await open(page, currencyOnly.actionId); check('3  REAL: a currency with NO value shows the value as "Unknown", never 0', (await readCard(page, 'followupQuotation')).rows.Value === '2.00'.replace('2.00', 'Unknown')); }
     const open1 = await (async () => { await open(page, rows[0].actionId); return readPage(page); })();
-    check('3  REAL: for ADMIN both "Change status" (covered by followup-status-ui-smoke) and "Edit" (covered by followup-edit-ui-smoke) are ENABLED', open1.buttons.length === 2 && open1.buttons.every((b) => !b.disabled), JSON.stringify(open1.buttons));
+    check('3  REAL: for ADMIN "Change status", "Edit" and "Delete" (covered by followup-status-, followup-edit- and followup-delete-ui-smoke) are all ENABLED', open1.buttons.length === 3 && open1.buttons.map((b) => b.text).join() === 'Change status,Edit,Delete' && open1.buttons.every((b) => !b.disabled), JSON.stringify(open1.buttons));
 
     // links
     await go(page, '/followups'); await page.waitForSelector('#followupsTable tbody tr');

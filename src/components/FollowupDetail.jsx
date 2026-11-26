@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import axios from 'axios';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { announceFollowupsChanged, fetchAction } from '../api/actions.js';
 import { canChangeStatus } from '../auth/permissions.js';
 import { useSession } from '../auth/session.js';
@@ -10,6 +10,7 @@ import {
 } from '../format/action.js';
 import { UNKNOWN, dateLabel } from '../format/company.js';
 import ApiErrorAlert from './ApiErrorAlert.jsx';
+import FollowupDeleteConfirm from './FollowupDeleteConfirm.jsx';
 import FollowupEditForm from './FollowupEditForm.jsx';
 import FollowupStatusForm from './FollowupStatusForm.jsx';
 import LoadingState from './LoadingState.jsx';
@@ -25,6 +26,7 @@ function Detail({ label, children }) {
 // button for it is disabled and says so. Every string comes from the server and is rendered as TEXT (a message keeps its line breaks).
 export default function FollowupDetail() {
   const [params] = useSearchParams();
+  const navigate = useNavigate();
   const raw = params.get('id');
   const id = VALID_ID.test(raw || '') ? raw : null;
   const [state, setState] = useState({ loading: Boolean(id), error: null, action: null });
@@ -33,6 +35,7 @@ export default function FollowupDetail() {
   const [changing, setChanging] = useState(false);
   const [changed, setChanged] = useState(false);
   const [editing, setEditing] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const [updated, setUpdated] = useState(false);
 
   useEffect(() => {
@@ -43,6 +46,7 @@ export default function FollowupDetail() {
     setChanged(false);
     setEditing(false);
     setUpdated(false);
+    setDeleting(false);
     fetchAction(id, { signal: controller.signal })
       .then((action) => setState({ loading: false, error: null, action }))
       .catch((error) => {
@@ -85,6 +89,7 @@ export default function FollowupDetail() {
 
   const a = state.action;
   const mayChange = canChangeStatus(user, a);
+  const deleteTitle = !user?.userId ? 'Loading your profile…' : mayChange ? 'Delete this follow-up' : 'Only the creator, the assignee, a manager or an admin can delete it.';
   const editTitle = !user?.userId ? 'Loading your profile…' : mayChange ? 'Edit this follow-up' : 'Only the creator, the assignee, a manager or an admin can edit it.';
   const changeTitle = !user?.userId ? 'Loading your profile…' : mayChange ? 'Move this follow-up to another status' : 'Only the creator, the assignee, a manager or an admin can change its status.';
   const due = dateTimeLabel(a.dueAt);
@@ -109,12 +114,20 @@ export default function FollowupDetail() {
           </div>
         </div>
         <div className="profile-actions">
-          <button type="button" className="btn btn-brand text-white" id="followupChangeStatus" disabled={!mayChange || changing || editing} title={changeTitle} onClick={() => { setChanged(false); setUpdated(false); setEditing(false); setChanging(true); }}>Change status</button>
-          <button type="button" className="btn btn-outline-brand" id="followupEdit" disabled={!mayChange || editing || changing} title={editTitle} onClick={() => { setChanged(false); setUpdated(false); setChanging(false); setEditing(true); }}>Edit</button>
+          <button type="button" className="btn btn-brand text-white" id="followupChangeStatus" disabled={!mayChange || changing || editing || deleting} title={changeTitle} onClick={() => { setChanged(false); setUpdated(false); setEditing(false); setDeleting(false); setChanging(true); }}>Change status</button>
+          <button type="button" className="btn btn-outline-brand" id="followupEdit" disabled={!mayChange || editing || changing || deleting} title={editTitle} onClick={() => { setChanged(false); setUpdated(false); setChanging(false); setDeleting(false); setEditing(true); }}>Edit</button>
+          <button type="button" className="btn btn-outline-danger" id="followupDelete" disabled={!mayChange || editing || changing || deleting} title={deleteTitle} onClick={() => { setChanged(false); setUpdated(false); setChanging(false); setEditing(false); setDeleting(true); }}>Delete</button>
         </div>
       </div>
 
       {changed && <div className="alert alert-success small mt-3 mb-0" role="status" id="followupStatusChanged">Status changed to {pick(ACTION_STATUS, a.status)}.</div>}
+      {deleting && (
+        <FollowupDeleteConfirm
+          action={a}
+          onCancel={() => setDeleting(false)}
+          onDeleted={() => { announceFollowupsChanged(); navigate('/followups', { state: { deleted: true } }); }}
+        />
+      )}
       {updated && <div className="alert alert-success small mt-3 mb-0" role="status" id="followupUpdatedNote">Follow-up updated.</div>}
       {editing && (
         <FollowupEditForm

@@ -2,6 +2,36 @@
 
 Evidence for each binding step. Newest first.
 
+## 2026-11-03: DELETE notes-actions/action/delete/ — status: BOUND ("Delete" on the follow-up detail, a soft delete) — WRITES DATA, NOT REVERSIBLE
+
+**Scope:** a new red-outlined "Delete" button on `/followup-detail?id=<n>` with a confirmation step; after a delete the app returns to the Follow-ups list with a one-time "Follow-up deleted." note. There was no delete control anywhere before.
+
+**Permission and data:** the owner chose "create fresh throwaway follow-ups and delete only those". Throwaways created and deleted: curl run #26 to #33 (#32 swept at the end), UI run #34 to #39 (#37 and #39 swept). **Every follow-up that existed before is unchanged** (25 before, 25 after, every field identical, checked by the UI suite). A deleted follow-up is stored (audit) but invisible everywhere; the throwaway ids are listed in `created-actions.txt` as throwaways.
+
+**Step 1, schema:** `DELETE /api/v1/notes-actions/action/delete/?action_id=<n>` ("Deactivate an action (soft delete; the row stays for audit)"), required query parameter `action_id`; 200 (envelope only), 400, 401, 403, 404, 409.
+
+**Step 4, backend (`docs/smoke/action-delete-curl.sh`, 22 cases + setup, creates its own throwaways):**
+- 401 (no token, garbage bearer); 400 for `action_id` missing / `abc` / `0` / `-1` / `1.5` / `1 OR 1=1`; **404 "Action not found"** for `999999` and the 20-digit id, and for an ALREADY-deleted action (a second delete).
+- **403 "Only the creator, the assignee, a manager or an admin can change an action"** for SALES on a follow-up ADMIN made (unassigned) and one a MANAGER made; both stayed readable. Allowed (200): the creator and assignee (SALES), the ASSIGNEE who did not create it (SALES), a MANAGER who neither made nor holds it, an ADMIN. **Any status can be deleted:** draft, open (also overdue), in progress, done.
+- **Success is `200 {"status": true, "message": "Action deleted"}` with no data.** Afterwards: `get` is 404; `update` and `update_status` on it are 404; it is gone from `get_all` and `count` (the total fell by exactly the number deleted, and so did the per-status, per-company and per-assignee counts: for SALES' "assigned to me" the open count fell by the deleted open ones).
+- **QUIRK (flagged by my script as an unexpected success; report it): a DELETE with `{"action_id": n}` in a JSON BODY and NO query string also deletes** (it deleted my throwaway #26). The documented form is the query parameter and the screen only uses that.
+
+**Step 6, UI (`docs/smoke/followup-delete-ui-smoke.cjs`, own dev server on 5174): 21 of 21 passed.**
+- REAL: the button is enabled for ADMIN; **clicking "Delete" sends NOTHING**: it opens a confirmation naming the follow-up and its status, saying it disappears from the list and the sidebar count and cannot be brought back from here, and Edit / Change status / Delete are disabled meanwhile; "Keep it" closes it with no request and the follow-up is still readable. **"Yes, delete"** sends ONE DELETE to `action/delete/?action_id=<id>` with a bearer and NO body; it lands on the list with "Follow-up deleted." and the follow-up is gone; **the sidebar badge went down by one** for ADMIN (open and held by ADMIN) and for SALES (the assignee); a reload drops the note; the deleted follow-up's own link now says "not found" with no red alert. SALES on a follow-up made by ADMIN and held by nobody sees "Delete" DISABLED with the reason; SALES (assignee) deletes one; a MANAGER deletes a DONE one (the confirmation shows "Done").
+- REAL race: someone else deletes the follow-up while the confirmation is open: the server answers 404 and the confirmation says it is already gone (a yellow note, not a red error), offers "Back to follow-ups" and disables "Yes, delete".
+- SIM (stand-in; proves UI logic, NOT the server): a 403 message in the confirmation (it stays open, the page is intact); a 500 (generic, raw text never shown, the button works again); an unreachable server; a double click sends ONE request ("Deleting…", both buttons disabled); after errors "Keep it" still closes it and the real follow-up was never deleted.
+- **Every one of the 25 pre-existing follow-ups is identical afterwards; console never printed a password or token.** (My first run's output line printed the request's Authorization header value in a check detail. It was a 30-minute access token in this session's terminal only, never saved; the test now prints only whether a bearer was sent.)
+- Regression: `followup-detail-ui` 29/29 (it now expects three enabled buttons, Change status, Edit and Delete), `followups-list-ui` 44/44, `followups-badge-ui` 24/24.
+
+**Design decisions:** a delete needs TWO deliberate clicks (Delete, then "Yes, delete"); the confirmation names the follow-up and its status; the same permission rule as the other follow-up changes decides whether the button is enabled (the server stays the real control); after a delete the app goes to the list (the page it was on no longer exists) with a note, and the badge is told to refresh.
+
+**Not verified:** a real 403 through the screen (stand-in only; curl proved the real 403); deleting a follow-up that the company/contact pages count (those pages show no follow-ups yet); the phone layout of the confirmation; restoring a deleted follow-up (the API has no way).
+**Backend notes for the owner:** `action_id` is also accepted in a JSON body on DELETE; there is no way to see or restore a deleted action.
+
+**Changed:** new `src/components/FollowupDeleteConfirm.jsx`, `docs/smoke/action-delete-curl.sh`, `docs/smoke/followup-delete-ui-smoke.cjs`; `src/api/actions.js` (`deleteAction`), `src/components/FollowupDetail.jsx` (Delete button and confirmation), `src/components/FollowupsPanel.jsx` ("Follow-up deleted." note with its own id), `docs/smoke/followup-detail-ui-smoke.cjs`.
+**Checks:** `npm run lint` exit 0, `npm run build` exit 0, secret scan below.
+**Proposed commit:** `feat(followups): bind Delete follow-up to notes-actions/action/delete/`
+
 ## 2026-11-03: PUT notes-actions/action/update/ — status: BOUND ("Edit" on the follow-up detail) — WRITES DATA, RESTORED
 
 **Scope:** the "Edit" button on `/followup-detail?id=<n>`; the form opens above the cards. The status still changes only through "Change status", and the company cannot change. Owner's choice: edit my leftovers #10 to #22 and RESTORE them. Edited by the tests: #11, #13, #15 (and #12 only opened). Never touched: #1 to #9 and #23 to #25.
