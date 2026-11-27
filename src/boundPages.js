@@ -1,6 +1,6 @@
-// Route names that label their own demo content: either fully connected to the server (companies,
-// company-new, contact-new, followup-detail, followup-new, followups, schema, settings) or only partly, with a scoped "Demo data" notice inside the page (company, contact-detail). Every other
-// screen still shows sample data and gets a visible badge from PageView, so nobody mistakes it for real
+// Route names that label their own demo content: either fully connected to the server (companies, company-new,
+// contact-detail, contact-new, contacts, followup-detail, followup-new, followups, schema, settings) or only partly, with
+// a scoped "Demo data" notice inside the page (company). Every other screen still shows sample data and gets a visible badge from PageView, so nobody mistakes it for real
 // data. Add a name here in the same change that binds the screen and removes or labels its sample data.
 export const BOUND_PAGES = new Set(['companies', 'company', 'company-new', 'contact-detail', 'contact-new', 'contacts', 'followup-detail', 'followup-new', 'followups', 'schema', 'settings']);
 

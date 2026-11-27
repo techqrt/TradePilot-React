@@ -39,3 +39,9 @@ body { font-size: 1rem; }
 .schema-row .schema-sub{font-size:.65rem;color:#6b7684}
 .schema-row .schema-note{font-style:italic}
 .schema-row .schema-meta{font-size:.65rem;color:#6b7684;text-align:right;flex:0 0 auto;max-width:40%}
+.contact-timeline .timeline-item small{font-size:.68rem}
+.contact-timeline .timeline-facts{font-size:.75rem;color:var(--muted);margin-top:2px;overflow-wrap:anywhere}
+.contact-timeline .timeline-text{font-size:.82rem;white-space:pre-wrap;overflow-wrap:anywhere;margin-top:4px}
+.contact-timeline .timeline-more{font-size:.72rem}
+.contact-timeline .timeline-item b{overflow-wrap:anywhere}
+.contact-timeline .form-select{padding-right:2.25rem}

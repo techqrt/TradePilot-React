@@ -115,11 +115,13 @@ const fulfill = (route, contact) => route.fulfill({ status: 200, contentType: 'a
     const dnc = (await call(`companies/contact/get_all/?company_id=${first.companyId}&limit=100&filter_key=doNotContact&filter_value=true`)).json.data.data;
     check('3  REAL: two kept contacts are flagged Do-not-contact (so check 2 covered the red badge and the disabled button on real data)', dnc.length === 2);
 
-    // demo section
+    // no sample content left
     await go(page, `/contact-detail?id=${first.contactId}`);
     await page.waitForSelector('#contactHeader');
     const text = await page.locator('.page').innerText();
-    check('4  REAL: the engagement timeline is the only sample left, shown under a scoped notice; "James Davis" and the sample email are gone; no generic page-wide Demo badge', (await page.locator('#contactDemoSections').isVisible()) && /Engagement timeline/.test(text) && /engagement timeline below is a sample/.test(text) && !/James Davis|westfieldhome/.test(text) && (await page.locator('.page .alert-warning').count()) === 1);
+    await page.waitForSelector('#contactTimeline #timelineList, #contactTimeline #timelineEmpty');
+    const whole = await page.locator('.page').innerText();
+    check('4  REAL: nothing on the page is sample data any more: the live history card is there, with no demo notice or badge; "James Davis" and the old sample entries are gone', (await page.locator('#contactTimeline').count()) === 1 && /Engagement timeline/.test(whole) && !/Demo data|James Davis|westfieldhome|enriched from Apollo|Opened introduction email/.test(`${text} ${whole}`) && (await page.locator('#contactDemoSections, .page .alert-warning').count()) === 0);
 
     // links
     await page.click('#contactHeader p a'); await page.waitForURL(`**/company?id=${first.companyId}`, { timeout: 5000 });
@@ -142,7 +144,7 @@ const fulfill = (route, contact) => route.fulfill({ status: 200, contentType: 'a
   log.contact.length = 0;
   await go(page, '/contact-detail?id=999999');
   await page.waitForSelector('#contactNotice');
-  check('6  REAL: a contact that does not exist: friendly message with a back button, no red alert, timeline sample hidden', /was not found/.test(await page.locator('#contactNotice').innerText()) && (await page.locator('.alert-danger').count()) === 0 && (await page.locator('#contactDemoSections').isHidden()) && log.contact.length === 1);
+  check('6  REAL: a contact that does not exist: friendly message with a back button, no red alert, no history card', /was not found/.test(await page.locator('#contactNotice').innerText()) && (await page.locator('.alert-danger').count()) === 0 && (await page.locator('#contactTimeline').count()) === 0 && log.contact.length === 1);
   for (const bad of ['abc', '0', '1.5', '99999999999999999999', '1%20OR%201=1']) {
     log.contact.length = 0;
     await go(page, `/contact-detail?id=${bad}`);
@@ -161,7 +163,7 @@ const fulfill = (route, contact) => route.fulfill({ status: 200, contentType: 'a
   await go(page, '/contact-detail?id=1');
   await page.waitForSelector('button:has-text("Try again")');
   const body500 = await page.content();
-  check('7  SIM: a 500 shows a generic error with "Try again" and "Back to contacts"; raw server text never appears; timeline sample stays hidden', !/no such table/.test(body500) && /Something went wrong/.test(await page.locator('.page').innerText()) && (await page.locator('a:has-text("Back to contacts")').count()) === 1 && (await page.locator('#contactDemoSections').isHidden()));
+  check('7  SIM: a 500 shows a generic error with "Try again" and "Back to contacts"; raw server text never appears; no history card', !/no such table/.test(body500) && /Something went wrong/.test(await page.locator('.page').innerText()) && (await page.locator('a:has-text("Back to contacts")').count()) === 1 && (await page.locator('#contactTimeline').count()) === 0);
   await page.unroute(ONE);
   await page.click('button:has-text("Try again")');
   await page.waitForSelector('#contactHeader', { timeout: 6000 });

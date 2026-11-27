@@ -10,6 +10,7 @@ import { BUYING_ROLE, CHANNEL, DEPARTMENT, INFLUENCE, SENIORITY, humanize, label
 import ApiErrorAlert from './ApiErrorAlert.jsx';
 import ContactDeleteConfirm from './ContactDeleteConfirm.jsx';
 import ContactEditForm from './ContactEditForm.jsx';
+import ContactTimeline from './ContactTimeline.jsx';
 import { EmailLink, LinkedInLink } from './ContactFields.jsx';
 import LoadingState from './LoadingState.jsx';
 import StatusBadge from './StatusBadge.jsx';
@@ -21,8 +22,7 @@ function Detail({ label: name, children }) {
   return <div><span>{name}</span><b style={{ overflowWrap: 'anywhere' }}>{children}</b></div>;
 }
 
-// The contact detail, bound to GET companies/contact/get/. The engagement timeline below it is still
-// sample data and is labelled as such; it stays hidden until a contact has loaded.
+// The contact detail, bound to GET companies/contact/get/. Its history (ContactTimeline) is below, once the contact has loaded.
 export default function ContactDetail() {
   const [params] = useSearchParams();
   const location = useLocation();
@@ -58,12 +58,6 @@ export default function ContactDetail() {
       });
     return () => controller.abort();
   }, [id, reloadKey]);
-
-  const loaded = Boolean(state.contact);
-  useEffect(() => {
-    const sections = document.getElementById('contactDemoSections');
-    if (sections) sections.hidden = !loaded;
-  }, [loaded]);
 
   // A contact carries who added it but not who owns its company. A SALES user who did not add it may still edit it as the company's
   // owner, so look that up (one request) only when it can change the answer.
@@ -205,6 +199,7 @@ export default function ContactDetail() {
         </div>
       </div>
       )}
+      <ContactTimeline key={contact.contactId} contactId={contact.contactId} />
     </>
   );
 }

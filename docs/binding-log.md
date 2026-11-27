@@ -2,6 +2,34 @@
 
 Evidence for each binding step. Newest first.
 
+## 2026-11-27: GET notes-actions/timeline/get_all/ — status: BOUND (the contact page's history, read-only). ADMIN not verified
+
+**Scope:** the contact page's sample "Engagement timeline" is replaced by a live card: notes, follow-ups and suggestion decisions of that contact, a kind filter, newest or oldest first, 10 per page. Nothing can be written from it. The company-level use (`company_id`) is not on any screen. `engagement/get` and `note/*` are NOT bound.
+
+**Test data:** before creating anything, existing data was read: 28 contacts, only follow-ups (14 entries on 7 contacts), no notes, no suggestions. The owner chose "Temporary only". Companies #64 to #68 (with contacts, follow-ups, notes) created and deleted. The first backend run stopped during setup on the script's own quoting (a multi-line reply broke its parsing; fixed with `print -r --`); #64 and #65 were deleted by its cleanup.
+
+**Step 1, schema (49 paths):** `GET /api/v1/notes-actions/timeline/get_all/` with `company_id`, `contact_id`, `kind`, `sort_order`, `page_num`, `limit`, `from_date`, `to_date`.
+
+**Step 4, backend (`docs/smoke/timeline-curl.sh`, MANAGER and SALES):**
+- 401; POST/PUT/PATCH/DELETE 405; 400 with no id, `abc`, `0`, negative, decimal ids; 404 never-existing, huge, deleted company, deleted contact, contact of a deleted company; 400 for a contact of another company.
+- Newest first; DONE placed at `completed_at`; cancelled included; deleted note and follow-up left out; company-only items only in the company history; a deleted contact's items stay in the company history.
+- `kind` filters (upper case only, empty = all, other 400); `sort_order` asc/desc (other 400); paging 400 past the end, `page` ignored; `limit` 1 to 100; dates DD-MM-YY inclusive, ISO and impossible 400, from after to 400; unknown parameters ignored. SALES reads the same.
+- Pre-existing companies, contacts, follow-ups, notes and histories identical.
+
+**Step 6, UI (`docs/smoke/timeline-ui-smoke.cjs`, own dev server on 5174, headless installed Chrome): 35 of 35.**
+- REAL: one request with the right parameters; rows and order equal the server; notes (badge, reply, lines kept, markup as text, long note opens), follow-ups (status, overdue, facts, finished/added); paging; filters; order; empty states; contact switch; link to a follow-up; an existing contact; page 2 vanishing; contact deleted meanwhile; no writes sent; 375px; SALES.
+- SIM (stand-in; UI logic only): suggestion decisions (the API cannot create one), unrecognised values and kinds, hostile text, 500 inside the card, unreachable, loading, a slow older answer.
+
+**Found and fixed:** the screenshots showed the order dropdown's arrow over its text; padding fixed and checked on existing contact #16 at 1280 and 375px with every write blocked (0 attempted). The suite was not rerun after this style-only change.
+
+**Regressions:** `contact-detail-ui` 27/27 (MANAGER used in its ADMIN slot). `npm run lint` and `npm run build` pass. The contact edit, create and delete suites were not rerun (they write data).
+
+**Not verified:** ADMIN; real suggestion decisions.
+
+**For the backend owner:** `actorName` is who added a follow-up, not who cancelled it.
+
+**Proposed commit:** `feat(contacts): bind the contact history to notes-actions/timeline/get_all/`
+
 ## 2026-11-27: PUT profile/field/clear/ — status: BOUND ("Clear value" on the sales-owned profile fields). WRITES DATA. ADMIN not verified
 
 **Scope:** in the editor of a sales-owned field that holds a value, a red-outlined "Clear value" opens a confirmation inside the card showing the stored value. Only "Yes, clear" sends the request. The card then reads "Unknown" with "The value was cleared.", and no longer counts as having information.
