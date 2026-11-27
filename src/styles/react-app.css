@@ -55,3 +55,5 @@ body { font-size: 1rem; }
 .engagement-text{white-space:pre-wrap;font-weight:400}
 .engagement-source{font-size:.68rem;color:var(--muted)}
 .engagement-more{font-size:.68rem}
+.note-form{background:#fbfcfd}
+.note-form .form-select{padding-right:2.25rem}

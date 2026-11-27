@@ -6,6 +6,7 @@ import { ACTION_CHANNEL, ACTION_OUTCOME, ACTION_PRIORITY, ACTION_STATUS, ACTION_
 import { UNKNOWN } from '../format/company.js';
 import { NOTE_TYPE, SUGGESTION_PILL, SUGGESTION_STATE, TIMELINE_KINDS } from '../format/timeline.js';
 import ApiErrorAlert from './ApiErrorAlert.jsx';
+import ContactNoteForm from './ContactNoteForm.jsx';
 import LoadingState from './LoadingState.jsx';
 import LongText from './LongText.jsx';
 import StatusBadge from './StatusBadge.jsx';
@@ -83,12 +84,14 @@ function Item({ item }) {
   );
 }
 
-// The contact page's history card, bound to GET notes-actions/timeline/get_all/. Read-only. Give it a key per contact, so another
-// contact starts again with no filter on page 1.
-export default function ContactTimeline({ contactId }) {
+// The contact page's history card, bound to GET notes-actions/timeline/get_all/ and, for "Add note", POST notes-actions/note/create/.
+// Give it a key per contact, so another contact starts again with no filter on page 1.
+export default function ContactTimeline({ contactId, companyId }) {
   const [query, setQuery] = useState(FIRST);
   const [state, setState] = useState({ loading: true, error: null, result: null });
   const [reloadKey, setReloadKey] = useState(0);
+  const [writing, setWriting] = useState(false);
+  const [added, setAdded] = useState(false);
   const { kind, sortOrder, page } = query;
 
   useEffect(() => {
@@ -108,7 +111,9 @@ export default function ContactTimeline({ contactId }) {
   const { loading, error, result } = state;
   const rows = result?.data || [];
   // Any change of filter or order starts again from the first page.
-  const change = (patch) => setQuery((current) => ({ ...current, page: 1, ...patch }));
+  const change = (patch) => { setAdded(false); setQuery((current) => ({ ...current, page: 1, ...patch })); };
+  // A new note is shown where it can be seen: all activity, newest first, page 1, read again from the server.
+  const onSaved = () => { setWriting(false); setAdded(true); setQuery(FIRST); setReloadKey((key) => key + 1); };
 
   return (
     <div className="card p-3 mb-3 contact-timeline" id="contactTimeline">
@@ -118,6 +123,7 @@ export default function ContactTimeline({ contactId }) {
           <p className="text-secondary small mb-0">Notes, follow-ups and suggestion decisions for this contact.</p>
         </div>
         <div className="d-flex flex-wrap gap-2">
+          {error?.status !== 404 && <button type="button" className="btn btn-sm btn-outline-brand" id="timelineAddNote" disabled={writing} onClick={() => { setAdded(false); setWriting(true); }}>Add note</button>}
           <select className="form-select form-select-sm w-auto" id="timelineKind" aria-label="Show" value={kind} onChange={(event) => change({ kind: event.target.value })}>
             <option value="">All activity</option>
             {Object.entries(TIMELINE_KINDS).map(([value, name]) => <option key={value} value={value}>{name}</option>)}
@@ -128,6 +134,9 @@ export default function ContactTimeline({ contactId }) {
           </select>
         </div>
       </div>
+
+      {writing && <ContactNoteForm companyId={companyId} contactId={contactId} onSaved={onSaved} onCancel={() => setWriting(false)} />}
+      {added && <div className="alert alert-success small mt-3 mb-0" role="status" id="noteAddedNote">Note added.</div>}
 
       {error?.status === 404 && <p className="small text-secondary mt-3 mb-0" id="timelineGone">This history is not available: the contact was not found.</p>}
       {error && error.status !== 404 && (

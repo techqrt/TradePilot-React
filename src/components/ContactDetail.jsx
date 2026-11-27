@@ -199,7 +199,7 @@ export default function ContactDetail() {
         </div>
       </div>
       )}
-      <ContactTimeline key={contact.contactId} contactId={contact.contactId} />
+      <ContactTimeline key={contact.contactId} contactId={contact.contactId} companyId={contact.companyId} />
     </>
   );
 }

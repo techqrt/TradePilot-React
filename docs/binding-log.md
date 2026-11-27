@@ -2,6 +2,37 @@
 
 Evidence for each binding step. Newest first.
 
+## 2026-11-27: POST notes-actions/note/create/ — status: BOUND ("Add note" on the contact page). WRITES DATA. ADMIN not verified
+
+**Scope:** the contact page's timeline card gets "Add note": type (8, default General), text up to 5,000 characters, optional "contradicts something we already know" (Conflicting). The note belongs to the contact and its company. After saving, the timeline shows all activity, newest first, with the new note on top. Not offered: replies, linking a follow-up or evidence, company-only notes, VERIFIED. `note/update` and `note/delete` are NOT bound.
+
+**Test data:** the owner chose "Temporary only". Companies #81 to #88 (with contacts, follow-ups, notes) created and deleted: #81 to #83 backend; #84 to #87 two screen runs; #88 the timeline rerun.
+
+**Step 1, schema (49 paths):** `POST /api/v1/notes-actions/note/create/` `CreateNote`; "kept apart from public research"; VERIFIED refused without a verified claim; author is the signed-in user.
+
+**Step 4, backend (`docs/smoke/note-create-curl.sh`, MANAGER and SALES):**
+- 401; GET/PUT/PATCH/DELETE 405; 400 missing parts, bad ids, list body, broken JSON; 404 never-existing, huge or deleted company (before and after the cleanup).
+- Content: missing, null, empty, blank, list, object, boolean, null character, 5,001: 400. A number is stored as "5"; trimmed; lines, markup, Unicode kept; 5,000 characters including 5,000 emoji accepted.
+- Type: 8 values and default GENERAL; unknown, lower case, null, empty 400. Status: USER_PROVIDED, CONFLICTING 201; VERIFIED 409; INFERRED, UNVERIFIED, null, empty 400.
+- Links: no contact (company note) 201; contact of another company 409; deleted or unknown contact 400; Do-not-contact contact 201; same company follow-up 201, other 409, unknown 400; unknown claim or parent 400.
+- Injected author/id/date keys ignored; identical notes accepted twice; ids as text and form encoding accepted; SALES writes on a MANAGER's company.
+- **Quirk:** parameters in the address with no body also create a note (case 59).
+- Contact `updatedAt` unchanged. Pre-existing companies, contacts, follow-ups, notes and histories identical.
+
+**Step 6, UI (`docs/smoke/note-create-ui-smoke.cjs`, own dev server on 5174, headless installed Chrome): 31 of 31 on the final code.**
+- REAL: form defaults; cancel; blank and over-long refused (emoji count as one); one POST with the right body and no query; server holds the exact text; markup stays text; objection plus Conflicting; view reset; 5,000 emoji; reload; the engagement summary shows the objection; Do-not-contact; contact switch; contact or company deleted while writing; SALES.
+- SIM (stand-in; UI logic only): field errors, 403, 500 without raw text, unreachable with "may already be saved", repeated clicks, 375px.
+
+**First run 30/31, a real flaw:** three clicks in the same instant sent three requests. Guarded in the form; rerun 31/31. Checked with every write answered by a stand-in: Add company and Add contact send one request for a normal double click and three for same-instant clicks (left as is).
+
+**Regressions:** `timeline-ui` 35/35, `contact-detail-ui` 27/27. `npm run lint` and `npm run build` pass.
+
+**Not verified:** ADMIN.
+
+**For the backend owner:** a note can be created from the address alone (its text would then appear in request logs, although "the body is never logged"); numbers become text; no protection against identical notes.
+
+**Proposed commit:** `feat(notes): bind Add note to notes-actions/note/create/`
+
 ## 2026-11-27: GET notes-actions/engagement/get/ — status: BOUND (the engagement summary on the company page, read-only). ADMIN not verified
 
 **Scope:** a new "Engagement summary" card on the company page, above the profile: the server's 20 derived values in five groups, each with its source (a link when it is one follow-up, otherwise a count). Nothing can be written. A company with nothing recorded says so.
