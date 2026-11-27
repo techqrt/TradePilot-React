@@ -120,3 +120,4 @@ Suggested: treat a rewording or a fuller form of the same fact (for example an a
 
 - The repeat run on #109 again created conflicts (five), as in finding 3.
 - Findings 1 and 2 still hold on all three: no field in the sales recommendation module and no derived field has a value.
+- Run 2 on #50 recorded open "Unknown" gaps on four fields that already have a value: Marketplaces, Online Store URL, Recent Product Launches and Recent Expansion.

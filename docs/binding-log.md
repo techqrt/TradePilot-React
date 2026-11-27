@@ -2,6 +2,24 @@
 
 Evidence for each binding step. Newest first.
 
+## 2026-11-27: GET research/gap/get_all/ — status: BOUND (the research gaps card, read-only). ADMIN not verified
+
+**Scope:** a "Research gaps" card on the company page, under the research runs: open and closed totals, a count of research fields with and without a value (from the profile), filters (status, reason, text), 8 gaps per page, each with its field, reason, text, suggested next step, run, and the evidence entry that answered it. An open gap on a field that already has a value is marked.
+
+**Step 1, schema (49 paths):** `GET research/gap/get_all/` with company_id, field_key, status, reason, search_key, dates and paging.
+
+**Step 4, backend (`docs/smoke/research-gap-curl.sh`, 37 cases, read-only):** 401, 405, 400 bad parameters and past-the-end page, 404 unknown or deleted company, filters, sort, search, SALES reads. On #50, #105, #109, #122 and #123 the profile's open gaps equal the list's open rows. **Bugs: an empty `company_id` returns every company's gaps; `filter_key=companyId` with a bad or no value is a 500 with raw text.**
+
+**Step 6, UI (`docs/smoke/company-gaps-ui-smoke.cjs`, own dev server on 5174, installed Chrome): 36 of 36 on the final code.**
+- REAL (#50, #105, #14): totals, field summary, order, paging, reasons and counts, every row against the server, company-level gaps, filters, search, resolved gaps, "Field has a value" marks, re-read on change, 375px, other company, none, not found, invalid link, SALES, no write sent.
+- SIM (stand-in; UI logic only): hostile text, unknown reason and status, long words, several server pages, one failed page, read failure with retry, profile failure, unreachable.
+- Earlier runs: 34/35 (a test check searched hidden markup; fixed). The next printed 35/35 but the browser hung on close; the suite now stops waiting after 15 s.
+- The screenshot showed gaps on fields that have values (4 on #50), so the mark and its check were added before the final run.
+
+**Regressions:** `company-sections-ui` 32/32 with `READ_ONLY=yes`, `research-ui` 36/36. Lint and build pass. No data created or changed.
+
+**Proposed commit:** `feat(research): bind the research gaps card to research/gap/get_all`
+
 ## 2026-11-27: evidence conflicts (evidence/conflict/get_all, resolve) — status: BOUND. One real decision. ADMIN not verified
 
 **Scope (one screen action, two endpoints):** the company page's evidence card lists the conflicts with each competing value and its source. A manager or admin can choose a value or leave the conflict unresolved, with a required reason. SALES sees them without the button. Decided conflicts are listed separately.

@@ -1,4 +1,5 @@
 import { api } from './client.js';
+import { readAllOfCompany, shared } from './shared.js';
 
 // GET research/run/get_all/?company_id=<n> -> RunPage { presentPage, totalPage, totalCount, data: Run[] }, newest first.
 // GET research/run/get/?run_id=<n> -> Run + { steps: [{ stepId, agentType, position, status, attempts, queriesUsed, addedEvidence,
@@ -27,3 +28,11 @@ export async function startRun({ companyId, overrideReason = '' }) {
   const { data } = await api.post('research/run/create/', body);
   return data;
 }
+
+// GET research/gap/get_all/?company_id=<n> -> what research still does not know and why, newest first. Gap: { gapId, companyId,
+//   fieldDefinitionId, fieldKey, fieldLabel (all three null = about the company itself), description, reason (UNKNOWN | AMBIGUOUS |
+//   RESTRICTED | CONFLICTING | UNAVAILABLE | BELOW_THRESHOLD | NEEDS_VERIFICATION), recommendedResearch, status (OPEN | RESOLVED |
+//   WONT_RESOLVE), runId, resolvedByClaimId, createdAt, updatedAt }. Read-only; a field with a value can still have a gap.
+// A missing or deactivated company is a 404; every role reads. Never send an empty company_id (every company's gaps come back) or
+// the generic filter pair (a bad value is a server 500).
+export const loadGaps = (companyId) => shared(`gaps:${companyId}`, () => readAllOfCompany('research/gap/get_all/', companyId));

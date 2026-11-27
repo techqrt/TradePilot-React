@@ -83,3 +83,8 @@ body { font-size: 1rem; }
 .conflict small,.conflict-form small{display:block;color:var(--muted);font-size:.68rem}
 .conflict-form{max-width:44rem}
 .conflict-decided{max-width:44rem}
+.gap{padding:10px 0;border-bottom:1px solid var(--border);overflow-wrap:anywhere}
+.gap-text{font-size:.82rem;margin-top:4px;white-space:pre-wrap}
+.gap-next{font-size:.75rem;margin-top:2px;white-space:pre-wrap}
+.gap small{display:block;color:var(--muted);font-size:.68rem;margin-top:2px}
+#companyGaps .form-select{padding-right:2.25rem}
