@@ -123,7 +123,7 @@ const simProfile = (companyId, name, fields = simFields, companyGaps = []) => ({
   check('4  REAL: the counter reads "<known> of <total> fields have information"', (await page.locator('#companyProfileCount').innerText()) === `${known} of ${fields.length} fields have information`, await page.locator('#companyProfileCount').innerText());
   const profileText = await page.locator('#companyProfile').innerText();
   const notice = await page.locator('#companyDemoBadge').innerText();
-  check('5  REAL: the sample profile is gone (no Westfield values, no "Not researched", no unwired tabs) and the notice says the profile is real', !/Westfield|James Davis|Not researched/.test(profileText) && (await page.locator('#profileFields, [data-detail-tab]').count()) === 0 && /Only the header above, the Contacts card and the company profile come from the server/.test(notice) && !/144-field/.test(notice), notice);
+  check('5  REAL: the sample profile is gone (no Westfield values, no "Not researched", no unwired tabs) and the notice says the profile is real', !/Westfield|James Davis|Not researched/.test(profileText) && (await page.locator('#profileFields, [data-detail-tab]').count()) === 0 && /Only the header above, the Contacts card, the engagement summary and the company profile come from the server/.test(notice) && !/144-field/.test(notice), notice);
 
   log.profile.length = 0;
   await page.fill('#companyProfileSearch', 'EMAIL');

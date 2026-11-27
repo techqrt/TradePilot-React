@@ -84,7 +84,7 @@ const pageOf = (all, p) => { const limit = Number(p.get('limit') || 10); const p
     });
     check('2  REAL: each contact (name, title · role, mailto, safe LinkedIn link, "User-provided" badge, Do-not-contact) equals the API', problems.length === 0, problems.join('; ') || `${shown.length} contacts checked`);
     const pageText = await page.locator('.page').innerText();
-    check('3  REAL: the sample people (James Davis / Sarah Miller cards) are gone from the card and the notice names exactly what is real', (await page.locator('#companyContacts').innerText()).indexOf('James Davis') === -1 && /Only the header above, the Contacts card and the company profile come from the server/.test(pageText) && /Contacts\s*\n?.*in total/.test(await page.locator('#companyContacts').innerText()));
+    check('3  REAL: the sample people (James Davis / Sarah Miller cards) are gone from the card and the notice names exactly what is real', (await page.locator('#companyContacts').innerText()).indexOf('James Davis') === -1 && /Only the header above, the Contacts card, the engagement summary and the company profile come from the server/.test(pageText) && /Contacts\s*\n?.*in total/.test(await page.locator('#companyContacts').innerText()));
     log.contact.length = 0;
     await page.click('#companyContacts button:has-text("Next")'); await settle(page);
     const truth2 = (await call(`companies/contact/get_all/?company_id=${CID}&page_num=2&limit=5&sort_by=createdAt&sort_order=desc`)).json.data;

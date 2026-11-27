@@ -45,3 +45,13 @@ body { font-size: 1rem; }
 .contact-timeline .timeline-more{font-size:.72rem}
 .contact-timeline .timeline-item b{overflow-wrap:anywhere}
 .contact-timeline .form-select{padding-right:2.25rem}
+.engagement-row{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-bottom:1px solid var(--border)}
+.engagement-row dt{font-weight:400;font-size:.75rem;color:var(--muted);flex:0 0 42%}
+.engagement-row dd{margin:0;text-align:right;min-width:0}
+.engagement-row-text{flex-direction:column;gap:2px}
+.engagement-row-text dt{flex:0 0 auto}
+.engagement-row-text dd{text-align:left}
+.engagement-value{font-size:.8rem;font-weight:600;overflow-wrap:anywhere}
+.engagement-text{white-space:pre-wrap;font-weight:400}
+.engagement-source{font-size:.68rem;color:var(--muted)}
+.engagement-more{font-size:.68rem}

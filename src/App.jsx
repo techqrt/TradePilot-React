@@ -12,6 +12,7 @@ import { BOUND_PAGES, DEMO_BADGE_HTML } from './boundPages.js';
 import ChangePasswordCard from './components/ChangePasswordCard.jsx';
 import CompaniesPanel from './components/CompaniesPanel.jsx';
 import CompanyContactsCard from './components/CompanyContactsCard.jsx';
+import CompanyEngagementCard from './components/CompanyEngagementCard.jsx';
 import CompanyHeader from './components/CompanyHeader.jsx';
 import CompanyNewForm from './components/CompanyNewForm.jsx';
 import CompanyProfileCard from './components/CompanyProfileCard.jsx';
@@ -203,6 +204,7 @@ const pagePanels = {
   company: [
     { rootId: 'companyHeaderRoot', Component: CompanyHeader },
     { rootId: 'companyContactsRoot', Component: CompanyContactsCard },
+    { rootId: 'companyEngagementRoot', Component: CompanyEngagementCard },
     { rootId: 'companyProfileRoot', Component: CompanyProfileCard },
   ],
   'company-new': [{ rootId: 'companyNewRoot', Component: CompanyNewForm }],

@@ -6,6 +6,3 @@ export const NOTE_TYPE = {
 };
 export const SUGGESTION_STATE = { ACCEPTED: 'Accepted', DISMISSED: 'Dismissed' };
 export const SUGGESTION_PILL = { ACCEPTED: 'pill-green', DISMISSED: 'pill-grey' };
-
-// Long notes (the server allows 5,000 characters) start shortened.
-export const NOTE_PREVIEW = 280;

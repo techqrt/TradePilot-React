@@ -2,6 +2,34 @@
 
 Evidence for each binding step. Newest first.
 
+## 2026-11-27: GET notes-actions/engagement/get/ — status: BOUND (the engagement summary on the company page, read-only). ADMIN not verified
+
+**Scope:** a new "Engagement summary" card on the company page, above the profile: the server's 20 derived values in five groups, each with its source (a link when it is one follow-up, otherwise a count). Nothing can be written. A company with nothing recorded says so.
+
+**Test data:** existing summaries were read first: only #26 and #27 had values, none from notes, samples or quotations. The owner chose "Temporary only". Companies #69 to #80 (with contacts, follow-ups, notes) created and deleted: #69, #70 backend; #71 to #79 three screen runs; #80 the timeline rerun.
+
+**Step 1, schema (49 paths):** `GET /api/v1/notes-actions/engagement/get/?company_id=`; computed on every read from actions and notes, never stored.
+
+**Step 4, backend (`docs/smoke/engagement-curl.sh`, MANAGER and SALES):**
+- 401; POST/PUT/PATCH/DELETE 405; 400 missing, empty, `abc`, `0`, negative, decimal; 404 huge, never-existing, deleted; repeated parameter takes the last; other parameters ignored; SALES gets the identical answer.
+- Derivation observed step by step (draft ignored; earliest due open follow-up; outreach needs a channel; `NOT_APPLICABLE` is no response; channel statuses; open meeting over done; sample, quotation and value; newest note or reply per type, falling back when deleted; contact deletion changes nothing).
+- `profile/get` shows the same derived fields as empty.
+- Pre-existing companies, contacts, follow-ups, notes and summaries identical.
+
+**Step 6, UI (`docs/smoke/engagement-ui-smoke.cjs`, own dev server on 5174, headless installed Chrome): 29 of 29 on the final code.**
+- REAL: one request; all 20 values and sources equal the server (computed independently in the test); markup as text; long note; source link; nothing recorded; only an open follow-up; changes after finishing it; #26 and #27; no stale values while switching; not found and invalid; reads only; 375px; SALES.
+- SIM (stand-in; UI logic only): unknown codes, wrong types, missing field, several sources, zeros without sources, 500 inside the card, unreachable.
+
+**First run 26/28:** (a) the test expected 7 outreach attempts; the sample and quotation had no channel, so 5 is right (expectation fixed); (b) **an older page bug:** a stray `</div>` (since `83ba3c2`) left opportunity scoring, the profile, evidence and source coverage visible on a not-found company without the demo notice. Fixed in `company.html`, with new checks. Then 29/29; after the screenshot showed right-aligned note text, it was left-aligned and the suite rerun: 29/29.
+
+**Regressions:** `company-contacts-ui` 24/24, `company-profile-ui` 39/39, `company-detail-ui` 20/20 after updating one outdated expectation (SALES makes two `company/get` calls since profile editing was added; it failed 19/20 before the update). `timeline-ui` 35/35 (it uses the moved long-text piece; throwaway #80, deleted). `npm run lint` and `npm run build` pass. Company edit and delete suites not rerun (they write data).
+
+**Not verified:** ADMIN.
+
+**For the backend owner:** profile fields for derived engagement stay empty; quotation value shape differs from the dictionary type; a sent sample counts as requested.
+
+**Proposed commit:** `feat(companies): bind the engagement summary to notes-actions/engagement/get/`
+
 ## 2026-11-27: GET notes-actions/timeline/get_all/ — status: BOUND (the contact page's history, read-only). ADMIN not verified
 
 **Scope:** the contact page's sample "Engagement timeline" is replaced by a live card: notes, follow-ups and suggestion decisions of that contact, a kind filter, newest or oldest first, 10 per page. Nothing can be written from it. The company-level use (`company_id`) is not on any screen. `engagement/get` and `note/*` are NOT bound.

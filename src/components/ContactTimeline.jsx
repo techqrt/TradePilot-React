@@ -4,9 +4,10 @@ import { Link } from 'react-router-dom';
 import { fetchContactTimeline } from '../api/timeline.js';
 import { ACTION_CHANNEL, ACTION_OUTCOME, ACTION_PRIORITY, ACTION_STATUS, ACTION_TYPE, STATUS_PILL, dateTimeLabel, humanizeOrigin, pick, pillOf } from '../format/action.js';
 import { UNKNOWN } from '../format/company.js';
-import { NOTE_PREVIEW, NOTE_TYPE, SUGGESTION_PILL, SUGGESTION_STATE, TIMELINE_KINDS } from '../format/timeline.js';
+import { NOTE_TYPE, SUGGESTION_PILL, SUGGESTION_STATE, TIMELINE_KINDS } from '../format/timeline.js';
 import ApiErrorAlert from './ApiErrorAlert.jsx';
 import LoadingState from './LoadingState.jsx';
+import LongText from './LongText.jsx';
 import StatusBadge from './StatusBadge.jsx';
 import { Pager } from './listParts.jsx';
 
@@ -17,20 +18,6 @@ const when = (iso) => dateTimeLabel(iso) || UNKNOWN;
 const joined = (parts) => parts.filter(Boolean).join(' · ');
 const followupLink = (id) => `/followup-detail?id=${id}`;
 
-// The server's text, always rendered as text. Line breaks are kept.
-function NoteText({ content }) {
-  const [open, setOpen] = useState(false);
-  const text = content || '';
-  const long = text.length > NOTE_PREVIEW;
-  if (!text) return <div className="timeline-text text-secondary">{UNKNOWN}</div>;
-  return (
-    <>
-      <div className="timeline-text">{long && !open ? `${text.slice(0, NOTE_PREVIEW)}…` : text}</div>
-      {long && <button type="button" className="btn btn-link btn-sm p-0 timeline-more" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? 'Show less' : 'Show the whole note'}</button>}
-    </>
-  );
-}
-
 function NoteItem({ item }) {
   return (
     <>
@@ -38,7 +25,7 @@ function NoteItem({ item }) {
         <b>{item.parentNoteId ? 'Reply' : 'Note'} · {pick(NOTE_TYPE, item.noteType)}</b>
         <StatusBadge status={item.verificationStatus} />
       </div>
-      <NoteText content={item.content} />
+      <LongText content={item.content} what="note" textClass="timeline-text" buttonClass="timeline-more" />
       <small>{joined([when(item.occurredAt), `by ${item.actorName || UNKNOWN}`])}</small>
     </>
   );

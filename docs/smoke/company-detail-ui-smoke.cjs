@@ -98,7 +98,7 @@ const simHandler = (route) => {
   check('4  SIM: full company: name, "🇩🇪 Germany · Both · domain" subtitle, avatar initials', (await page.locator('h1').innerText()) === 'Sim Trading GmbH' && /Germany · Both · sim-trading\.example\.de/.test(full) && (await page.locator('#companyHeader .avatar').innerText()) === 'ST');
   check('4  SIM: the six facts show the API values (confidence 87, owner Admin, ref EXT-9001, dates)', /Identity confidence 87/.test(full) && /Owner Admin/.test(full) && /External reference EXT-9001/.test(full) && /Identity resolved 10\/20\/2026/.test(full) && /Added 10\/10\/2026/.test(full) && /Last updated 10\/30\/2026/.test(full), full.slice(0, 260));
   const shown = await page.locator('.alert-warning:has-text("Demo data")').count();
-  check('4  SIM: once a company has loaded the sample sections appear with exactly one scoped "Demo data below" notice', (await page.locator('#companyDemoSections').isVisible()) && shown === 1 && /Only the header above, the Contacts card and the company profile come from the server/.test(full), `notices=${shown}`);
+  check('4  SIM: once a company has loaded the sample sections appear with exactly one scoped "Demo data below" notice', (await page.locator('#companyDemoSections').isVisible()) && shown === 1 && /Only the header above, the Contacts card, the engagement summary and the company profile come from the server/.test(full), `notices=${shown}`);
   await page.waitForFunction(() => document.querySelector('#companyEditButton')?.title !== 'Loading your profile…');
   check('4  SIM: Edit is enabled for this signed-in user (ADMIN may edit any company; the edit form itself is covered by company-edit-ui-smoke) and Start follow-up carries the company (/followup-new?company_id=<id>)', !(await page.locator('#companyEditButton').isDisabled()) && /^\/followup-new\?company_id=\d+$/.test(await page.locator('#companyHeader a:has-text("Start follow-up")').getAttribute('href')));
   await go(page, '/company?id=102');
@@ -122,7 +122,9 @@ const simHandler = (route) => {
     await uiLogin(page, email, password);
     await go(page, '/company?id=999999');
     await page.waitForSelector('#companyNotice');
-    check(`6  REAL: ${label} gets the same answer (request made, not-found notice, no error alert)`, log.reqs.length === 1 && (await page.locator('.alert-danger').count()) === 0);
+    // The header reads the company; for a SALES user the profile card also reads it once, to decide whether Edit is allowed.
+    await page.waitForTimeout(800);
+    check(`6  REAL: ${label} gets the same answer (request made, not-found notice, no error alert)`, log.reqs.length === (label === 'SALES' ? 2 : 1) && log.reqs.every((r) => r.params.company_id === '999999') && (await page.locator('.alert-danger').count()) === 0, `${log.reqs.length} request(s)`);
     consoleAll.push(...log.console); await ctx.close();
   }
 
