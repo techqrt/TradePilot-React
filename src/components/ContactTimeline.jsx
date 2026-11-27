@@ -10,6 +10,7 @@ import ApiErrorAlert from './ApiErrorAlert.jsx';
 import ContactNoteForm from './ContactNoteForm.jsx';
 import LoadingState from './LoadingState.jsx';
 import LongText from './LongText.jsx';
+import NoteDeleteConfirm from './NoteDeleteConfirm.jsx';
 import StatusBadge from './StatusBadge.jsx';
 import { Pager } from './listParts.jsx';
 
@@ -20,16 +21,18 @@ const when = (iso) => dateTimeLabel(iso) || UNKNOWN;
 const joined = (parts) => parts.filter(Boolean).join(' · ');
 const followupLink = (id) => `/followup-detail?id=${id}`;
 
-// `editButton` is given only for the signed-in user's own notes; `editor` replaces the text while it is open.
-function NoteItem({ item, editButton, editor, updated }) {
+// The buttons are given only for the signed-in user's own notes; `editor` replaces the text while it is open, `confirm` sits under it.
+function NoteItem({ item, editButton, deleteButton, editor, confirm, updated }) {
   return (
     <>
       <div className="d-flex flex-wrap align-items-center gap-2">
         <b>{item.parentNoteId ? 'Reply' : 'Note'} · {pick(NOTE_TYPE, item.noteType)}</b>
         <StatusBadge status={item.verificationStatus} />
-        {!editor && editButton}
+        {!editor && !confirm && editButton}
+        {!editor && !confirm && deleteButton}
       </div>
       {editor || <LongText content={item.content} what="note" textClass="timeline-text" buttonClass="timeline-more" />}
+      {confirm}
       <small>{joined([when(item.occurredAt), `by ${item.actorName || UNKNOWN}`])}</small>
       {updated && !editor && <div className="small text-success fw-bold note-updated" role="status">Note updated.</div>}
     </>
@@ -88,8 +91,9 @@ function Item({ item, ...noteProps }) {
   );
 }
 
-// The contact page's history card, bound to GET notes-actions/timeline/get_all/, "Add note" (note/create) and "Edit" on the signed-in
-// user's own notes (note/update; the server allows only the author). Give it a key per contact, so another contact starts again with no filter on page 1.
+// The contact page's history card, bound to GET notes-actions/timeline/get_all/, "Add note" (note/create), and "Edit" and "Delete" on
+// the signed-in user's own notes (note/update, note/delete; the server allows only the author). Give it a key per contact, so another
+// contact starts again with no filter on page 1.
 export default function ContactTimeline({ contactId, companyId }) {
   const [query, setQuery] = useState(FIRST);
   const [state, setState] = useState({ loading: true, error: null, result: null });
@@ -97,10 +101,14 @@ export default function ContactTimeline({ contactId, companyId }) {
   const [writing, setWriting] = useState(false);
   const [added, setAdded] = useState(false);
   const { user } = useSession();
-  // The note being edited, and the one last saved. While a note is open the filters and pages are held, so typed text is not lost.
+  // The note being edited or deleted, and the last change made. While one is open the filters and pages are held, so typed text
+  // is not lost and a confirmation cannot move away from its note.
   const [editing, setEditing] = useState(null);
+  const [deleting, setDeleting] = useState(null);
   const [updatedId, setUpdatedId] = useState(null);
-  const held = editing !== null;
+  const [deleted, setDeleted] = useState(false);
+  const held = editing !== null || deleting !== null;
+  const clearNotices = () => { setAdded(false); setUpdatedId(null); setDeleted(false); };
   const { kind, sortOrder, page } = query;
 
   useEffect(() => {
@@ -120,8 +128,8 @@ export default function ContactTimeline({ contactId, companyId }) {
   const { loading, error, result } = state;
   const rows = result?.data || [];
   // Any change of filter or order starts again from the first page.
-  const change = (patch) => { setAdded(false); setUpdatedId(null); setQuery((current) => ({ ...current, page: 1, ...patch })); };
-  const turn = (step) => { setAdded(false); setUpdatedId(null); setQuery((current) => ({ ...current, page: current.page + step })); };
+  const change = (patch) => { clearNotices(); setQuery((current) => ({ ...current, page: 1, ...patch })); };
+  const turn = (step) => { clearNotices(); setQuery((current) => ({ ...current, page: current.page + step })); };
   // The server answers with the note; its place in the history does not change, so only that entry is replaced.
   const onUpdated = (note) => {
     setState((current) => (current.result ? {
@@ -131,17 +139,21 @@ export default function ContactTimeline({ contactId, companyId }) {
     setEditing(null);
     setUpdatedId(note.noteId);
   };
-  const reloadAfterEdit = () => { setEditing(null); setUpdatedId(null); setReloadKey((key) => key + 1); };
+  const reload = () => { setEditing(null); setDeleting(null); clearNotices(); setReloadKey((key) => key + 1); };
+  // The history is read again: the page and filters stay, and a page that no longer exists falls back to the first.
+  const onDeleted = () => { reload(); setDeleted(true); };
   const noteProps = (item) => {
     if (item.kind !== 'NOTE' || !user?.userId || item.actorId !== user.userId) return {};
     return {
       updated: updatedId === item.id,
-      editButton: <button type="button" className="btn btn-link btn-sm p-0 note-edit" data-edit-note={item.id} aria-label="Edit this note" disabled={writing || held} onClick={() => { setAdded(false); setUpdatedId(null); setEditing(item.id); }}>Edit</button>,
-      editor: editing === item.id ? <ContactNoteForm note={item} onSaved={onUpdated} onCancel={() => setEditing(null)} onReload={reloadAfterEdit} /> : null,
+      editButton: <button type="button" className="btn btn-link btn-sm p-0 note-edit" data-edit-note={item.id} aria-label="Edit this note" disabled={writing || held || loading} onClick={() => { clearNotices(); setEditing(item.id); }}>Edit</button>,
+      deleteButton: <button type="button" className="btn btn-link btn-sm p-0 note-edit text-danger" data-delete-note={item.id} aria-label="Delete this note" disabled={writing || held || loading} onClick={() => { clearNotices(); setDeleting(item.id); }}>Delete</button>,
+      editor: editing === item.id ? <ContactNoteForm note={item} onSaved={onUpdated} onCancel={() => setEditing(null)} onReload={reload} /> : null,
+      confirm: deleting === item.id ? <NoteDeleteConfirm noteId={item.id} onDeleted={onDeleted} onKeep={() => setDeleting(null)} onReload={reload} /> : null,
     };
   };
   // A new note is shown where it can be seen: all activity, newest first, page 1, read again from the server.
-  const onSaved = () => { setWriting(false); setAdded(true); setUpdatedId(null); setQuery(FIRST); setReloadKey((key) => key + 1); };
+  const onSaved = () => { setWriting(false); clearNotices(); setAdded(true); setQuery(FIRST); setReloadKey((key) => key + 1); };
 
   return (
     <div className="card p-3 mb-3 contact-timeline" id="contactTimeline">
@@ -151,7 +163,7 @@ export default function ContactTimeline({ contactId, companyId }) {
           <p className="text-secondary small mb-0">Notes, follow-ups and suggestion decisions for this contact.</p>
         </div>
         <div className="d-flex flex-wrap gap-2">
-          {error?.status !== 404 && <button type="button" className="btn btn-sm btn-outline-brand" id="timelineAddNote" disabled={writing || held} onClick={() => { setAdded(false); setUpdatedId(null); setWriting(true); }}>Add note</button>}
+          {error?.status !== 404 && <button type="button" className="btn btn-sm btn-outline-brand" id="timelineAddNote" disabled={writing || held} onClick={() => { clearNotices(); setWriting(true); }}>Add note</button>}
           <select className="form-select form-select-sm w-auto" id="timelineKind" aria-label="Show" disabled={held} value={kind} onChange={(event) => change({ kind: event.target.value })}>
             <option value="">All activity</option>
             {Object.entries(TIMELINE_KINDS).map(([value, name]) => <option key={value} value={value}>{name}</option>)}
@@ -165,6 +177,7 @@ export default function ContactTimeline({ contactId, companyId }) {
 
       {writing && <ContactNoteForm companyId={companyId} contactId={contactId} onSaved={onSaved} onCancel={() => setWriting(false)} />}
       {added && <div className="alert alert-success small mt-3 mb-0" role="status" id="noteAddedNote">Note added.</div>}
+      {deleted && <div className="alert alert-success small mt-3 mb-0" role="status" id="noteDeletedNote">Note deleted.</div>}
 
       {error?.status === 404 && <p className="small text-secondary mt-3 mb-0" id="timelineGone">This history is not available: the contact was not found.</p>}
       {error && error.status !== 404 && (

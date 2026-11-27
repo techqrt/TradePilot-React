@@ -23,3 +23,11 @@ export async function updateNote(body) {
   const { data } = await api.put('notes-actions/note/update/', body);
   return data;
 }
+
+// DELETE notes-actions/note/delete/?note_id=<n> -> envelope only (200 "Note deleted", no data). A SOFT delete: the note leaves get, the
+// history, the lists and the engagement summary, and cannot be updated or replied to. Only the AUTHOR (403, managers included). A note
+// that still has replies is a 409 ("This note has replies; remove them first"). Unknown, already deleted or a deleted company: 404.
+// Quirks: the server also accepts note_id in a JSON body, and takes the last of a repeated parameter; always use one query parameter.
+export async function deleteNote(noteId) {
+  await api.delete('notes-actions/note/delete/', { params: { note_id: noteId } });
+}

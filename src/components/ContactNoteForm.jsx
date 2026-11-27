@@ -78,7 +78,7 @@ export default function ContactNoteForm({ companyId, contactId, note = null, onS
         </div>
       </div>
       <p className="small text-secondary mt-2 mb-2" id="noteHelp">
-        {note ? 'Saving replaces the note; this app cannot show the earlier version.' : 'Notes are internal and are not sent to anyone. This app cannot delete a note, so check it before saving.'}
+        {note ? 'Saving replaces the note; this app cannot show the earlier version.' : 'Notes are internal and are not sent to anyone. You can edit or delete your own notes later.'}
       </p>
       {gone && (
         <div className="alert alert-warning small mb-2" role="alert" id="noteGone">

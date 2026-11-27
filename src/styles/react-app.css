@@ -59,3 +59,4 @@ body { font-size: 1rem; }
 .note-form .form-select{padding-right:2.25rem}
 .contact-timeline .note-edit{font-size:.72rem}
 .contact-timeline .note-form .form-text{font-size:.7rem}
+.contact-timeline .note-delete{max-width:36rem}

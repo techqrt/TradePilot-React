@@ -2,6 +2,36 @@
 
 Evidence for each binding step. Newest first.
 
+## 2026-11-27: DELETE notes-actions/note/delete/ — status: BOUND (Delete on one's own notes, a soft delete). WRITES DATA, not reversible. ADMIN not verified
+
+**Scope:** the signed-in user's own notes in the contact page's timeline get "Delete". A confirmation opens under the note; only "Yes, delete" sends the request. The history is then read again with the same filter and page, with "Note deleted.". While the confirmation is open the filters, pages, "Add note" and other note buttons are held.
+
+**Test data:** the owner chose "Temporary only". Companies #96 to #104 (with contacts, follow-ups, notes) created and deleted: #96, #97 backend; #98, #99 the new screen test; #100 to #104 the reruns. Only notes created by the tests were deleted.
+
+**Step 1, schema (49 paths):** `DELETE /api/v1/notes-actions/note/delete/?note_id=`; "soft delete; the row stays for audit. Only its author (403 otherwise). A note that still has replies cannot be deleted (409)".
+
+**Step 4, backend (`docs/smoke/note-delete-curl.sh`, MANAGER and SALES):**
+- 401; GET/POST/PUT/PATCH 405; 400 missing, empty, `abc`, `0`, negative, decimal, injection text, wrong name; 404 never-existing, huge, note of a deleted company; the probe note survived all of them.
+- 403 "Only the author can change a note" both ways; SALES deletes their own.
+- 409 "This note has replies; remove them first" (a non-author gets 403 first); deletable once each reply's author removed it.
+- Afterwards: get, update and a second delete 404; reply 400; gone from history and list; the engagement summary falls back.
+- A deleted contact's note can be deleted. **Quirks:** `note_id` in a JSON body works; a repeated parameter takes the last.
+- Pre-existing companies, contacts, follow-ups, notes and histories identical.
+
+**Step 6, UI (`docs/smoke/note-delete-ui-smoke.cjs`, own dev server on 5174, headless installed Chrome): 29 of 29.**
+- REAL: button only on own notes; confirmation sends nothing; held controls; Keep it and Escape; one DELETE with the right address; page 2 falling back; list and order; engagement summary; filter and order kept; replies; reload; empty state; other open forms; contact switch; note or company deleted meanwhile; SALES.
+- SIM (stand-in; UI logic only): 403, 500, unreachable, same-instant clicks send one request, 375px.
+
+**Regressions:** `note-update-ui` 35/35, `note-create-ui` 31/31 (one expectation updated for the new help wording), `timeline-ui` 35/35, `contact-detail-ui` 27/27. `npm run lint` and `npm run build` pass.
+
+**Not verified:** ADMIN.
+
+**Limits:** the history does not say a note has replies, so that is learnt only after "Yes, delete"; the app cannot write replies, and shows a reply in a contact's timeline only if that reply is linked to the contact, so the reply blocking a delete may not be visible there.
+
+**For the backend owner:** the body and repeated-parameter quirks.
+
+**Proposed commit:** `feat(notes): bind Delete note to notes-actions/note/delete/`
+
 ## 2026-11-27: PUT notes-actions/note/update/ — status: BOUND (Edit on one's own notes). WRITES DATA. ADMIN not verified
 
 **Scope:** in the contact page's timeline, the signed-in user's own notes (replies included) get "Edit". The entry turns into the note form, prefilled; only what changed is sent; the saved entry is updated in place with "Note updated.". While a note is open the filters, pages, "Add note" and other Edit buttons are held. Not offered: moving the note, links to follow-ups or evidence, VERIFIED, deleting.
