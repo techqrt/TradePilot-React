@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { COMPANY_CHANGED } from '../api/companies.js';
-import { announceEvidenceChanged } from '../api/evidence.js';
+import { CONFLICT_DECIDED, announceEvidenceChanged } from '../api/evidence.js';
 import { loadProfile } from '../api/profile.js';
 import { useMayEditCompany } from '../auth/useMayEditCompany.js';
 import { groupFields, hasInformation } from '../format/profile.js';
@@ -39,11 +39,12 @@ export default function CompanyProfileCard() {
   // The sales team's fields follow the same rule as editing the company.
   const mayEdit = useMayEditCompany(id, reloadKey);
 
-  // Editing the company can change what the profile says (Sales Owner is the company owner), so read it again.
+  // Editing the company can change what the profile says (Sales Owner is the company owner), and so can deciding a conflict.
   useEffect(() => {
     const reload = () => setReloadKey((key) => key + 1);
     window.addEventListener(COMPANY_CHANGED, reload);
-    return () => window.removeEventListener(COMPANY_CHANGED, reload);
+    window.addEventListener(CONFLICT_DECIDED, reload);
+    return () => { window.removeEventListener(COMPANY_CHANGED, reload); window.removeEventListener(CONFLICT_DECIDED, reload); };
   }, []);
 
   useEffect(() => {

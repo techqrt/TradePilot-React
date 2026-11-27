@@ -33,7 +33,7 @@ Company #50 had 19 research fields with a value after run 1 and 14 after run 2.
 
 ## The five conflicts on #50 created by run 2
 
-Each pair says much the same thing. The profile now shows no value for any of them, and the frontend cannot resolve a conflict yet (`evidence/conflict/resolve` is not connected).
+Each pair says much the same thing. The profile showed no value for any of them. A manager or admin can now decide a conflict in the app; the address conflict was settled the same evening with the run 2 value, so four remain open and #50 has 15 research fields with a value.
 
 | Field | Run 1 value (source) | Run 2 value (source) |
 |---|---|---|
@@ -109,3 +109,14 @@ Suggested: treat a rewording or a fuller form of the same fact (for example an a
 **Import trade intelligence** (1): Recent Sourcing Signals (`trade.recent_sourcing_signals`).
 
 **Digital presence** (1): Existing Prospect LinkedIn (`digital.existing_prospect_linkedin`).
+
+## Update, later on 2026-11-27 (runs 20 to 22, started by the Admin account)
+
+| Run | Company | Research fields with a value (of 99) afterwards | Open conflicts | Estimated cost |
+|---|---|---|---|---|
+| 20 | #109 Allbirds Test (second run seen on it) | 23 | 5 | $0.393101 |
+| 21 | #122 Patagonia Test | 15 | 0 | $0.212524 |
+| 22 | #123 Patagonia Test B | 31 | 0 | $0.342075 |
+
+- The repeat run on #109 again created conflicts (five), as in finding 3.
+- Findings 1 and 2 still hold on all three: no field in the sales recommendation module and no derived field has a value.

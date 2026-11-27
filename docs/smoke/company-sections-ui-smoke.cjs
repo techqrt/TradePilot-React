@@ -2,7 +2,7 @@
 // (GET evidence/claim/get_all/ plus the profile and company reads). Signs in as MANAGER and SALES. Company #50 (real research data, READ_ID) is only
 // read. To see empty, replaced, emptied and many-page evidence the suite CREATES two temporary companies ("SMOKE-<ts> sections-ui N"), writes sales
 // fields there and deletes them in a finally block. Companies, claims and conflicts that existed before are compared afterwards. Ids go to
-// $TP_SCRATCH/created-companies.txt. SIM = a labelled stand-in for the evidence or profile request: UI logic only, NOT the server.
+// $TP_SCRATCH/created-companies.txt. READ_ONLY=yes creates nothing and skips checks 15 to 17. SIM = a labelled stand-in for the evidence or profile request: UI logic only, NOT the server.
 const { createRequire } = require('module');
 const fs = require('fs');
 const req = createRequire(process.cwd() + '/package.json');
@@ -67,8 +67,9 @@ const sameMap = (a, b) => JSON.stringify(Object.entries(a).sort()) === JSON.stri
 
   try {
     const company = async (n) => { const r = await send('POST', 'companies/company/create/', { display_name: `SMOKE-${TS} sections-ui ${n}`, owner_id: manager.data.user.userId }); const id = r.json.data.companyId; mine.push(id); fs.appendFileSync(`${SCRATCH}/created-companies.txt`, `${id} ${new Date().toISOString()} company sections UI test ${n}\n`); return id; };
-    const EMPTY = await company(1); const MANY = await company(2);
-    for (let i = 1; i <= 104; i += 1) { await send('PUT', 'profile/field/update/', { company_id: MANY, field_key: 'internal.po_status', value: `value ${i}` }); }
+    const READ_ONLY = E.READ_ONLY === 'yes';
+    const EMPTY = READ_ONLY ? null : await company(1); const MANY = READ_ONLY ? null : await company(2);
+    for (let i = 1; !READ_ONLY && i <= 104; i += 1) { await send('PUT', 'profile/field/update/', { company_id: MANY, field_key: 'internal.po_status', value: `value ${i}` }); }
     console.log(`INFO  temporary companies #${mine.join(', #')}`);
 
     let ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } }); let page = await ctx.newPage(); let log = track(page);
@@ -137,6 +138,7 @@ const sameMap = (a, b) => JSON.stringify(Object.entries(a).sort()) === JSON.stri
     await page.setViewportSize({ width: 1280, height: 900 }); await page.waitForTimeout(600);
 
     // ================= temporary companies =================
+    if (!READ_ONLY) {
     log.reads.length = 0; await open(page, MANY);
     check('15 REAL: a company with 104 entries is read in two server pages and shows only the value in force', count(log, 'evidence/claim/get_all/') === 2 && (await total(page)) === '104 entries · 103 replaced · 0 web pages in use' && (await listed(page)).length === 1 && /value 104/.test(await text(page, '#evidenceList')), await total(page));
     await page.check('#evidenceReplaced');
@@ -151,6 +153,7 @@ const sameMap = (a, b) => JSON.stringify(Object.entries(a).sort()) === JSON.stri
     const now = await text(page, '#evidenceList');
     await page.check('#evidenceReplaced');
     check('17 REAL: changed and cleared values: the entry in force says "Emptied", the earlier ones are marked "Replaced"', /Emptied: no value/.test(now) && !/typed again/.test(now) && (await total(page)).startsWith('3 entries · 2 replaced') && (await page.locator('#evidenceList .pill-grey', { hasText: 'Replaced' }).count()) === 2);
+    } else console.log('SKIP  15 to 17 (they write to temporary companies)');
 
     // ================= missing and invalid =================
     await go(page, '/company?id=999999'); await page.waitForTimeout(900);
@@ -185,7 +188,7 @@ const sameMap = (a, b) => JSON.stringify(Object.entries(a).sort()) === JSON.stri
     await page.route(CLAIMS, dead); await open(page, R);
     check('21 SIM: server unreachable: friendly message', /Cannot reach the server/.test(await text(page, '#companyEvidence')));
     await page.unroute(CLAIMS, dead);
-    check('22 REAL: the only changes sent were the three made to the temporary company\'s profile field', log.writes.length === 3 && log.writes.every((w) => /profile\/field\/(update|clear)\//.test(w)), log.writes.join(', '));
+    check(READ_ONLY ? '22 REAL: no change was sent' : '22 REAL: the only changes sent were the three made to the temporary company\'s profile field', log.writes.length === (READ_ONLY ? 0 : 3) && log.writes.every((w) => /profile\/field\/(update|clear)\//.test(w)), log.writes.join(', '));
     check('22 REAL: no script error on the page', log.errors.length === 0, log.errors.join(' | '));
     consoleAll.push(...log.console); await ctx.close();
 
@@ -201,7 +204,9 @@ const sameMap = (a, b) => JSON.stringify(Object.entries(a).sort()) === JSON.stri
   }
 
   const after = await snapshot();
-  check('24 every company, claim and conflict that existed before the run is IDENTICAL afterwards', JSON.stringify(after) === JSON.stringify(before), `${after.companies.length} companies, ${after.claims.length} claims, ${after.conflicts.length} conflicts`);
+  // Records others added while the test ran (the backend is shared) are not a change.
+  const kept = Object.entries({ companies: 'companyId', claims: 'claimId', conflicts: 'conflictId' }).every(([kind, key]) => before[kind].every((x) => JSON.stringify(after[kind].find((y) => y[key] === x[key])) === JSON.stringify(x)));
+  check('24 every company, claim and conflict that existed before the run is IDENTICAL afterwards', kept, `${after.companies.length} companies, ${after.claims.length} claims, ${after.conflicts.length} conflicts`);
   const leaks = consoleAll.filter((l) => /eyJ[A-Za-z0-9_-]{10,}/.test(l) || [E.TP_MANAGER_PASSWORD, E.TP_SALES_PASSWORD].some((x) => x && l.includes(x)));
   check('25 console never printed a password or token', leaks.length === 0, `${leaks.length} lines`);
   await browser.close();

@@ -46,3 +46,7 @@ export const canDeleteContact = (user, contact) => Boolean(user?.userId && conta
 // Only decides whether to enable "Change status"; the server stays the real control.
 export const canChangeStatus = (user, action) => Boolean(user?.userId && action
   && (user.role === 'ADMIN' || user.role === 'MANAGER' || action.createdById === user.userId || action.assignedToId === user.userId));
+
+// evidence/conflict/resolve/ is for a MANAGER or an ADMIN only. Only decides whether to enable "Decide"; the server stays the real
+// control.
+export const canResolveConflict = (user) => Boolean(user?.userId && (user.role === 'ADMIN' || user.role === 'MANAGER'));

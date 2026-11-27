@@ -1,13 +1,14 @@
 import { useMemo, useState } from 'react';
-import { loadClaims } from '../api/evidence.js';
+import { loadClaims, loadConflicts } from '../api/evidence.js';
 import { loadProfile } from '../api/profile.js';
 import { UNKNOWN, confidenceLabel, dateLabel } from '../format/company.js';
-import { safeUrl } from '../format/contact.js';
 import { SOURCE_TYPE, isReplaced, pagesUsed } from '../format/evidence.js';
 import { fieldMap } from '../format/opportunity.js';
-import { dayLabel, isEmptyValue } from '../format/profile.js';
+import { dayLabel } from '../format/profile.js';
 import { readable } from '../format/research.js';
 import { useCompanyId, useCompanySection } from '../hooks/useCompanySection.js';
+import { ClaimSource, ClaimValue } from './ClaimParts.jsx';
+import CompanyConflicts from './CompanyConflicts.jsx';
 import LongText from './LongText.jsx';
 import SectionState from './SectionState.jsx';
 import StatusBadge from './StatusBadge.jsx';
@@ -15,17 +16,7 @@ import StatusBadge from './StatusBadge.jsx';
 const PAGE = 8;
 const FIRST = { field: '', source: '', replaced: false, page: 1 };
 
-function ClaimValue({ claim }) {
-  const { value } = claim;
-  if (isEmptyValue(value)) return <div className="claim-value text-secondary">{claim.sourceType === 'USER_ENTRY' ? 'Emptied: no value' : UNKNOWN}</div>;
-  if (Array.isArray(value)) return <ul className="claim-value mb-0 ps-3">{value.map((entry, index) => <li key={index}>{typeof entry === 'object' ? JSON.stringify(entry) : String(entry)}</li>)}</ul>;
-  if (typeof value === 'boolean') return <div className="claim-value">{value ? 'Yes' : 'No'}</div>;
-  return <div className="claim-value">{typeof value === 'object' ? JSON.stringify(value) : String(value)}</div>;
-}
-
-function Claim({ claim, openConflict }) {
-  const href = safeUrl(claim.sourceUrl);
-  const title = claim.sourceTitle || claim.sourcePublisher || claim.sourceUrl;
+function Claim({ claim, openConflict, chosen }) {
   const facts = [
     claim.sourcePublisher, Object.hasOwn(SOURCE_TYPE, claim.sourceType) ? SOURCE_TYPE[claim.sourceType] : UNKNOWN,
     claim.retrievedAt && `Read ${dateLabel(claim.retrievedAt)}`, claim.sourceDate && `Published ${dayLabel(claim.sourceDate)}`,
@@ -42,12 +33,11 @@ function Claim({ claim, openConflict }) {
         <StatusBadge status={claim.verificationStatus} />
         {isReplaced(claim) && <span className="pill pill-grey">Replaced</span>}
         {claim.conflictSetId && !isReplaced(claim) && <span className={`pill ${openConflict ? 'pill-red' : 'pill-grey'}`}>{openConflict ? 'In an open conflict' : 'Was in a conflict'}</span>}
+        {chosen && <span className="pill pill-blue">Chosen in the conflict</span>}
       </div>
       <ClaimValue claim={claim} />
       {claim.supportingEvidence && <blockquote className="claim-quote"><LongText content={claim.supportingEvidence} what="quote" textClass="claim-quote-text" buttonClass="claim-more" /></blockquote>}
-      {claim.sourceType !== 'USER_ENTRY' && (
-        <div className="claim-source">{title ? (href ? <a href={href} target="_blank" rel="noopener noreferrer">{title}</a> : title) : 'Source not recorded'}</div>
-      )}
+      <ClaimSource claim={claim} />
       <small>{facts.join(' · ')}</small>
       <small>{origin.join(' · ')}</small>
     </li>
@@ -55,18 +45,19 @@ function Claim({ claim, openConflict }) {
 }
 
 // The evidence behind the profile, bound to GET evidence/claim/get_all/?company_id=<n>. Every claim is read; the filters and pages
-// work on what is loaded. Read-only: conflicts cannot be settled here.
+// work on what is loaded. Conflicts are listed and decided above the entries (CompanyConflicts).
 export default function CompanyEvidenceCard() {
   const id = useCompanyId();
   const claims = useCompanySection(id, loadClaims);
   const profile = useCompanySection(id, loadProfile);
+  const conflicts = useCompanySection(id, loadConflicts);
   const [view, setView] = useState({ id, ...FIRST });
   const { field, source, replaced, page } = view.id === id ? view : FIRST;
   const change = (patch) => setView({ id, field, source, replaced, page: 1, ...patch });
 
   const all = claims.data;
   const fields = useMemo(() => fieldMap(profile.data), [profile.data]);
-  const conflicted = [...fields.values()].filter((item) => item.hasConflict);
+  const chosen = new Set((conflicts.data || []).map((conflict) => conflict.selectedClaimId).filter(Boolean));
   const options = useMemo(() => [...new Map((all || []).map((claim) => [claim.fieldKey, claim.fieldLabel || claim.fieldKey])).entries()].sort((a, b) => String(a[1]).localeCompare(String(b[1]))), [all]);
   const types = useMemo(() => [...new Set((all || []).map((claim) => claim.sourceType))], [all]);
 
@@ -89,14 +80,7 @@ export default function CompanyEvidenceCard() {
       {all && all.length > 0 && (
         <>
           <p className="small mt-2 mb-2" id="evidenceTotals">{all.length.toLocaleString()} entr{all.length === 1 ? 'y' : 'ies'} · {replacedCount.toLocaleString()} replaced · {pagesUsed(all).length.toLocaleString()} web pages in use</p>
-          {conflicted.length > 0 && (
-            <div className="alert alert-warning small" id="evidenceConflicts">
-              <b>{conflicted.length} field{conflicted.length === 1 ? ' has' : 's have'} conflicting values, so the profile shows no value for {conflicted.length === 1 ? 'it' : 'them'}.</b> Choosing between them is not possible in this app yet.
-              <div className="d-flex flex-wrap gap-2 mt-2">
-                {conflicted.map((item) => <button type="button" className="btn btn-sm btn-outline-secondary" key={item.fieldKey} data-conflict-field={item.fieldKey} onClick={() => change({ field: item.fieldKey, source: '' })}>{item.label}</button>)}
-              </div>
-            </div>
-          )}
+          <CompanyConflicts companyId={id} conflicts={conflicts} claims={all} onShowEvidence={(fieldKey) => change({ field: fieldKey, source: '' })} />
           <div className="row g-2 align-items-center mb-2">
             <div className="col-md-4">
               <select className="form-select form-select-sm" id="evidenceField" aria-label="Field" value={field} onChange={(event) => change({ field: event.target.value })}>
@@ -118,7 +102,7 @@ export default function CompanyEvidenceCard() {
             </div>
           </div>
           {rows.length === 0 && <p className="small text-secondary mb-0" id="evidenceNoMatch">No evidence matches.</p>}
-          <ul className="list-unstyled mb-0" id="evidenceList">{rows.map((claim) => <Claim key={claim.claimId} claim={claim} openConflict={Boolean(fields.get(claim.fieldKey)?.hasConflict)} />)}</ul>
+          <ul className="list-unstyled mb-0" id="evidenceList">{rows.map((claim) => <Claim key={claim.claimId} claim={claim} openConflict={Boolean(fields.get(claim.fieldKey)?.hasConflict)} chosen={chosen.has(claim.claimId)} />)}</ul>
           {rows.length > 0 && (
             <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 pt-3 small">
               <span className="text-secondary" id="evidenceRange">Showing {(current - 1) * PAGE + 1}–{(current - 1) * PAGE + rows.length} of {shown.length.toLocaleString()}</span>

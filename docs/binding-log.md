@@ -2,6 +2,31 @@
 
 Evidence for each binding step. Newest first.
 
+## 2026-11-27: evidence conflicts (evidence/conflict/get_all, resolve) — status: BOUND. One real decision. ADMIN not verified
+
+**Scope (one screen action, two endpoints):** the company page's evidence card lists the conflicts with each competing value and its source. A manager or admin can choose a value or leave the conflict unresolved, with a required reason. SALES sees them without the button. Decided conflicts are listed separately.
+
+**Approval:** the owner approved deciding ONE conflict: #1 on #50 (Corporate Office Address), the fuller value.
+
+**Step 1, schema (49 paths):** `GET conflict/get_all/` (company_id, field_key, status, paging); `PUT conflict/resolve/` `{conflict_id, claim_id?, accept_as_unresolved?, note}`; MANAGER or ADMIN; 409 for a decided conflict.
+
+**Step 4, backend (`docs/smoke/evidence-conflict-curl.sh`, 58 cases; no existing conflict is ever named in a resolve):**
+- List: 401, 405, 400 bad parameters and past-the-end page, 404 unknown or deleted company, filters, sort, SALES reads. **Bugs: an empty `company_id` returns every company's conflicts; `filter_key=companyId&filter_value=abc` is a 500 with raw text.**
+- Resolve: 401, 405, SALES 403, 400 missing or bad parts, note empty/blank/over 5,000, both or neither choice, 404 unknown. **Quirk: it reads the parameters from the address with no body** (seen with a conflict that does not exist: 404, not 400).
+- Companies, claims and conflicts identical before and after.
+
+**Step 6, UI (`docs/smoke/conflict-ui-smoke.cjs`, own dev server on 5174, installed Chrome):**
+- Dry run, every decision blocked: 35/36 (the miss: the test looked before validation had finished; test fixed).
+- Real run with `DECIDE=1:140`: **48/49**. Three same-instant clicks sent one request; conflict #1 is RESOLVED with claim 140 by the Manager; the profile field has the value and no conflict mark without a reload; no other conflict, claim, profile field or company changed; sending the same decision again is a 409 that changes nothing. The one failure was the end-of-run comparison: the owner created company #122 while the test ran. The check now compares only records that existed before.
+- Rerun, every decision blocked, final code: **36/36**. One earlier rerun stopped half way because the backend was down for a moment (connection refused, 18:53 UTC).
+- SIM (stand-in answers only; UI logic): leave unresolved (body has no claim id), 409, 404, 403, field errors, 500 and unreachable ("may already be saved", no second send), unlisted values, hostile text, unknown status, none, load failure.
+
+**Regressions:** `company-sections-ui` 32/32 with `READ_ONLY=yes` (checks 15 to 17, which write to temporary companies, skipped), `company-profile-ui` 39/39. Lint and build pass.
+
+**Not verified:** ADMIN; "leave unresolved" against the real server (so what it does to the profile is unknown); a claim from another conflict; conflicts with restricted values.
+
+**Proposed commit:** `feat(evidence): bind conflicts to evidence/conflict/get_all and resolve`
+
 ## 2026-11-27: GET evidence/claim/get_all/ — status: BOUND (the company page completed, no sample content left)
 
 **Request:** finish the remaining sample sections of the company page, and explain the unfilled research. **Owner's choices:** show real fields even when empty; one more research run plus a backend report; temporary test records.

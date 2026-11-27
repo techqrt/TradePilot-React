@@ -78,3 +78,8 @@ body { font-size: 1rem; }
 #companyEvidence .form-select{padding-right:2.25rem}
 .sources-table td,.sources-table th{font-size:.75rem}
 #identityGaps .profile-note{font-size:.75rem;margin-bottom:6px}
+.conflict{padding:8px 0;border-top:1px solid rgba(0,0,0,.08);overflow-wrap:anywhere}
+.conflict-values li{margin-top:4px}
+.conflict small,.conflict-form small{display:block;color:var(--muted);font-size:.68rem}
+.conflict-form{max-width:44rem}
+.conflict-decided{max-width:44rem}

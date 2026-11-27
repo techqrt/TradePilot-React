@@ -9,6 +9,8 @@ export const SOURCE_TYPE = {
 
 export const isReplaced = (claim) => claim.supersededById !== null && claim.supersededById !== undefined;
 
+export const CONFLICT_STATUS = { OPEN: 'Open', RESOLVED: 'Resolved', ACCEPTED_AS_UNRESOLVED: 'Left unresolved' };
+
 // Per source type, over the claims in force: how many entries, from how many different pages, about how many fields. Every type the
 // server knows has a row, so a layer with nothing is visible; a type this screen does not know is counted as "Unknown".
 export function coverage(claims) {
