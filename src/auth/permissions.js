@@ -27,6 +27,10 @@ export const canCreateUsers = (role) => role === 'ADMIN';
 export const canEditCompany = (user, company) => Boolean(user?.userId && company
   && (user.role === 'ADMIN' || user.role === 'MANAGER' || company.createdById === user.userId || company.ownerId === user.userId));
 
+// companies/company/delete/ is for a MANAGER or an ADMIN only (creating or owning the company is not enough). Only decides whether to
+// enable "Delete"; the server stays the real control.
+export const canDeleteCompany = (user) => Boolean(user?.userId && (user.role === 'ADMIN' || user.role === 'MANAGER'));
+
 // companies/contact/update/ is allowed to the person who added the contact, the sales owner of its company, a MANAGER or an ADMIN
 // (403 otherwise). A contact carries its creator but NOT its company's owner, so `companyOwnerId` comes from the company when the
 // screen has looked it up (undefined = not looked up yet). Only decides whether to enable Edit; the server stays the real control.

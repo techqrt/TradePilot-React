@@ -51,6 +51,14 @@ export async function updateCompany(body) {
   return data;
 }
 
+// DELETE companies/company/delete/?company_id=<n> -> envelope only (200 "Company deleted", no data). MANAGER or ADMIN only (a SALES user gets a
+// 403 even for a company they created and own). A SOFT delete on the server, but from here it is final: the company, its profile, its contacts
+// AND its follow-ups disappear from every read, list and count (reads, writes and a second delete then answer 404).
+// Quirk: the server also accepts company_id in a JSON body; always use the documented query parameter.
+export async function deleteCompany(companyId) {
+  await api.delete('companies/company/delete/', { params: { company_id: companyId } });
+}
+
 // Sections that show something derived from the company (the profile's Sales Owner) listen for this and read again.
 export const COMPANY_CHANGED = 'tp:company-changed';
 export const announceCompanyChanged = () => window.dispatchEvent(new Event(COMPANY_CHANGED));

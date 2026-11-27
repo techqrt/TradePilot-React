@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import axios from 'axios';
-import { Link } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { fetchCompanies } from '../api/companies.js';
 import ApiErrorAlert from './ApiErrorAlert.jsx';
 import { KIND_LABELS, UNKNOWN, confidenceLabel, dateLabel, kindLabel, market, ownerLabel } from '../format/company.js';
@@ -11,6 +11,13 @@ const PAGE_SIZES = [10, 25, 50, 100];
 const SEARCH_DELAY_MS = 300;
 // Companies list, bound to GET companies/company/get_all/. It shows only what the API provides.
 export default function CompaniesPanel() {
+  const location = useLocation();
+  const navigate = useNavigate();
+  // Arriving from a delete on the company page: show "deleted" once, then drop it from the history entry so a reload does not repeat it.
+  const [justDeleted] = useState(() => location.state?.deleted === true);
+  useEffect(() => {
+    if (justDeleted) navigate(`${location.pathname}${location.search}`, { replace: true, state: null });
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   // Newest first by default: the server's own default order is alphabetical, which hides a company you just added
   // in the middle of the list or on a later page.
   const [filters, setFilters] = useState({ search: '', country: '', kind: '', sortBy: 'createdAt', sortOrder: 'desc', page: 1, limit: 10 });
@@ -61,6 +68,7 @@ export default function CompaniesPanel() {
 
   return (
     <>
+      {justDeleted && <div className="alert alert-success small" role="status" id="companiesDeletedNote">Company deleted.</div>}
       <div className="row g-3 mb-3">
         <div className="col-md-3">
           <div className="card p-3">

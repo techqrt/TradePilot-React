@@ -2,10 +2,11 @@ import { useEffect, useState } from 'react';
 import axios from 'axios';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { announceCompanyChanged, fetchCompany } from '../api/companies.js';
-import { canEditCompany } from '../auth/permissions.js';
+import { canDeleteCompany, canEditCompany } from '../auth/permissions.js';
 import { useSession } from '../auth/session.js';
 import { UNKNOWN, confidenceLabel, dateLabel, initials, kindLabel, market, ownerLabel } from '../format/company.js';
 import ApiErrorAlert from './ApiErrorAlert.jsx';
+import CompanyDeleteConfirm from './CompanyDeleteConfirm.jsx';
 import CompanyEditForm from './CompanyEditForm.jsx';
 import LoadingState from './LoadingState.jsx';
 
@@ -41,12 +42,14 @@ export default function CompanyHeader() {
   const { user } = useSession();
   const [editing, setEditing] = useState(false);
   const [updated, setUpdated] = useState(false);
+  const [deleting, setDeleting] = useState(false);
 
   useEffect(() => {
     if (!id) return undefined;
     const controller = new AbortController();
     setState({ loading: true, error: null, company: null });
     setEditing(false);
+    setDeleting(false);
     setUpdated(false);
     fetchCompany(id, { signal: controller.signal })
       .then((company) => setState({ loading: false, error: null, company }))
@@ -99,6 +102,8 @@ export default function CompanyHeader() {
   const company = state.company;
   const mayEdit = canEditCompany(user, company);
   const editTitle = !user?.userId ? 'Loading your profile…' : mayEdit ? 'Edit this company' : 'Only the person who created this company, its owner, a manager or an admin can edit it.';
+  const mayDelete = canDeleteCompany(user);
+  const deleteTitle = !user?.userId ? 'Loading your profile…' : mayDelete ? 'Delete this company' : 'Only a manager or an admin can delete a company.';
   const subtitle = [market(company.countryCode), kindLabel(company.entityKind), company.primaryDomain || UNKNOWN].join(' · ');
   return (
     <>
@@ -112,10 +117,19 @@ export default function CompanyHeader() {
           </div>
         </div>
         <div>
-          <button type="button" className="btn btn-outline-brand me-2" id="companyEditButton" disabled={!mayEdit || editing} title={editTitle} onClick={() => { setUpdated(false); setEditing(true); }}>Edit</button>
+          <button type="button" className="btn btn-outline-brand me-2" id="companyEditButton" disabled={!mayEdit || editing || deleting} title={editTitle} onClick={() => { setUpdated(false); setEditing(true); }}>Edit</button>
+          <button type="button" className="btn btn-outline-danger me-2" id="companyDeleteButton" disabled={!mayDelete || editing || deleting} title={deleteTitle} onClick={() => { setUpdated(false); setDeleting(true); }}>Delete</button>
           <Link className="btn btn-brand text-white" to={`/followup-new?company_id=${company.companyId}`}>Start follow-up</Link>
         </div>
       </div>
+      {deleting && (
+        <CompanyDeleteConfirm
+          key={company.companyId}
+          company={company}
+          onCancel={() => setDeleting(false)}
+          onDeleted={() => navigate('/companies', { state: { deleted: true } })}
+        />
+      )}
       {updated && <div className="alert alert-success small" role="status" id="companyUpdatedNote">Company updated.</div>}
       {justCreated && <div className="alert alert-success small" role="status" id="companyCreatedNote">Company created.</div>}
       {company.mergedIntoId && (

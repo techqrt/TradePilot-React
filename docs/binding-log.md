@@ -2,6 +2,35 @@
 
 Evidence for each binding step. Newest first.
 
+## 2026-11-27: DELETE companies/company/delete/ — status: BOUND (Delete on the company page, a soft delete). WRITES DATA, not reversible. ADMIN not verified
+
+**Scope:** the company page gets a red-outlined "Delete" next to "Edit", enabled for MANAGER and ADMIN (disabled with an explanation otherwise). It opens a confirmation that names the company, counts the contacts and follow-ups that will disappear with it (with the unfinished ones) and warns about Do-not-contact contacts. Only "Yes, delete" sends the request; then the Companies list opens with a one-time "Company deleted." note.
+
+**Test data:** the owner chose "Throwaways only". Created and deleted: companies #29 to #39, with contacts #43 to #46 and follow-ups #45 to #51. All 15 companies, 28 contacts and 25 follow-ups that existed before are identical afterwards (compared in both runs).
+
+**Step 1, schema (49 paths):** `DELETE /api/v1/companies/company/delete/?company_id=`; "Deactivate a company (soft delete; its notes, actions, contacts and evidence are kept). MANAGER or ADMIN only. A deactivated company and its contacts disappear from every read." Responses 200/400/401/403/404/409.
+
+**Step 4, backend (`docs/smoke/company-delete-curl.sh`, MANAGER and SALES):**
+- Probe first (one company, one follow-up): after the delete the follow-up is 404 and in no list.
+- 401 no token / garbage; 400 missing, `abc`, `0`, negative, decimal, injection text; 404 huge and never-existing; 405 POST and GET. The target still read 200.
+- SALES: 403 "You do not have permission to perform this action." for a foreign company, for one they created AND own, and for an id that does not exist.
+- MANAGER: 200 `{"status":true,"message":"Company deleted"}`; second delete 404. Quirks: `company_id` in a JSON body works; a repeated parameter takes the last.
+- A company with 2 contacts (one Do-not-contact) and 3 follow-ups: afterwards company get/update and `profile/get` 404; both contacts get/update/delete 404, company list filter 404, search finds none, new contact 404; all three follow-ups get/update/status/delete 404, in no list or search, company filter 404, `contact_id` filter 200 with zero, overall counts back to the earlier numbers, new follow-up 404.
+- 409 was never produced.
+
+**Step 6, UI (`docs/smoke/company-delete-ui-smoke.cjs`, own dev server on 5174, headless installed Chrome): 32 of 32.**
+- REAL: button and its state; one click sends nothing; counts and Do-not-contact warning match the throwaway's records and are asked for that company only; "Keep it"; one DELETE with only `company_id`, bearer, no body; list note once; sidebar badge 3 to 2; old company, contact and follow-up links say "not found"; searches find none; empty company; already deleted by someone else; SALES sees it disabled on their own company.
+- SIM (stand-in; UI logic only, every delete request intercepted): 403, 500 without raw text, unreachable, double click sends one request, slow count disables "Yes", failed and malformed counts say "Could not check".
+- Screenshots reviewed (desktop; phone width retaken on #26 with every DELETE blocked in the browser and closed with "Keep it", because the first one caught the sidebar mid-animation).
+
+**Regressions:** `company-detail-ui` 20/20, `companies-list-ui` 21/21 (the MANAGER login filled the ADMIN slots). `company-edit-ui` NOT rerun: it edits existing records and this turn's approval covered throwaways only. `npm run lint` and `npm run build` pass.
+
+**Not verified:** ADMIN (password rejected); a company that was merged; claims, conflicts or research gaps on a deleted company (none exist).
+
+**For the backend owner:** the delete hides follow-ups (also unfinished ones) and Do-not-contact flags with no restore and no warning from the server; `company_id` is accepted in a JSON body.
+
+**Proposed commit:** `feat(companies): bind Delete company to companies/company/delete/`
+
 ## 2026-11-26: GET dictionary/field/get_all/ — status: BOUND (the field schema screen, read-only). ADMIN not verified
 
 **Scope:** `/schema` shows the server's field dictionary in place of the hard-coded list: every field grouped by the dictionary's group, with search (name or key), a group picker, an "owner" filter and "Show design notes". Read-only. `dictionary/field/get` is NOT bound (the list carries every property). No data was created or changed.
