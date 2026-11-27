@@ -50,7 +50,8 @@ export function GapLine({ gap }) {
   return <div className="profile-note text-secondary"><b>Research gap:</b> {reason}{gap.description ? `. ${gap.description}` : ''}</div>;
 }
 
-export default function ProfileFieldCard({ field }) {
+// `editButton` and `editor` are given only for the fields the sales team fills in; `editor` replaces the value while it is open.
+export default function ProfileFieldCard({ field, editButton = null, editor = null, saved = false }) {
   // A status is shown whenever the server sends one, and a value without a status reads "Unknown".
   const showStatus = Boolean(field.verificationStatus) || !isEmptyValue(field.value);
   const facts = [
@@ -60,8 +61,12 @@ export default function ProfileFieldCard({ field }) {
   ].filter(Boolean);
   return (
     <div className="field-card" data-field-key={field.fieldKey}>
-      <div className="field-label">{field.label}</div>
-      <div className="field-value"><Value field={field} /></div>
+      <div className="d-flex justify-content-between align-items-start gap-2">
+        <div className="field-label">{field.label}</div>
+        {!editor && editButton}
+      </div>
+      {editor || <div className="field-value"><Value field={field} /></div>}
+      {saved && !editor && <div className="profile-note text-success fw-bold mt-1 profile-saved" role="status">Saved.</div>}
       {showStatus && (
         <div className="mt-1 profile-status">
           {field.fieldKey === VERIFICATION_FIELD && <span className="profile-note text-secondary me-1">Entry status:</span>}

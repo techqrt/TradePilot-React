@@ -17,6 +17,8 @@ body { font-size: 1rem; }
 @media (max-width: 767px) { .react-app-shell .page { min-height: calc(100vh - 62px); } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
 
+/* A disabled brand button keeps its colour (faded by Bootstrap); without these its white label sits on a transparent background. */
+.btn-brand{--bs-btn-disabled-color:#fff;--bs-btn-disabled-bg:var(--brand);--bs-btn-disabled-border-color:var(--brand)}
 /* Verification status badges (StatusBadge): the five statuses each get a distinct colour AND a text label. */
 .pill-grey{background:#eceff3;color:#55606e}
 .pill-red{background:#fde8e8;color:#b42318}
@@ -27,6 +29,7 @@ body { font-size: 1rem; }
 .field-card .field-label{font-size:.62rem;text-transform:uppercase;color:#6b7684;letter-spacing:.4px;margin-bottom:3px;line-height:1.35}
 .field-card .field-value{font-size:.75rem;color:#405065;font-weight:700;overflow-wrap:anywhere}
 .field-card .profile-note{font-size:.65rem;overflow-wrap:anywhere}
+.field-card .profile-edit{font-size:.62rem;padding:1px 8px;flex:0 0 auto}
 /* field schema (SchemaPanel) */
 .schema-rows{list-style:none;margin:0;padding:0;max-height:320px;overflow:auto}
 .schema-row{display:flex;justify-content:space-between;gap:12px;padding:8px 14px;border-top:1px solid #eef1f4}

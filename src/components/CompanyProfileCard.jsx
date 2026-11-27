@@ -1,18 +1,58 @@
 import { useEffect, useMemo, useState } from 'react';
 import axios from 'axios';
 import { useSearchParams } from 'react-router-dom';
-import { COMPANY_CHANGED } from '../api/companies.js';
+import { COMPANY_CHANGED, fetchCompany } from '../api/companies.js';
 import { fetchProfile } from '../api/profile.js';
+import { canEditCompany } from '../auth/permissions.js';
+import { useSession } from '../auth/session.js';
 import { groupFields, hasInformation } from '../format/profile.js';
+import { isEditableField } from '../format/profileEdit.js';
 import ApiErrorAlert from './ApiErrorAlert.jsx';
 import LoadingState from './LoadingState.jsx';
 import ProfileFieldCard, { GapLine } from './ProfileFieldCard.jsx';
+import ProfileFieldEditor from './ProfileFieldEditor.jsx';
 
 const VALID_ID = /^[1-9]\d{0,14}$/;
 const NO_FILTERS = { search: '', group: '', onlyKnown: false };
 
-// The company page's profile, bound to GET profile/get/. Read-only: every live dictionary field comes in one response,
-// so the search and filters work on what is already loaded.
+// Who may change the sales team's fields is the same rule as for editing the company: its creator, its owner, a manager or an
+// admin. The profile does not say who those are, so for anyone else the company is read once. Returns 'yes', 'no' or 'checking';
+// if that read fails the answer is 'yes' and the server's 403 speaks.
+function useMayEdit(id, reloadKey) {
+  const { user } = useSession();
+  const [lookup, setLookup] = useState({ id: null, company: null });
+  const manager = user?.role === 'ADMIN' || user?.role === 'MANAGER';
+  const needsLookup = Boolean(id && user?.userId && !manager);
+
+  useEffect(() => {
+    if (!needsLookup) return undefined;
+    const controller = new AbortController();
+    fetchCompany(id, { signal: controller.signal })
+      .then((company) => setLookup({ id, company }))
+      .catch((error) => { if (!axios.isCancel(error)) setLookup({ id, company: null }); });
+    return () => controller.abort();
+  }, [id, needsLookup, reloadKey]);
+
+  if (!user?.userId) return 'checking';
+  if (manager) return 'yes';
+  if (lookup.id !== id) return 'checking';
+  return !lookup.company || canEditCompany(user, lookup.company) ? 'yes' : 'no';
+}
+
+const EDIT_TITLES = {
+  yes: 'Edit this field',
+  checking: 'Checking whether you may edit this field…',
+  no: 'Only the person who created this company, its owner, a manager or an admin can edit this field.',
+};
+
+// Puts the field the server answered with in place of the old one.
+const withField = (profile, saved) => ({
+  ...profile,
+  modules: profile.modules.map((module) => ({ ...module, fields: (module.fields || []).map((field) => (field.fieldKey === saved.fieldKey ? saved : field)) })),
+});
+
+// The company page's profile, bound to GET profile/get/ and, for the sales team's fields, PUT profile/field/update/. Every live
+// dictionary field comes in one response, so the search and filters work on what is already loaded.
 export default function CompanyProfileCard() {
   const [params] = useSearchParams();
   const raw = params.get('id');
@@ -20,6 +60,8 @@ export default function CompanyProfileCard() {
   const [state, setState] = useState({ id, loading: Boolean(id), error: null, profile: null });
   const [filters, setFilters] = useState({ id, ...NO_FILTERS });
   const [reloadKey, setReloadKey] = useState(0);
+  const [edit, setEdit] = useState({ id, open: null, saved: null });
+  const mayEdit = useMayEdit(id, reloadKey);
 
   // Editing the company can change what the profile says (Sales Owner is the company owner), so read it again.
   useEffect(() => {
@@ -50,6 +92,23 @@ export default function CompanyProfileCard() {
 
   const { search, group, onlyKnown } = filters.id === id ? filters : NO_FILTERS;
   const change = (patch) => setFilters({ id, search, group, onlyKnown, ...patch });
+  // One field is edited at a time; another company starts with nothing open.
+  const { open, saved } = edit.id === id ? edit : { open: null, saved: null };
+  const onSaved = (field) => {
+    setState((current) => (current.id === id && current.profile ? { ...current, profile: withField(current.profile, field) } : current));
+    setEdit({ id, open: null, saved: field.fieldKey });
+  };
+  const editProps = (field) => {
+    if (!isEditableField(field)) return {};
+    const close = () => setEdit({ id, open: null, saved: null });
+    return {
+      saved: saved === field.fieldKey,
+      editButton: (
+        <button type="button" className="btn btn-sm btn-outline-brand profile-edit" data-edit-field={field.fieldKey} aria-label={`Edit ${field.label}`} disabled={mayEdit !== 'yes' || Boolean(open)} title={EDIT_TITLES[mayEdit]} onClick={() => setEdit({ id, open: field.fieldKey, saved: null })}>Edit</button>
+      ),
+      editor: open === field.fieldKey ? <ProfileFieldEditor companyId={id} field={field} onSaved={onSaved} onCancel={close} /> : null,
+    };
+  };
   const total = groups.reduce((sum, item) => sum + item.fields.length, 0);
   const known = groups.reduce((sum, item) => sum + item.fields.filter(hasInformation).length, 0);
   const wanted = search.trim().toLowerCase();
@@ -68,7 +127,7 @@ export default function CompanyProfileCard() {
         <div>
           <div className="eyebrow">COMPLETE COMPANY RECORD</div>
           <div className="panel-title">Company intelligence profile</div>
-          <p className="text-secondary small mb-0">Values come from research and evidence. They cannot be edited here.</p>
+          <p className="text-secondary small mb-0">Values come from research and evidence. Only the fields the sales team fills in have an Edit button.</p>
         </div>
         {profile && total > 0 && <span className="pill pill-blue" id="companyProfileCount">{known} of {total} fields have information</span>}
       </div>
@@ -120,7 +179,7 @@ export default function CompanyProfileCard() {
                 </div>
                 <div className="row g-2">
                   {item.shown.map((field) => (
-                    <div className="col-xl-3 col-lg-4 col-md-6" key={field.fieldKey}><ProfileFieldCard field={field} /></div>
+                    <div className="col-xl-3 col-lg-4 col-md-6" key={field.fieldKey}><ProfileFieldCard field={field} {...editProps(field)} /></div>
                   ))}
                 </div>
               </section>

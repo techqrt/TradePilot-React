@@ -2,6 +2,38 @@
 
 Evidence for each binding step. Newest first.
 
+## 2026-11-27: PUT profile/field/update/ — status: BOUND (Edit on the sales-owned profile fields). WRITES DATA. ADMIN not verified
+
+**Scope:** on the company page, the nine sales-owned profile fields (Negotiation Status, Opportunity Stage, Value, Probability, Expected Order Date, PO Status, First Order Value, Repeat Order Potential, Customer Status) get an "Edit" button that opens a box inside the card. One field at a time. Sales Owner stays with the company's "Edit". `profile/field/clear` is NOT bound.
+
+**Test data:** the owner chose "Throwaways, keep one". Companies #40 to #47 and #49 created and deleted. **#48 `SMOKE-1795764128 profile-edit-ui 3 KEEP` stays active** (creator Manager, owner Sales, six values). The 15 earlier companies and their profiles are identical (both runs).
+
+**Step 1, schema (49 paths):** `PUT /api/v1/profile/field/update/` `{company_id, field_key, value}`; USER_PROVIDED claim per change; creator, sales owner, MANAGER or ADMIN; sales-owned fields only; Sales Owner 409; null refused. Response: the field as `profile/get` shows it.
+
+**Step 4, backend (`docs/smoke/profile-field-update-curl.sh`, MANAGER and SALES):**
+- 401; POST/PATCH/GET 405; 400 for missing or null parts, bad `company_id`, long or empty key, list body, broken JSON; 404 unknown key, never-existing, huge or deleted company.
+- 403 research, derived and system fields; 409 Sales Owner; SALES 403 on a foreign company, 200 as creator and owner, owner only, creator only; MANAGER 200.
+- TEXT trimmed, empty/blank/over 255/non-text 400. DECIMAL: number or numeric text, zero, negative, 9 decimals, 1e15 accepted and returned as text; text, separator, boolean, empty, list, object 400. NUMBER: JSON numbers including 101, -1, 50.5 accepted; numeric text, text, boolean 400. DATE: `2027-03-15` and `20270315` accepted; other forms and impossible days 400.
+- Injected status/confidence/user keys ignored. Each call adds a claim, also with the same value; earlier ones are kept with `supersededById`. Claims of deleted companies are not listed.
+- Case 31 (multi-line text) was broken by the script's own quoting on the first run (now fixed in the script); re-run on throwaway #45: 200, newlines, tab, markup and Unicode kept; `1e5` stored as `1E+5`, `+5` as `5`.
+- NaN and Infinity deliberately not sent (a stored one could break reads).
+
+**Step 6, UI (`docs/smoke/profile-edit-ui-smoke.cjs`, own dev server on 5174, headless installed Chrome): 43 of 43.**
+- REAL: buttons on exactly the nine fields; open, Cancel, Escape send nothing; one PUT with the right body; card shows the server's answer; unchanged and equivalent values cannot be saved; probability 0 to 100; amounts as text without losing digits; date; reload; markup stays text; 375px; company deleted while editing; SALES disabled on a foreign company, saves as creator and as owner; server 403.
+- SIM (stand-in; UI logic only): 403, 400 without the field key, field error, 500 without raw text, unreachable, double click sends one request, slow and failed permission checks.
+
+**Found and fixed:** the screenshots showed the disabled "Save" button blank. `.btn-brand` had no disabled colours, so every disabled blue button in the app was white on white (older bug). Fixed in `react-app.css`; checked on the profile and company edit forms (blue background, white label) with writes blocked in the browser. The suite now has a check for it (added after the 43/43 run; verified by that separate look, the suite was not rerun so as not to create more companies).
+
+**Regressions:** `company-profile-ui` 39/39. `npm run lint` and `npm run build` pass.
+
+**Screen's own rules (the server does not enforce them):** probability 0 to 100; amounts digits only, not negative; unchanged values are not sent.
+
+**Not verified:** ADMIN; draft fields; choice or yes/no sales fields (none exist; no Edit button for other types).
+
+**For the backend owner:** no range on probability, negative amounts accepted, no currency stored with amounts, a history entry for an unchanged value.
+
+**Proposed commit:** `feat(profile): bind editing sales-owned fields to profile/field/update/`
+
 ## 2026-11-27: DELETE companies/company/delete/ — status: BOUND (Delete on the company page, a soft delete). WRITES DATA, not reversible. ADMIN not verified
 
 **Scope:** the company page gets a red-outlined "Delete" next to "Edit", enabled for MANAGER and ADMIN (disabled with an explanation otherwise). It opens a confirmation that names the company, counts the contacts and follow-ups that will disappear with it (with the unfinished ones) and warns about Do-not-contact contacts. Only "Yes, delete" sends the request; then the Companies list opens with a one-time "Company deleted." note.
