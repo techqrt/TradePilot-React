@@ -1,30 +1,39 @@
 import { useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { yupResolver } from '@hookform/resolvers/yup';
-import { createNote } from '../api/notes.js';
-import { NOTE_MAX, NOTE_SERVER_FIELDS, SUMMARY_TYPES, characters, noteSchema } from '../format/noteForm.js';
+import { createNote, updateNote } from '../api/notes.js';
+import { NOTE_MAX, NOTE_SERVER_FIELDS, SUMMARY_TYPES, changesOf, characters, noteSchema, valuesOf } from '../format/noteForm.js';
+import { UNKNOWN } from '../format/company.js';
 import { NOTE_TYPE } from '../format/timeline.js';
 import ApiErrorAlert from './ApiErrorAlert.jsx';
 
-// The "Add note" form in the contact's history card (POST notes-actions/note/create/). A note is an internal record: nothing is sent
-// to the contact.
-export default function ContactNoteForm({ companyId, contactId, onSaved, onCancel }) {
+// The note form in the contact's history card: "Add note" (POST notes-actions/note/create/), or, when `note` is given, editing that
+// history entry (PUT notes-actions/note/update/). A note is an internal record: nothing is sent to the contact.
+export default function ContactNoteForm({ companyId, contactId, note = null, onSaved, onCancel, onReload }) {
   const [formError, setFormError] = useState(null);
+  const unknownType = note && note.noteType && !Object.hasOwn(NOTE_TYPE, note.noteType) ? note.noteType : null;
   const { register, handleSubmit, setError, watch, formState: { errors, isSubmitting } } = useForm({
-    resolver: yupResolver(noteSchema),
-    defaultValues: { noteType: 'GENERAL', content: '', conflicting: false },
+    resolver: yupResolver(noteSchema(unknownType)),
+    defaultValues: valuesOf(note),
   });
   // The server accepts identical notes, and clicks can arrive faster than the button is disabled, so only one submit runs at a time.
   const sending = useRef(false);
   const length = characters(watch('content'));
   const type = watch('noteType');
-  // The contact or its company disappeared while the note was being written.
+  const unchanged = Boolean(note) && Object.keys(changesOf(note, { noteType: type, content: watch('content'), conflicting: watch('conflicting') })).length === 0;
+  // What is being written to disappeared meanwhile: the note itself, or the contact or company of a new one.
   const gone = Boolean(formError && (formError.fieldErrors?.contact_id || formError.fieldErrors?.company_id || formError.status === 404));
 
   const onSubmit = async (values) => {
     setFormError(null);
     try {
-      onSaved(await createNote({ companyId, contactId, content: values.content.trim(), noteType: values.noteType, conflicting: values.conflicting }));
+      if (note) {
+        const changes = changesOf(note, values);
+        if (Object.keys(changes).length === 0) return;
+        onSaved(await updateNote({ note_id: note.id, ...changes }));
+      } else {
+        onSaved(await createNote({ companyId, contactId, content: values.content.trim(), noteType: values.noteType, conflicting: values.conflicting }));
+      }
     } catch (error) {
       const shown = Object.entries(error.fieldErrors || {}).filter(([field]) => NOTE_SERVER_FIELDS[field]);
       shown.forEach(([field, messages]) => setError(NOTE_SERVER_FIELDS[field], { type: 'server', message: messages.join(' ') }));
@@ -34,7 +43,7 @@ export default function ContactNoteForm({ companyId, contactId, onSaved, onCance
 
   const submit = async (event) => {
     event.preventDefault();
-    if (sending.current) return;
+    if (sending.current || unchanged) return;
     sending.current = true;
     try { await handleSubmit(onSubmit)(); } finally { sending.current = false; }
   };
@@ -45,6 +54,7 @@ export default function ContactNoteForm({ companyId, contactId, onSaved, onCance
         <div className="col-md-4">
           <label className="form-label" htmlFor="noteType">Type</label>
           <select className={`form-select form-select-sm${errors.noteType ? ' is-invalid' : ''}`} id="noteType" disabled={isSubmitting} {...register('noteType')}>
+            {unknownType && <option value={unknownType}>{UNKNOWN} (keep)</option>}
             {Object.entries(NOTE_TYPE).map(([value, name]) => <option key={value} value={value}>{name}</option>)}
           </select>
           {errors.noteType && <div className="invalid-feedback">{errors.noteType.message}</div>}
@@ -67,12 +77,19 @@ export default function ContactNoteForm({ companyId, contactId, onSaved, onCance
           {errors.conflicting && <div className="text-danger small" role="alert">{errors.conflicting.message}</div>}
         </div>
       </div>
-      <p className="small text-secondary mt-2 mb-2" id="noteHelp">Notes are internal and are not sent to anyone. This app cannot edit or delete a note yet, so check it before saving.</p>
-      {gone && <div className="alert alert-warning small mb-2" role="alert" id="noteGone">This contact was not found, so the note was not saved. It may have been deleted. Copy your text before leaving the page.</div>}
+      <p className="small text-secondary mt-2 mb-2" id="noteHelp">
+        {note ? 'Saving replaces the note; this app cannot show the earlier version.' : 'Notes are internal and are not sent to anyone. This app cannot delete a note, so check it before saving.'}
+      </p>
+      {gone && (
+        <div className="alert alert-warning small mb-2" role="alert" id="noteGone">
+          {note ? 'This note was not found, so the change was not saved. It may have been deleted.' : 'This contact was not found, so the note was not saved. It may have been deleted.'} Copy your text before leaving the page.
+          {note && <button type="button" className="btn btn-sm btn-outline-brand d-block mt-2" id="noteReload" onClick={onReload}>Reload the timeline</button>}
+        </div>
+      )}
       {!gone && <ApiErrorAlert error={formError} />}
-      {formError?.status === 0 && <p className="small text-secondary mt-2 mb-2" id="noteMaybeSaved">The note may already be saved: check the timeline before saving it again.</p>}
+      {formError?.status === 0 && <p className="small text-secondary mt-2 mb-2" id="noteMaybeSaved">{note ? 'The change may already be saved: reload the page to check.' : 'The note may already be saved: check the timeline before saving it again.'}</p>}
       <div className="d-flex gap-2 mt-2">
-        <button type="submit" className="btn btn-sm btn-brand text-white" id="noteSave" disabled={isSubmitting || gone}>{isSubmitting ? 'Saving…' : 'Save note'}</button>
+        <button type="submit" className="btn btn-sm btn-brand text-white" id="noteSave" disabled={isSubmitting || gone || unchanged} title={unchanged ? 'Nothing has changed' : undefined}>{isSubmitting ? 'Saving…' : note ? 'Save changes' : 'Save note'}</button>
         <button type="button" className="btn btn-sm btn-light" id="noteCancel" disabled={isSubmitting} onClick={onCancel}>Cancel</button>
       </div>
     </form>

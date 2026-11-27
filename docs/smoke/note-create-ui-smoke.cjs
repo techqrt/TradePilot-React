@@ -90,7 +90,7 @@ const first = (page) => page.locator('#timelineList > li').first();
     await start(page);
     const form = { type: await page.inputValue('#noteType'), text: await page.inputValue('#noteContent'), conflicting: await page.isChecked('#noteConflicting'), focus: await page.evaluate(() => document.activeElement?.id), count: await page.locator('#noteCount').innerText(), button: await page.locator('#timelineAddNote').isDisabled(), types: await page.$$eval('#noteType option', (o) => o.map((x) => x.value)) };
     check('1  REAL: "Add note" opens an empty form (General, not conflicting, cursor in the text, 0 / 5,000), offers the 8 types and sends nothing', form.type === 'GENERAL' && form.text === '' && !form.conflicting && form.focus === 'noteContent' && form.count === '0 / 5,000' && form.button && form.types.length === 8 && log.writes.length === 0, JSON.stringify(form).slice(0, 200));
-    check('1  REAL: it says notes are internal and cannot be edited or deleted yet', /not sent to anyone/.test(await page.locator('#noteHelp').innerText()) && /cannot edit or delete/.test(await page.locator('#noteHelp').innerText()));
+    check('1  REAL: it says notes are internal and cannot be deleted', /not sent to anyone/.test(await page.locator('#noteHelp').innerText()) && /cannot delete a note/.test(await page.locator('#noteHelp').innerText()));
     await write(page, 'thrown away'); await page.click('#noteCancel');
     const closed = (await formCount(page)) === 0; await start(page);
     check('2  REAL: Cancel closes the form without sending; opening it again starts empty', closed && (await page.inputValue('#noteContent')) === '' && log.writes.length === 0);

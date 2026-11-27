@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import axios from 'axios';
 import { Link } from 'react-router-dom';
 import { fetchContactTimeline } from '../api/timeline.js';
+import { useSession } from '../auth/session.js';
 import { ACTION_CHANNEL, ACTION_OUTCOME, ACTION_PRIORITY, ACTION_STATUS, ACTION_TYPE, STATUS_PILL, dateTimeLabel, humanizeOrigin, pick, pillOf } from '../format/action.js';
 import { UNKNOWN } from '../format/company.js';
 import { NOTE_TYPE, SUGGESTION_PILL, SUGGESTION_STATE, TIMELINE_KINDS } from '../format/timeline.js';
@@ -19,15 +20,18 @@ const when = (iso) => dateTimeLabel(iso) || UNKNOWN;
 const joined = (parts) => parts.filter(Boolean).join(' · ');
 const followupLink = (id) => `/followup-detail?id=${id}`;
 
-function NoteItem({ item }) {
+// `editButton` is given only for the signed-in user's own notes; `editor` replaces the text while it is open.
+function NoteItem({ item, editButton, editor, updated }) {
   return (
     <>
       <div className="d-flex flex-wrap align-items-center gap-2">
         <b>{item.parentNoteId ? 'Reply' : 'Note'} · {pick(NOTE_TYPE, item.noteType)}</b>
         <StatusBadge status={item.verificationStatus} />
+        {!editor && editButton}
       </div>
-      <LongText content={item.content} what="note" textClass="timeline-text" buttonClass="timeline-more" />
+      {editor || <LongText content={item.content} what="note" textClass="timeline-text" buttonClass="timeline-more" />}
       <small>{joined([when(item.occurredAt), `by ${item.actorName || UNKNOWN}`])}</small>
+      {updated && !editor && <div className="small text-success fw-bold note-updated" role="status">Note updated.</div>}
     </>
   );
 }
@@ -75,23 +79,28 @@ function DecisionItem({ item }) {
 
 const ITEMS = { NOTE: NoteItem, ACTION: ActionItem, SUGGESTION_DECISION: DecisionItem };
 
-function Item({ item }) {
+function Item({ item, ...noteProps }) {
   const Body = Object.hasOwn(ITEMS, item.kind) ? ITEMS[item.kind] : null;
   return (
     <li className="timeline-item" data-kind={item.kind} data-item-id={item.id}>
-      {Body ? <Body item={item} /> : <><b>Unknown activity</b><small>{when(item.occurredAt)}</small></>}
+      {Body ? <Body item={item} {...(item.kind === 'NOTE' ? noteProps : {})} /> : <><b>Unknown activity</b><small>{when(item.occurredAt)}</small></>}
     </li>
   );
 }
 
-// The contact page's history card, bound to GET notes-actions/timeline/get_all/ and, for "Add note", POST notes-actions/note/create/.
-// Give it a key per contact, so another contact starts again with no filter on page 1.
+// The contact page's history card, bound to GET notes-actions/timeline/get_all/, "Add note" (note/create) and "Edit" on the signed-in
+// user's own notes (note/update; the server allows only the author). Give it a key per contact, so another contact starts again with no filter on page 1.
 export default function ContactTimeline({ contactId, companyId }) {
   const [query, setQuery] = useState(FIRST);
   const [state, setState] = useState({ loading: true, error: null, result: null });
   const [reloadKey, setReloadKey] = useState(0);
   const [writing, setWriting] = useState(false);
   const [added, setAdded] = useState(false);
+  const { user } = useSession();
+  // The note being edited, and the one last saved. While a note is open the filters and pages are held, so typed text is not lost.
+  const [editing, setEditing] = useState(null);
+  const [updatedId, setUpdatedId] = useState(null);
+  const held = editing !== null;
   const { kind, sortOrder, page } = query;
 
   useEffect(() => {
@@ -111,9 +120,28 @@ export default function ContactTimeline({ contactId, companyId }) {
   const { loading, error, result } = state;
   const rows = result?.data || [];
   // Any change of filter or order starts again from the first page.
-  const change = (patch) => { setAdded(false); setQuery((current) => ({ ...current, page: 1, ...patch })); };
+  const change = (patch) => { setAdded(false); setUpdatedId(null); setQuery((current) => ({ ...current, page: 1, ...patch })); };
+  const turn = (step) => { setAdded(false); setUpdatedId(null); setQuery((current) => ({ ...current, page: current.page + step })); };
+  // The server answers with the note; its place in the history does not change, so only that entry is replaced.
+  const onUpdated = (note) => {
+    setState((current) => (current.result ? {
+      ...current,
+      result: { ...current.result, data: current.result.data.map((row) => (row.kind === 'NOTE' && row.id === note.noteId ? { ...row, noteType: note.noteType, content: note.content, verificationStatus: note.verificationStatus } : row)) },
+    } : current));
+    setEditing(null);
+    setUpdatedId(note.noteId);
+  };
+  const reloadAfterEdit = () => { setEditing(null); setUpdatedId(null); setReloadKey((key) => key + 1); };
+  const noteProps = (item) => {
+    if (item.kind !== 'NOTE' || !user?.userId || item.actorId !== user.userId) return {};
+    return {
+      updated: updatedId === item.id,
+      editButton: <button type="button" className="btn btn-link btn-sm p-0 note-edit" data-edit-note={item.id} aria-label="Edit this note" disabled={writing || held} onClick={() => { setAdded(false); setUpdatedId(null); setEditing(item.id); }}>Edit</button>,
+      editor: editing === item.id ? <ContactNoteForm note={item} onSaved={onUpdated} onCancel={() => setEditing(null)} onReload={reloadAfterEdit} /> : null,
+    };
+  };
   // A new note is shown where it can be seen: all activity, newest first, page 1, read again from the server.
-  const onSaved = () => { setWriting(false); setAdded(true); setQuery(FIRST); setReloadKey((key) => key + 1); };
+  const onSaved = () => { setWriting(false); setAdded(true); setUpdatedId(null); setQuery(FIRST); setReloadKey((key) => key + 1); };
 
   return (
     <div className="card p-3 mb-3 contact-timeline" id="contactTimeline">
@@ -123,12 +151,12 @@ export default function ContactTimeline({ contactId, companyId }) {
           <p className="text-secondary small mb-0">Notes, follow-ups and suggestion decisions for this contact.</p>
         </div>
         <div className="d-flex flex-wrap gap-2">
-          {error?.status !== 404 && <button type="button" className="btn btn-sm btn-outline-brand" id="timelineAddNote" disabled={writing} onClick={() => { setAdded(false); setWriting(true); }}>Add note</button>}
-          <select className="form-select form-select-sm w-auto" id="timelineKind" aria-label="Show" value={kind} onChange={(event) => change({ kind: event.target.value })}>
+          {error?.status !== 404 && <button type="button" className="btn btn-sm btn-outline-brand" id="timelineAddNote" disabled={writing || held} onClick={() => { setAdded(false); setUpdatedId(null); setWriting(true); }}>Add note</button>}
+          <select className="form-select form-select-sm w-auto" id="timelineKind" aria-label="Show" disabled={held} value={kind} onChange={(event) => change({ kind: event.target.value })}>
             <option value="">All activity</option>
             {Object.entries(TIMELINE_KINDS).map(([value, name]) => <option key={value} value={value}>{name}</option>)}
           </select>
-          <select className="form-select form-select-sm w-auto" id="timelineOrder" aria-label="Order" value={sortOrder} onChange={(event) => change({ sortOrder: event.target.value })}>
+          <select className="form-select form-select-sm w-auto" id="timelineOrder" aria-label="Order" disabled={held} value={sortOrder} onChange={(event) => change({ sortOrder: event.target.value })}>
             <option value="desc">Newest first</option>
             <option value="asc">Oldest first</option>
           </select>
@@ -150,10 +178,10 @@ export default function ContactTimeline({ contactId, companyId }) {
       {result && rows.length > 0 && (
         <div aria-busy={loading} style={{ opacity: loading ? 0.55 : 1 }}>
           <ol className="timeline list-unstyled mt-3 mb-0" id="timelineList">
-            {rows.map((item) => <Item key={`${item.kind}-${item.id}`} item={item} />)}
+            {rows.map((item) => <Item key={`${item.kind}-${item.id}`} item={item} {...noteProps(item)} />)}
           </ol>
           <div className="mx-n3 mb-n3">
-            <Pager result={result} rows={rows} limit={LIMIT} loading={loading} rangeId="timelineRange" onPrevious={() => setQuery((current) => ({ ...current, page: current.page - 1 }))} onNext={() => setQuery((current) => ({ ...current, page: current.page + 1 }))} />
+            <Pager result={result} rows={rows} limit={LIMIT} loading={loading || held} rangeId="timelineRange" onPrevious={() => turn(-1)} onNext={() => turn(1)} />
           </div>
         </div>
       )}

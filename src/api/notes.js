@@ -13,3 +13,13 @@ export async function createNote({ companyId, contactId, content, noteType, conf
   const { data } = await api.post('notes-actions/note/create/', body);
   return data;
 }
+
+// PUT notes-actions/note/update/ -> Note. Send note_id and ONLY what changed. Only the AUTHOR (403 "Only the author can change a note",
+// managers and admins included); a deleted or unknown note, or a deleted company, is a 404. The text, type and status can never be cleared
+// (null and "" are 400); an update with only note_id is a 400; the same rules as create apply to the text and type. The company, thread and
+// author cannot change. The note keeps its place in the history (it is dated by when it was written) and there is no version check.
+// Quirk: like create, the server also applies query parameters sent with no body; always send a JSON body.
+export async function updateNote(body) {
+  const { data } = await api.put('notes-actions/note/update/', body);
+  return data;
+}

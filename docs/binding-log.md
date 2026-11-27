@@ -2,6 +2,36 @@
 
 Evidence for each binding step. Newest first.
 
+## 2026-11-27: PUT notes-actions/note/update/ — status: BOUND (Edit on one's own notes). WRITES DATA. ADMIN not verified
+
+**Scope:** in the contact page's timeline, the signed-in user's own notes (replies included) get "Edit". The entry turns into the note form, prefilled; only what changed is sent; the saved entry is updated in place with "Note updated.". While a note is open the filters, pages, "Add note" and other Edit buttons are held. Not offered: moving the note, links to follow-ups or evidence, VERIFIED, deleting.
+
+**Test data:** the owner chose "Temporary only". Companies #89 to #95 (with contacts, follow-ups, notes) created and deleted: #89, #90 backend; #91, #92 the new screen test; #93 to #95 the reruns.
+
+**Step 1, schema (49 paths):** `PUT /api/v1/notes-actions/note/update/` `UpdateNote`; "Only its author (403 for anyone else, admins included). Send only what changes"; body, type and status cannot be cleared.
+
+**Step 4, backend (`docs/smoke/note-update-curl.sh`, MANAGER and SALES):**
+- 401; POST/PATCH/GET/DELETE 405; 400 missing or bad `note_id`, list body, broken JSON, nothing to change; 404 never-existing, huge, deleted note, deleted company.
+- 403 "Only the author can change a note" both ways (SALES on MANAGER's, MANAGER on SALES'); SALES edits their own on a MANAGER's company.
+- Content and type rules as create; status CONFLICTING and back 200, VERIFIED 409, others 400; a request with one bad field changes nothing; untouched fields stay.
+- Extra keys (company, parent, author, date) ignored; contact removable with null; other company's contact 409; a reply editable; a deleted contact's note editable; identical text accepted and moves `updatedAt`; history order unchanged.
+- **Quirk:** parameters in the address with no body also change the note (case 46).
+- Pre-existing companies, contacts, follow-ups, notes and histories identical.
+
+**Step 6, UI (`docs/smoke/note-update-ui-smoke.cjs`, own dev server on 5174, headless installed Chrome): 35 of 35.**
+- REAL: Edit only on own notes; prefill; Save disabled until changed; held controls; cancel; blank and over-long refused; one PUT with only the changes (text, type, status separately); multi-line markup; reply; page 2; reload; engagement summary; note or company deleted meanwhile with reload; SALES.
+- SIM (stand-in; UI logic only): field error, 403, 500, unreachable, same-instant clicks send one request, 375px, a VERIFIED note and an unrecognised type.
+
+**Regressions:** `note-create-ui` 31/31 (one expectation updated for the new help wording), `timeline-ui` 35/35, `contact-detail-ui` 27/27. `npm run lint` and `npm run build` pass.
+
+**Not verified:** ADMIN; a real VERIFIED note (needs a verified claim).
+
+**Limits:** the form is filled from the history as loaded (no version check on the server, so a change made elsewhere in between is overwritten for the fields edited here); the history shows no "edited" mark.
+
+**For the backend owner:** address-only edits are accepted; no update time in history entries; no version check.
+
+**Proposed commit:** `feat(notes): bind Edit note to notes-actions/note/update/`
+
 ## 2026-11-27: POST notes-actions/note/create/ — status: BOUND ("Add note" on the contact page). WRITES DATA. ADMIN not verified
 
 **Scope:** the contact page's timeline card gets "Add note": type (8, default General), text up to 5,000 characters, optional "contradicts something we already know" (Conflicting). The note belongs to the contact and its company. After saving, the timeline shows all activity, newest first, with the new note on top. Not offered: replies, linking a follow-up or evidence, company-only notes, VERIFIED. `note/update` and `note/delete` are NOT bound.
