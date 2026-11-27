@@ -30,6 +30,7 @@ body { font-size: 1rem; }
 .field-card .field-value{font-size:.75rem;color:#405065;font-weight:700;overflow-wrap:anywhere}
 .field-card .profile-note{font-size:.65rem;overflow-wrap:anywhere}
 .field-card .profile-edit{font-size:.62rem;padding:1px 8px;flex:0 0 auto}
+.field-card .profile-clear-value{white-space:pre-wrap;overflow-wrap:anywhere;max-height:6rem;overflow:auto}
 /* field schema (SchemaPanel) */
 .schema-rows{list-style:none;margin:0;padding:0;max-height:320px;overflow:auto}
 .schema-row{display:flex;justify-content:space-between;gap:12px;padding:8px 14px;border-top:1px solid #eef1f4}

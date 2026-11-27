@@ -1,6 +1,6 @@
 import { UNKNOWN, dateLabel, market } from '../format/company.js';
 import { safeUrl } from '../format/contact.js';
-import { ENUM_LABELS, GAP_REASONS, dayLabel, isEmptyValue, momentLabel } from '../format/profile.js';
+import { ENUM_LABELS, GAP_REASONS, dayLabel, isCleared, isEmptyValue, momentLabel } from '../format/profile.js';
 import { EmailLink } from './ContactFields.jsx';
 import StatusBadge from './StatusBadge.jsx';
 
@@ -51,7 +51,8 @@ export function GapLine({ gap }) {
 }
 
 // `editButton` and `editor` are given only for the fields the sales team fills in; `editor` replaces the value while it is open.
-export default function ProfileFieldCard({ field, editButton = null, editor = null, saved = false }) {
+// `notice` confirms the last change made here ("Saved." or "Cleared.").
+export default function ProfileFieldCard({ field, editButton = null, editor = null, notice = '' }) {
   // A status is shown whenever the server sends one, and a value without a status reads "Unknown".
   const showStatus = Boolean(field.verificationStatus) || !isEmptyValue(field.value);
   const facts = [
@@ -66,7 +67,8 @@ export default function ProfileFieldCard({ field, editButton = null, editor = nu
         {!editor && editButton}
       </div>
       {editor || <div className="field-value"><Value field={field} /></div>}
-      {saved && !editor && <div className="profile-note text-success fw-bold mt-1 profile-saved" role="status">Saved.</div>}
+      {!editor && isCleared(field) && <div className="profile-note text-secondary profile-cleared">The value was cleared.</div>}
+      {notice && !editor && <div className="profile-note text-success fw-bold mt-1 profile-saved" role="status">{notice}</div>}
       {showStatus && (
         <div className="mt-1 profile-status">
           {field.fieldKey === VERIFICATION_FIELD && <span className="profile-note text-secondary me-1">Entry status:</span>}

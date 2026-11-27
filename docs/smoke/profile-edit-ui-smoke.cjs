@@ -1,7 +1,7 @@
 // UI smoke test for editing the sales-owned profile fields (PUT profile/field/update/). Signs in as MANAGER and SALES.
 // WRITES DATA: every saved value stays in the server's history. The suite CREATES its own throwaway companies ("SMOKE-<ts> profile-edit-ui N") and
 // writes only there. It deletes them all in a finally block EXCEPT the one marked KEEP, which stays active with filled fields for the owner to look at
-// (it is deleted too if any check fails). Companies and profiles that existed before the run are compared afterwards. Ids go to
+// (it is deleted too if any check fails, or when KEEP=no is set). Companies and profiles that existed before the run are compared afterwards. Ids go to
 // $TP_SCRATCH/created-companies.txt. SIM = a labelled stand-in (every update request is intercepted there and never reaches the server): UI logic only.
 const { createRequire } = require('module');
 const fs = require('fs');
@@ -119,7 +119,7 @@ const set = async (page, key, text) => { await start(page, key); await type(page
     const spaces = await saveDisabled(page);
     await type(page, '');
     const blankEnabled = !(await saveDisabled(page)); await page.click('#profileEditSave');
-    check('4  REAL: reopening is prefilled with Save disabled (also with extra spaces); blanking a value is refused with an explanation; nothing sent', reopen.value === 'Waiting for samples' && reopen.disabled && reopen.savedGone && spaces && blankEnabled && /cannot be removed here/.test(await problem(page)) && log.puts.length === 0);
+    check('4  REAL: reopening is prefilled with Save disabled (also with extra spaces); blanking a value is refused with an explanation; nothing sent', reopen.value === 'Waiting for samples' && reopen.disabled && reopen.savedGone && spaces && blankEnabled && /use “Clear value”/.test(await problem(page)) && log.puts.length === 0);
     await type(page, 'z'.repeat(256)); await page.click('#profileEditSave');
     check('4  REAL: 256 characters are refused on the screen; nothing sent', /at most 255/.test(await problem(page)) && log.puts.length === 0);
     await type(page, 'Samples approved'); await saveOk(page, neg);
@@ -263,7 +263,7 @@ const set = async (page, key, text) => { await start(page, key); await type(page
     log.puts.length = 0; await start(page, po); await type(page, 'refused by the server'); await page.click('#profileEditSave'); await page.waitForSelector('#profileEditForm .alert-danger');
     check('13 REAL SALES: and the server does refuse it (403, readable), storing nothing new', log.puts.length === 1 && /Only the person who created this record/.test(await page.locator('#profileEditForm .alert-danger').innerText()) && (await serverField(P1.companyId, po)).claimCount === 0);
     consoleAll.push(...log.console); await ctx.close();
-    if (results.every(Boolean)) keep = P3.companyId;
+    if (results.every(Boolean) && E.KEEP !== 'no') keep = P3.companyId;
   } finally {
     for (const id of companies) {
       if (id === keep) continue;

@@ -20,8 +20,12 @@ export const ENUM_LABELS = {
 // false and 0 are real answers; only a missing value, an empty text or an empty list is "nothing known".
 export const isEmptyValue = (value) => value === null || value === undefined || value === '' || (Array.isArray(value) && value.length === 0);
 
-export const hasInformation = (field) => !isEmptyValue(field.value) || Boolean(field.verificationStatus) || field.claimCount > 0
-  || field.hasConflict === true || field.hasRestrictedEvidence === true || (field.openGaps?.length || 0) > 0;
+// A sales field a person emptied: the server keeps an empty entry (so it still has a status and a claim) but there is no value.
+export const isCleared = (field) => field.ownerType === 'SALES' && isEmptyValue(field.value) && field.claimCount > 0
+  && field.hasConflict !== true && field.hasRestrictedEvidence !== true;
+
+export const hasInformation = (field) => !isEmptyValue(field.value) || (field.openGaps?.length || 0) > 0
+  || (!isCleared(field) && (Boolean(field.verificationStatus) || field.claimCount > 0 || field.hasConflict === true || field.hasRestrictedEvidence === true));
 
 // The response is grouped by research module; the screen groups by the dictionary's uiGroup, in dictionary order
 // (a group's place is set by its first field).

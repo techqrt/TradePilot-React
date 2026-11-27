@@ -1,14 +1,18 @@
 import { useState } from 'react';
 import { updateProfileField } from '../api/profile.js';
+import { isEmptyValue } from '../format/profile.js';
 import { currentText, hintFor, isUnchanged, parseValue } from '../format/profileEdit.js';
 import ApiErrorAlert from './ApiErrorAlert.jsx';
+import ProfileFieldClearConfirm from './ProfileFieldClearConfirm.jsx';
 
-// The form inside one profile field card (PUT profile/field/update/). It sends nothing unless the value really changed.
-export default function ProfileFieldEditor({ companyId, field, onSaved, onCancel }) {
+// The form inside one profile field card (PUT profile/field/update/). It sends nothing unless the value really changed. A field that
+// holds a value can also be emptied: "Clear value" swaps the form for a confirmation.
+export default function ProfileFieldEditor({ companyId, field, onSaved, onCleared, onReload, onCancel }) {
   const [text, setText] = useState(() => currentText(field));
   const [problem, setProblem] = useState('');
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [clearing, setClearing] = useState(false);
   const unchanged = isUnchanged(field, text);
   const hint = hintFor(field);
   const multiline = field.dataType === 'TEXT'; // a text box keeps the lines a value may already have
@@ -33,6 +37,10 @@ export default function ProfileFieldEditor({ companyId, field, onSaved, onCancel
     }
   };
 
+  const askToClear = () => { setProblem(''); setError(null); setClearing(true); };
+
+  if (clearing) return <ProfileFieldClearConfirm companyId={companyId} field={field} onCleared={onCleared} onReload={onReload} onKeep={() => setClearing(false)} />;
+
   return (
     <form id="profileEditForm" className="mt-1" onSubmit={save} noValidate>
       <Control
@@ -53,9 +61,10 @@ export default function ProfileFieldEditor({ companyId, field, onSaved, onCancel
         {hint && <span className="text-secondary d-block">{hint}</span>}
       </div>
       <ApiErrorAlert error={error} />
-      <div className="d-flex gap-2 mt-2">
+      <div className="d-flex flex-wrap gap-2 mt-2">
         <button type="submit" id="profileEditSave" className="btn btn-sm btn-brand text-white" disabled={busy || unchanged} title={unchanged ? 'Nothing has changed' : undefined}>{busy ? 'Saving…' : 'Save'}</button>
         <button type="button" id="profileEditCancel" className="btn btn-sm btn-light" disabled={busy} onClick={onCancel}>Cancel</button>
+        {!isEmptyValue(field.value) && <button type="button" id="profileEditClear" className="btn btn-sm btn-outline-danger ms-auto" disabled={busy} onClick={askToClear}>Clear value</button>}
       </div>
     </form>
   );

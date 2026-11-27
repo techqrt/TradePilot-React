@@ -2,6 +2,37 @@
 
 Evidence for each binding step. Newest first.
 
+## 2026-11-27: PUT profile/field/clear/ — status: BOUND ("Clear value" on the sales-owned profile fields). WRITES DATA. ADMIN not verified
+
+**Scope:** in the editor of a sales-owned field that holds a value, a red-outlined "Clear value" opens a confirmation inside the card showing the stored value. Only "Yes, clear" sends the request. The card then reads "Unknown" with "The value was cleared.", and no longer counts as having information.
+
+**Test data:** the owner chose "Throwaways only". Companies #51 to #59 created and deleted (#51 to #55 backend, #56 to #59 screen); the editing regression run created and deleted #60 to #63. The 17 companies and profiles that existed before each run are identical afterwards.
+
+**Sign-in:** the Manager password used earlier that day answered 401 at the start of the work; the owner gave a new one in chat (not stored). ADMIN not tried with it.
+
+**Step 1, schema (49 paths):** `PUT /api/v1/profile/field/clear/` `{company_id, field_key}`; "Empty a sales-owned profile field. A person records that the field is now empty: the history stays and the field shows no value. Same access rules as update. A field with no value is a 409." Response: the field.
+
+**Step 4, backend (`docs/smoke/profile-field-clear-curl.sh`, MANAGER and SALES):**
+- 401; POST/PATCH/GET/DELETE 405; 400 for missing, null or empty parts, bad `company_id`, long or non-text key, list body, broken JSON; 404 unknown key, never-existing, huge or deleted company.
+- 403 research, derived and system fields; 409 Sales Owner (owner unchanged); 409 "This field has no value to clear" for a never-filled or already-cleared field.
+- SALES: 403 on a foreign company (for a filled and for an empty field); 200 as creator and owner, owner only, creator only. MANAGER 200.
+- Cleared field: `value` null, `verificationStatus` USER_PROVIDED, `claimCount` 1, confidence and lastVerifiedAt null, no gaps. History keeps the old value, superseded by an empty claim. The company's `updatedAt` does not move. Update with null is still 400.
+- Extra body keys ignored; `company_id` as text accepted.
+- **Quirk found:** with NO body, `?company_id=&field_key=` in the address also clears (200). This case (20b) was meant as a refusal; it emptied PO Status on throwaway #51, so case 30 ("clear a text field") then got 409. Text clearing is shown by cases 26 to 29 and 37. The script now aims 20b at its own field and labels it; the changed script was not rerun.
+
+**Step 6, UI (`docs/smoke/profile-clear-ui-smoke.cjs`, own dev server on 5174, headless installed Chrome): 33 of 33.**
+- REAL: button only for filled fields; confirmation shows the stored value as text and sends nothing; Keep it and Escape keep the typed text; one PUT, no query string; card and count follow the server's answer; set again after clearing; 0, date and amount; "Only fields with information"; reload; cleared by someone else (409, reload button); company deleted meanwhile; 375px; SALES disabled on a foreign company, clears as creator and as owner; server 403.
+- SIM (stand-in; UI logic only): 403, 500 without raw text, unreachable, double click sends one request.
+- Layout of the three editor buttons checked on #48 at 1280, 1000 and 375px with every write blocked in the browser (0 attempted): all inside the card.
+
+**Regressions:** `profile-edit-ui` 44/44 with `KEEP=no` (new switch: delete every throwaway), which now includes the disabled-button check; `company-profile-ui` 39/39. `npm run lint` and `npm run build` pass.
+
+**Not verified:** ADMIN; draft fields.
+
+**For the backend owner:** clear accepts its parameters from the address with no body; a cleared field reads as "user provided" with a claim but no value.
+
+**Proposed commit:** `feat(profile): bind clearing sales-owned fields to profile/field/clear/`
+
 ## 2026-11-27: PUT profile/field/update/ — status: BOUND (Edit on the sales-owned profile fields). WRITES DATA. ADMIN not verified
 
 **Scope:** on the company page, the nine sales-owned profile fields (Negotiation Status, Opportunity Stage, Value, Probability, Expected Order Date, PO Status, First Order Value, Repeat Order Potential, Customer Status) get an "Edit" button that opens a box inside the card. One field at a time. Sales Owner stays with the company's "Edit". `profile/field/clear` is NOT bound.

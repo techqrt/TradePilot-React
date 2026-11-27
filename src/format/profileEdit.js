@@ -25,7 +25,7 @@ const plain = (text) => text.replace(/^(-?)0+(?=\d)/, '$1').replace(/(\.\d*?)0+$
 // -> { value } to send, or { error } to show.
 export function parseValue(field, text) {
   const trimmed = text.trim();
-  if (!trimmed) return { error: 'Enter a value. A value cannot be removed here.' };
+  if (!trimmed) return { error: 'Enter a value. To empty the field, use “Clear value”.' };
   if (field.dataType === 'NUMBER') {
     if (!/^-?\d+(\.\d+)?$/.test(trimmed) || !Number.isFinite(Number(trimmed))) return { error: 'Enter a number.' };
     const number = Number(trimmed);

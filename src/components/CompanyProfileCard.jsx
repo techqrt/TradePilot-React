@@ -51,7 +51,7 @@ const withField = (profile, saved) => ({
   modules: profile.modules.map((module) => ({ ...module, fields: (module.fields || []).map((field) => (field.fieldKey === saved.fieldKey ? saved : field)) })),
 });
 
-// The company page's profile, bound to GET profile/get/ and, for the sales team's fields, PUT profile/field/update/. Every live
+// The company page's profile, bound to GET profile/get/ and, for the sales team's fields, PUT profile/field/update/ and clear/. Every live
 // dictionary field comes in one response, so the search and filters work on what is already loaded.
 export default function CompanyProfileCard() {
   const [params] = useSearchParams();
@@ -60,7 +60,7 @@ export default function CompanyProfileCard() {
   const [state, setState] = useState({ id, loading: Boolean(id), error: null, profile: null });
   const [filters, setFilters] = useState({ id, ...NO_FILTERS });
   const [reloadKey, setReloadKey] = useState(0);
-  const [edit, setEdit] = useState({ id, open: null, saved: null });
+  const [edit, setEdit] = useState({ id, open: null, done: null });
   const mayEdit = useMayEdit(id, reloadKey);
 
   // Editing the company can change what the profile says (Sales Owner is the company owner), so read it again.
@@ -93,20 +93,22 @@ export default function CompanyProfileCard() {
   const { search, group, onlyKnown } = filters.id === id ? filters : NO_FILTERS;
   const change = (patch) => setFilters({ id, search, group, onlyKnown, ...patch });
   // One field is edited at a time; another company starts with nothing open.
-  const { open, saved } = edit.id === id ? edit : { open: null, saved: null };
-  const onSaved = (field) => {
+  const { open, done } = edit.id === id ? edit : { open: null, done: null };
+  const finish = (notice) => (field) => {
     setState((current) => (current.id === id && current.profile ? { ...current, profile: withField(current.profile, field) } : current));
-    setEdit({ id, open: null, saved: field.fieldKey });
+    setEdit({ id, open: null, done: { key: field.fieldKey, notice } });
   };
   const editProps = (field) => {
     if (!isEditableField(field)) return {};
-    const close = () => setEdit({ id, open: null, saved: null });
+    const close = () => setEdit({ id, open: null, done: null });
+    // What is on screen is out of date (someone else emptied the field): close and read the profile again.
+    const reload = () => { close(); setReloadKey((key) => key + 1); };
     return {
-      saved: saved === field.fieldKey,
+      notice: done?.key === field.fieldKey ? done.notice : '',
       editButton: (
-        <button type="button" className="btn btn-sm btn-outline-brand profile-edit" data-edit-field={field.fieldKey} aria-label={`Edit ${field.label}`} disabled={mayEdit !== 'yes' || Boolean(open)} title={EDIT_TITLES[mayEdit]} onClick={() => setEdit({ id, open: field.fieldKey, saved: null })}>Edit</button>
+        <button type="button" className="btn btn-sm btn-outline-brand profile-edit" data-edit-field={field.fieldKey} aria-label={`Edit ${field.label}`} disabled={mayEdit !== 'yes' || Boolean(open)} title={EDIT_TITLES[mayEdit]} onClick={() => setEdit({ id, open: field.fieldKey, done: null })}>Edit</button>
       ),
-      editor: open === field.fieldKey ? <ProfileFieldEditor companyId={id} field={field} onSaved={onSaved} onCancel={close} /> : null,
+      editor: open === field.fieldKey ? <ProfileFieldEditor companyId={id} field={field} onSaved={finish('Saved.')} onCleared={finish('Cleared.')} onReload={reload} onCancel={close} /> : null,
     };
   };
   const total = groups.reduce((sum, item) => sum + item.fields.length, 0);
