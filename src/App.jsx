@@ -25,6 +25,7 @@ import ContactsPanel from './components/ContactsPanel.jsx';
 import CreateUserCard from './components/CreateUserCard.jsx';
 import LoginForm from './components/LoginForm.jsx';
 import RegisterForm from './components/RegisterForm.jsx';
+import SchemaPanel from './components/SchemaPanel.jsx';
 import UserChip from './components/UserChip.jsx';
 import LoadingState from './components/LoadingState.jsx';
 import { restoreSession } from './auth/restore.js';
@@ -171,7 +172,6 @@ function AppShell({ children }) {
     const root = shellRef.current;
     if (!root) return undefined;
     const timer = window.setTimeout(() => {
-      if (location.pathname === '/schema') buildSchema(root);
       if (location.pathname === '/company') hydrateCompanyScores(root);
       if (location.pathname === '/opportunity-scoring') initScoringQueue(root, navigate);
       if (location.pathname === '/opportunity-score-detail') hydrateScoreDetail(root);
@@ -212,6 +212,7 @@ const pagePanels = {
   'followup-detail': [{ rootId: 'followupDetailRoot', Component: FollowupDetail }],
   'contact-new': [{ rootId: 'contactNewRoot', Component: ContactNewForm }],
   'contact-detail': [{ rootId: 'contactDetailRoot', Component: ContactDetail }],
+  schema: [{ rootId: 'schemaRoot', Component: SchemaPanel }],
 };
 
 function PageView({ name }) {
@@ -237,26 +238,6 @@ function showToast(message) {
   toast.classList.add('show');
   window.clearTimeout(window.__tanshuToastTimer);
   window.__tanshuToastTimer = window.setTimeout(() => toast.classList.remove('show'), 2400);
-}
-
-const schemaGroups = {
-  'Basic Company Details': ['Client ID','Company Name','Contact Person','Status','Website Domain','Corporate Office Address','Business Type','Business Model','Distribution Model','City','State / Province','Country','Company LinkedIn Page','Existing Prospect LinkedIn'],
-  'Contact & Decision Makers': ['Phone 1','Phone 2','Phone 3','Email 1','Email 2','Email 3','Executive Decision Maker','Executive Role','Executive LinkedIn','Buying / Sourcing Decision Maker','Buying / Sourcing Role','Decision Maker Public Email','Decision Maker Public Phone','Economic Buyer','Procurement Buyer','Category Buyer','Technical / Quality Influencer','Final Approver','Decision-Maker Seniority','Decision-Maker Influence','Procurement Team Size','Other Relevant Decision Makers','Decision-Maker Verification','Preferred Contact Channel'],
-  'Market, Products & Commercial Profile': ['Product Categories','Retail / Store Presence','E-commerce Presence','Marketplaces','Key Retail Customers','Countries Served','Sourcing Countries','Private Label / Own Brand','Primary Product Category','Secondary Product Categories','Estimated Company Size','Estimated Annual Revenue','Number of Stores','Online Store URL','Major Sales Channels','Target Customer Segment','Price Positioning','Product Positioning','Current Supplier Type','Main Competitor Brands'],
-  'Research & Intelligence': ['Prospect Potential','Lead Score','Research Confidence','Last Researched Date','Recent Product Launches','Recent Expansion','Recent Sourcing Signals','Sustainability Positioning','Certifications / Compliance Requirements','Likely Buying Need','Evidence of Buying Trigger','Competitive Situation','Research Status'],
-  'Opportunity & Product Fit': ['Products We Can Supply','Product–Customer Fit','Likely Annual Purchase Potential','Estimated Order Size','Expected MOQ','Expected Buying Frequency','Seasonality','Potential India Sourcing Opportunity','Supplier Switching Signal','New Category Opportunity','Private Label Opportunity','OEM Opportunity','Urgency / Buying Timing','Buying Trigger'],
-  'Sales Strategy & Recommendations': ['Ideal Customer Fit Score','Product Fit Score','Volume Potential Score','Buying Signal Score','Decision-Maker Accessibility Score','Strategic Value Score','Sales Priority','Sales Thesis','Why Us','Recommended Product Selection','Recommended Sales Angle','Key Customer Pain Point','Likely Objections','Recommended Offer','Recommended MOQ','Recommended Price Position','Recommended Sample Strategy','Recommended Outreach Channel','Recommended Outreach Sequence','Next Best Action'],
-  'Outreach & Engagement': ['Best Email Day Range','Suggested Email Time UTC','Best WhatsApp Day Range','Suggested WhatsApp Time UTC','Email Outreach Template','WhatsApp Outreach Template','First Outreach Date','Last Contact Date','Last Contact Channel','Outreach Attempts','Email Status','LinkedIn Status','WhatsApp Status','Response Status','Response Sentiment'],
-  'Meetings, Samples & Quotation': ['Meeting Status','Meeting Date','Requirement Received','Sample Requested','Sample Sent','Sample Feedback','Quotation Sent','Quotation Value','Negotiation Status','Objection','Next Follow-Up Date','Next Action'],
-  'Opportunity Pipeline & Order': ['Sales Owner','Opportunity Stage','Opportunity Value','Opportunity Probability','Expected Order Date','PO Status','First Order Value','Repeat Order Potential','Customer Status'],
-  'Overall Account & Buying Scores': ['Account Fit Score','Buying Intent Score','Opportunity Score'],
-};
-
-function buildSchema(root) {
-  const grid = root.querySelector('#schemaGrid');
-  if (!grid || grid.dataset.rendered) return;
-  grid.dataset.rendered = 'true';
-  grid.innerHTML = Object.entries(schemaGroups).map(([group, fields]) => `<div class="col-xl-6"><div class="schema-group"><div class="schema-group-header">${group}<span class="float-end text-secondary">${fields.length} fields</span></div><div class="schema-list">${fields.map((field, index) => `<div><span>${index + 1}. ${field}</span><span>${/status|date|action|follow|quotation|meeting|sample|outreach|response|owner|stage|value|probability|order|po|customer/i.test(field) ? 'Team / CRM' : 'Research'}</span></div>`).join('')}</div></div></div>`).join('');
 }
 
 function initScoringQueue(root, navigate) {

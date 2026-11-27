@@ -27,3 +27,11 @@ body { font-size: 1rem; }
 .field-card .field-label{font-size:.62rem;text-transform:uppercase;color:#6b7684;letter-spacing:.4px;margin-bottom:3px;line-height:1.35}
 .field-card .field-value{font-size:.75rem;color:#405065;font-weight:700;overflow-wrap:anywhere}
 .field-card .profile-note{font-size:.65rem;overflow-wrap:anywhere}
+/* field schema (SchemaPanel) */
+.schema-rows{list-style:none;margin:0;padding:0;max-height:320px;overflow:auto}
+.schema-row{display:flex;justify-content:space-between;gap:12px;padding:8px 14px;border-top:1px solid #eef1f4}
+.schema-row .schema-main{min-width:0;overflow-wrap:anywhere}
+.schema-row .schema-label{font-size:.75rem;font-weight:700;color:#405065}
+.schema-row .schema-sub{font-size:.65rem;color:#6b7684}
+.schema-row .schema-note{font-style:italic}
+.schema-row .schema-meta{font-size:.65rem;color:#6b7684;text-align:right;flex:0 0 auto;max-width:40%}

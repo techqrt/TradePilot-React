@@ -2,6 +2,30 @@
 
 Evidence for each binding step. Newest first.
 
+## 2026-11-26: GET dictionary/field/get_all/ — status: BOUND (the field schema screen, read-only). ADMIN not verified
+
+**Scope:** `/schema` shows the server's field dictionary in place of the hard-coded list: every field grouped by the dictionary's group, with search (name or key), a group picker, an "owner" filter and "Show design notes". Read-only. `dictionary/field/get` is NOT bound (the list carries every property). No data was created or changed.
+
+**Step 1, schema (49 paths):** `GET /api/v1/dictionary/field/get_all/`; parameters `page_num`, `limit` (1 to 100), `search_key` (key and label), `module`, `owner_type`, `dictionary_status` (deprecated left out by default), `sort_by`, `sort_order`, `filter_key`/`filter_value`, `from_date`/`to_date` (DD-MM-YY), `values`; 400, 401, 403, 404, 409.
+
+**Step 4, backend (`docs/smoke/dictionary-field-curl.sh`, GET only plus one POST, MANAGER and SALES):** 401 (no token, garbage); 400 for a page past the end, `limit` 101/0/abc, `page_num` 0, unknown `module`/`owner_type`/`sort_order`/`sort_by`/`values`/`filter_key`, ISO `from_date`; POST 405; `page` is ignored; **`filter_key` alone returns nothing**, an unknown `filter_value` returns nothing. 146 fields (2 pages), unique ids and keys, 10 groups, all APPROVED version 1; owners RESEARCH 99, DERIVED 36, SALES 10, SYSTEM 1; 6 choice fields; 126 descriptions; identical for both roles.
+
+**Step 6, UI (`docs/smoke/schema-ui-smoke.cjs`, own dev server on 5174, headless installed Chrome): 29 of 29.**
+- REAL: two requests with bearer; all 146 fields once, in dictionary order; number, label, key, owner, type, user-entry flag and choices equal the API; group counts; no "144" left; no Demo badge; verification choices as status badges; design notes off by default and exact when shown; search equals the server's `search_key`; owner filter equals `owner_type`; combined filters; filters send no request; reload and return; 375px; loading state; SALES sees the same.
+- SIM (stand-in; UI logic only, NOT the server): 500 without raw text and recovery; a failing second page shows an error, never a partial list; unreachable; three pages; empty dictionary; hostile text; missing/unlisted values, Draft and Deprecated badges; sort order.
+- Screenshots reviewed (desktop and 375px).
+
+**Against the old hard-coded list:** same 10 groups and order; the server adds "Public Staff Contacts" and "Recent Trade Fairs" (146, was 144). The old Research / Team-CRM tag was guessed from the field name; the screen now shows the server's owner.
+
+**Design decisions:** the whole dictionary is loaded once and filtered in the browser; "Export schema" is disabled (it never did anything; export is not part of this binding); the sidebar entry reads "Field Schema"; descriptions are internal design notes, so they are hidden behind a checkbox.
+
+**Not verified:** ADMIN; real Draft or Deprecated fields (none exist). Other unbound screens (workflow, evidence review) still say "144-field".
+**Backend note for the owner:** field descriptions contain internal notes (for example "see sign-off S-6", "may be redundant") and every role can read them.
+
+**Changed:** new `src/api/dictionary.js`, `src/format/schema.js`, `src/components/SchemaPanel.jsx`, `docs/smoke/dictionary-field-curl.sh`, `docs/smoke/schema-ui-smoke.cjs`; `src/App.jsx` (panel; `schemaGroups` and `buildSchema` removed), `src/boundPages.js`, `src/page-content/schema.html`, `src/shell.js`, `src/styles/react-app.css`.
+**Checks:** `npm run lint` exit 0, `npm run build` exit 0.
+**Proposed commit:** `feat(schema): bind the field schema to dictionary/field/get_all/`
+
 ## 2026-11-26: DELETE companies/contact/delete/ — status: BOUND ("Delete" on the contact page, a soft delete) — WRITES DATA, NOT REVERSIBLE. ADMIN not verified
 
 **Scope:** a red-outlined "Delete" on `/contact-detail?id=<n>` with a confirmation step; after a delete the app returns to the Contacts list with a one-time "Contact deleted." note. One related safety change: "Change status" on a follow-up now blocks scheduling when its contact has been deleted.
