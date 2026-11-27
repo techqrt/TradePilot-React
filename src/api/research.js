@@ -1,0 +1,29 @@
+import { api } from './client.js';
+
+// GET research/run/get_all/?company_id=<n> -> RunPage { presentPage, totalPage, totalCount, data: Run[] }, newest first.
+// GET research/run/get/?run_id=<n> -> Run + { steps: [{ stepId, agentType, position, status, attempts, queriesUsed, addedEvidence,
+//   failureCode, startedAt, finishedAt }], cost: { estimatedUsd (text), searches, unpricedCalls } }
+// Run: { runId, companyId, companyName, status (PLANNED|RUNNING|STOPPED_THRESHOLDS_MET|STOPPED_BUDGET|STOPPED_NO_PROGRESS|FAILED|
+//   CANCELLED), stopReason, lane, identityConfidenceAtStart, identityConfidenceAtEnd, identityOverrideReason, maxSourceQueries,
+//   queriesUsed, maxGroundedQueries, groundedQueriesUsed, requestedById, startedAt, finishedAt, createdAt, updatedAt }
+// A missing or deactivated company is a 404; every role reads. Never use the generic filter_key/filter_value pair (a bad value is a 500).
+export async function fetchLatestRun(companyId, { signal } = {}) {
+  const { data } = await api.get('research/run/get_all/', { params: { company_id: companyId, limit: 1 }, signal });
+  return { total: data.totalCount, run: data.data[0] || null };
+}
+
+export async function fetchRun(runId, { signal } = {}) {
+  const { data } = await api.get('research/run/get/', { params: { run_id: runId }, signal });
+  return data;
+}
+
+// POST research/run/create/ { company_id, identity_override_reason? } -> Run with steps (201). EVERY ACCEPTED CALL COSTS MONEY: it
+// starts an AI research pass that runs in the background (poll fetchRun). Allowed: the company's creator, its sales owner, a MANAGER or
+// an ADMIN (403). 409 when the company already has an active run, when research cannot start (the message says why) or a daily limit is
+// reached. The reason (at most 1,000 characters) lets the run continue although the identity check is below 95.
+export async function startRun({ companyId, overrideReason = '' }) {
+  const body = { company_id: Number(companyId) };
+  if (overrideReason) body.identity_override_reason = overrideReason;
+  const { data } = await api.post('research/run/create/', body);
+  return data;
+}

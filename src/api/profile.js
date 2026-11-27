@@ -1,4 +1,5 @@
 import { api } from './client.js';
+import { shared } from './shared.js';
 
 // GET profile/get/?company_id=<n> -> Profile { companyId, companyName, companyGaps: Gap[], modules: [{ module, fields: Field[] }] }
 // Field: { fieldDefinitionId, fieldKey, label, uiGroup, dataType, cardinality, ownerType, enumValues, allowUserEntry,
@@ -31,3 +32,6 @@ export async function clearProfileField({ companyId, fieldKey }) {
   const { data } = await api.put('profile/field/clear/', { company_id: Number(companyId), field_key: fieldKey });
   return data;
 }
+
+// Several sections of the company page read the same profile at once; they share the request.
+export const loadProfile = (companyId) => shared(`profile:${companyId}`, () => fetchProfile(companyId));

@@ -248,7 +248,9 @@ const set = async (page, key, text) => { await start(page, key); await type(page
     check('12 REAL SALES, owner but not creator: enabled, and the save works', owner && (await serverField(P3.companyId, K('customer_status'))).value === 'Prospect');
 
     const slow = async (r) => { await sleep(1800); await r.continue(); };
-    await page.route(COMPANY_URL, slow); await page.reload(); await page.waitForSelector('#companyProfile [data-edit-field]');
+    await page.route(COMPANY_URL, slow); await page.reload();
+    // The sections stay hidden until the header has its company, so wait for the button to exist rather than to be visible.
+    await page.waitForSelector('#companyProfile [data-edit-field]', { state: 'attached' });
     const waiting = { disabled: await page.locator(editButton(po)).isDisabled(), title: await page.getAttribute(editButton(po), 'title') };
     await page.waitForFunction(() => !document.querySelector('[data-edit-field="internal.po_status"]').disabled, null, { timeout: 9000 });
     check('13 SIM SALES: while the company is being checked the buttons wait', waiting.disabled && /Checking whether/.test(waiting.title), JSON.stringify(waiting));

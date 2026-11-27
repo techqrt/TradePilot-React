@@ -2,6 +2,75 @@
 
 Evidence for each binding step. Newest first.
 
+## 2026-11-27: GET evidence/claim/get_all/ — status: BOUND (the company page completed, no sample content left)
+
+**Request:** finish the remaining sample sections of the company page, and explain the unfilled research. **Owner's choices:** show real fields even when empty; one more research run plus a backend report; temporary test records.
+
+**What each section reads now**
+| Section | Source | On #50 today |
+|---|---|---|
+| Score tiles | profile (4 derived fields) | "Not scored yet" |
+| AI opportunity brief | profile (4 fields) | Unknown, says so |
+| Opportunity scoring and recommended action | profile (9 scores, 6 actions); the sample "Score / edit scores" link removed | Unknown, says so |
+| Evidence, confidence and compliance | **evidence/claim/get_all** (new) | 66 entries, 5 fields in conflict |
+| Entity relationships and duplicate checks | company record and the profile's company gaps | type, identity 65%, 2 open questions; no duplicate check exists |
+| Research source coverage | counted from the same claims | 3 of 16 source types |
+
+**Run #2 on #50:** one request, same override reason; about 40 s, $0.186334. No new research field; 5 filled fields became open conflicts (19 -> 14). Other companies, contacts, follow-ups and notes unchanged. Report: `docs/research-gaps-report.md` (also uses the owner's own runs on #105 and #109, read only).
+
+**Step 4, backend (`docs/smoke/evidence-claim-curl.sh`):** 401, 405, 400/404 bad, unknown or deleted company, paging, sort, filters, conflict set, restricted (MANAGER 200, SALES 403), SALES reads; replaced and emptied values on temporary #106; existing companies, claims and conflicts identical. **Bugs:** empty `company_id` returns all claims; bad generic filter is a 500.
+
+**Step 6, UI (`docs/smoke/company-sections-ui-smoke.cjs`): 37 of 37.** REAL on #50 compared with the API (totals, newest entries, each entry's fields and link, filters, replaced, conflicts, coverage counts, entity card, shared requests, 375px), temporary companies (104 entries over two pages, empty, profile edit and clear appear without reload), missing and invalid company, SALES. SIM: hostile and unknown data, evidence or profile failing, unreachable.
+
+**Regressions:** `company-profile-ui` 39/39, `company-detail-ui` 20/20, `company-contacts-ui` 24/24, `research-ui` 36/36, `profile-clear-ui` 33/33, `profile-edit-ui` 44/44 with KEEP=no (first 43/44: its "buttons wait while checking" step still waited for a visible button, which has been hidden until the header loads since the earlier nesting fix; the test now waits for it to exist). NOT rerun: `engagement-ui`, `companies-list-ui`, `company-delete-ui`, `company-detail-real` (they create or delete data outside this approval, or were already outdated); their selectors were updated and syntax-checked. `npm run lint` and `npm run build` pass.
+
+**Not verified:** ADMIN; restricted evidence on screen (never requested); resolving a conflict (not bound).
+
+**Proposed commits:** `feat(research): bind research runs to research/run/get_all, get and create` then `feat(companies): replace the company page samples with server data` (the two share files; they may be committed together).
+
+## 2026-11-27: research runs (research/run/get_all, get, create) — status: BOUND. One real, paid run. ADMIN not verified
+
+**Scope (one screen action, three endpoints, chosen by the owner):** a "Research runs" card on the company page shows the latest run (status, why it ended, identity confidence, searches, estimated cost, every step), follows an active run every 5 seconds, and offers "Start research" behind a cost warning with an optional "continue past the identity check" reason. `research/run/cancel` is NOT bound.
+
+**Approval:** the owner enabled the research provider and approved ONE run on #50 TanshuVaidik, continuing past the identity check with the reason "Test run approved by the owner". (Earlier the same day `create` answered 409 "the research provider is not enabled".)
+
+**Step 1, schema (49 paths):** `POST research/run/create/` `{company_id, identity_override_reason?}`; creator, sales owner, MANAGER, ADMIN; 409 for an active run, provider off or daily limit. `get`, `get_all`.
+
+**Step 4, backend (`docs/smoke/research-run-curl.sh`, never sends a real company id to create):**
+- List: 401, 405, SALES reads, 404 unknown or deleted company, 400 bad parameters and past-the-end page. **Bug: `filter_key=companyId&filter_value=abc` is a 500 with raw text.**
+- Get: 401, 405, 400 missing or bad id, 404 unknown or huge; after the run, MANAGER and SALES read it.
+- Create refusals: 401, 405, 400 missing or bad parts and a reason over 1,000 characters, 404 never-existing company (also as SALES). Run count unchanged.
+
+**Real run, started from the screen** (a one-off script outside the repo that refused if any run existed and let one create through): one request `{"company_id":50,"identity_override_reason":"Test run approved by the owner"}`, 201, run #1. The screen showed Waiting to start, Running with the 11 steps advancing, then finished after about 40 seconds; 8 checks, none after it ended. Cost estimate $0.214292, 21 of 80 searches. Saved on #50: identity confidence 65, 40 UNVERIFIED claims, 20 gaps, 5 suggestions. Every other company and profile, and all contacts, follow-ups and notes, identical to before.
+
+**Found on real data and fixed:** "Finished: goals met" overstated a run with identity at 65 (now "Finished", the server's reason below it, capitalised); "1 searches" is now "1 search".
+
+**Step 6, UI (`docs/smoke/research-ui-smoke.cjs`, own dev server on 5174, headless installed Chrome; every create blocked in the browser): 36 of 36 on the final code.**
+- REAL: no-run company; confirmation sends nothing; reason rules; run #1 equals the server; the profile shows all 20 filled values (19 found by the research, marked Unverified, plus Sales Owner) and the gaps; not-found and invalid links; Refresh; SALES disabled on a foreign company, enabled on an owned one; no run created.
+- SIM (stand-in; UI logic only): start and follow to the end, a failed check, one create for same-instant clicks, leaving stops following, 409, 403, field error, 500 and unreachable ("may already have started", no second start), unknown status and values, load error, 375px.
+
+**First screen run** stopped on a test mistake (reopening the same address does not remount); fixed and rerun.
+
+**Regressions:** `company-profile-ui` 39/39, `company-detail-ui` 20/20 (SALES now makes three company reads), `company-contacts-ui` 24/24; profile Edit permissions for MANAGER and SALES checked with writes blocked. NOT rerun because they create data not approved this turn: `engagement-ui` (its notice wording was updated), `profile-edit-ui`, `profile-clear-ui`. `npm run lint` and `npm run build` pass.
+
+**Not verified:** ADMIN; a real 403 or active-run 409 on create (both would risk a second paid run); real FAILED, CANCELLED or budget stops.
+
+**Limits:** no stop button; only the latest run is shown; the header's identity confidence updates after a page reload.
+
+**Proposed commit:** `feat(research): bind research runs to research/run/get_all, get and create`
+
+## 2026-11-27: suggestions (notes-actions/suggestion/*) — status: BLOCKED, nothing bound
+
+**Schema (49 paths):** `suggestion/get_all|get|accept|dismiss`; "Suggestions cannot be created or edited over HTTP". `accept` creates a follow-up; `dismiss` needs a reason; one decision each.
+
+**Data read (MANAGER, read-only):** suggestions 0, research runs 0, research gaps 0, conflicts 0, evidence claims 6 (all on #48).
+
+**Attempt to produce data:** the owner chose "Run AI research once", on #50 TanshuVaidik, continuing past the identity check. One `POST research/run/create/` `{company_id: 50, identity_override_reason: "Test run approved by the owner"}` answered **409 "Research cannot start now: the research provider is not enabled"**. Not retried. Afterwards: 0 runs; companies, profiles, contacts, follow-ups and notes identical to the state saved before the attempt; suggestions and gaps still 0, claims still 6.
+
+**Nothing was built:** no screen change and no stand-in; `research/run/create` is not bound.
+
+**Needed from the backend owner:** enable the research provider, or add suggestions on a test company.
+
 ## 2026-11-27: DELETE notes-actions/note/delete/ — status: BOUND (Delete on one's own notes, a soft delete). WRITES DATA, not reversible. ADMIN not verified
 
 **Scope:** the signed-in user's own notes in the contact page's timeline get "Delete". A confirmation opens under the note; only "Yes, delete" sends the request. The history is then read again with the same filter and page, with "Note deleted.". While the confirmation is open the filters, pages, "Add note" and other note buttons are held.

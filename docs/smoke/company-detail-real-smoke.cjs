@@ -88,7 +88,7 @@ let companyId = null; let deactivated = false; let adminToken = null;
     const f = await factsOnScreen(page); const x = expectedFacts(c);
     check('2  UI: the six facts equal the API (confidence, resolved, owner, external ref, added, updated)', f['Identity confidence'] === x.confidence && f['Identity resolved'] === x.resolved && f.Owner === x.owner && f['External reference'] === x.ref && f.Added === x.added && f['Last updated'] === x.updated, JSON.stringify(f));
     check('2  UI: the avatar shows the initials of the name', (await page.locator('#companyHeader .avatar').innerText()) === NAME.split(/\s+/).slice(0, 2).map((w) => w[0]).join('').toUpperCase());
-    check('2  UI: the sample sections appear below ONE scoped "Demo data below" notice', (await page.locator('#companyDemoSections').isVisible()) && (await page.locator('.alert-warning:has-text("Demo data")').count()) === 1);
+    check('2  UI: the company sections appear, with no sample notice', (await page.locator('#companySections').isVisible()) && (await page.locator('.alert-warning:has-text("Demo data")').count()) === 0);
     await page.reload();
     await page.waitForSelector('#companyHeader');
     check('2  UI: a reload (session restored) shows the same company', (await page.locator('h1').innerText()) === NAME);
@@ -113,7 +113,7 @@ let companyId = null; let deactivated = false; let adminToken = null;
     await uiLogin(page3, E.TP_ADMIN_EMAIL, E.TP_ADMIN_PASSWORD);
     await page3.evaluate((p) => { window.history.pushState({}, '', p); window.dispatchEvent(new PopStateEvent('popstate')); }, `/company?id=${companyId}`);
     await page3.waitForSelector('#companyNotice', { timeout: 8000 });
-    check('4  UI: the old link now shows "This company was not found" and hides the sample sections', /was not found/.test(await page3.locator('.page').innerText()) && (await page3.locator('#companyDemoSections').isHidden()));
+    check('4  UI: the old link now shows "This company was not found" and hides the sample sections', /was not found/.test(await page3.locator('.page').innerText()) && (await page3.locator('#companySections').isHidden()));
     await ctx3.close();
 
     const leaks = consoleLines.filter((l) => /eyJ[A-Za-z0-9_-]{10,}/.test(l) || (E.TP_ADMIN_PASSWORD && l.includes(E.TP_ADMIN_PASSWORD)));

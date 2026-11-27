@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import axios from 'axios';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
-import { announceCompanyChanged, fetchCompany } from '../api/companies.js';
+import { RESEARCH_FINISHED, announceCompanyChanged, fetchCompany } from '../api/companies.js';
+import { publishCompany } from '../api/companyStore.js';
 import { canDeleteCompany, canEditCompany } from '../auth/permissions.js';
 import { useSession } from '../auth/session.js';
 import { UNKNOWN, confidenceLabel, dateLabel, initials, kindLabel, market, ownerLabel } from '../format/company.js';
@@ -24,8 +25,7 @@ function Fact({ label, value }) {
   );
 }
 
-// Header of the company detail, bound to GET companies/company/get/. Only the fields this endpoint
-// returns appear here; the rest of the page is still sample data and is labelled as such.
+// Header of the company detail, bound to GET companies/company/get/. Only the fields this endpoint returns appear here.
 export default function CompanyHeader() {
   const [params] = useSearchParams();
   const location = useLocation();
@@ -60,11 +60,27 @@ export default function CompanyHeader() {
     return () => controller.abort();
   }, [id, reloadKey]);
 
-  // The sections below (sample scores and brief, plus the live contacts and profile) only make sense next to a real
-  // company, so they stay hidden while loading, on an error and for a company that was not found.
+  // Other sections of the page show details of the same company without asking for it again.
+  useEffect(() => { publishCompany(state.company); return () => publishCompany(null); }, [state.company]);
+
+  // A finished research run may have changed the company: read it again without clearing the page.
+  useEffect(() => {
+    if (!id) return undefined;
+    const controller = new AbortController();
+    const refresh = () => {
+      fetchCompany(id, { signal: controller.signal })
+        .then((company) => setState((current) => (current.company && String(current.company.companyId) === id ? { ...current, company } : current)))
+        .catch(() => {});
+    };
+    window.addEventListener(RESEARCH_FINISHED, refresh);
+    return () => { controller.abort(); window.removeEventListener(RESEARCH_FINISHED, refresh); };
+  }, [id]);
+
+  // The sections below only make sense next to a real company, so they stay hidden while loading, on an error and for a company
+  // that was not found.
   const loaded = Boolean(state.company);
   useEffect(() => {
-    const sections = document.getElementById('companyDemoSections');
+    const sections = document.getElementById('companySections');
     if (sections) sections.hidden = !loaded;
   }, [loaded]);
 

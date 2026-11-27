@@ -1,10 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
-import axios from 'axios';
 import { useSearchParams } from 'react-router-dom';
-import { COMPANY_CHANGED, fetchCompany } from '../api/companies.js';
-import { fetchProfile } from '../api/profile.js';
-import { canEditCompany } from '../auth/permissions.js';
-import { useSession } from '../auth/session.js';
+import { COMPANY_CHANGED } from '../api/companies.js';
+import { announceEvidenceChanged } from '../api/evidence.js';
+import { loadProfile } from '../api/profile.js';
+import { useMayEditCompany } from '../auth/useMayEditCompany.js';
 import { groupFields, hasInformation } from '../format/profile.js';
 import { isEditableField } from '../format/profileEdit.js';
 import ApiErrorAlert from './ApiErrorAlert.jsx';
@@ -14,30 +13,6 @@ import ProfileFieldEditor from './ProfileFieldEditor.jsx';
 
 const VALID_ID = /^[1-9]\d{0,14}$/;
 const NO_FILTERS = { search: '', group: '', onlyKnown: false };
-
-// Who may change the sales team's fields is the same rule as for editing the company: its creator, its owner, a manager or an
-// admin. The profile does not say who those are, so for anyone else the company is read once. Returns 'yes', 'no' or 'checking';
-// if that read fails the answer is 'yes' and the server's 403 speaks.
-function useMayEdit(id, reloadKey) {
-  const { user } = useSession();
-  const [lookup, setLookup] = useState({ id: null, company: null });
-  const manager = user?.role === 'ADMIN' || user?.role === 'MANAGER';
-  const needsLookup = Boolean(id && user?.userId && !manager);
-
-  useEffect(() => {
-    if (!needsLookup) return undefined;
-    const controller = new AbortController();
-    fetchCompany(id, { signal: controller.signal })
-      .then((company) => setLookup({ id, company }))
-      .catch((error) => { if (!axios.isCancel(error)) setLookup({ id, company: null }); });
-    return () => controller.abort();
-  }, [id, needsLookup, reloadKey]);
-
-  if (!user?.userId) return 'checking';
-  if (manager) return 'yes';
-  if (lookup.id !== id) return 'checking';
-  return !lookup.company || canEditCompany(user, lookup.company) ? 'yes' : 'no';
-}
 
 const EDIT_TITLES = {
   yes: 'Edit this field',
@@ -61,7 +36,8 @@ export default function CompanyProfileCard() {
   const [filters, setFilters] = useState({ id, ...NO_FILTERS });
   const [reloadKey, setReloadKey] = useState(0);
   const [edit, setEdit] = useState({ id, open: null, done: null });
-  const mayEdit = useMayEdit(id, reloadKey);
+  // The sales team's fields follow the same rule as editing the company.
+  const mayEdit = useMayEditCompany(id, reloadKey);
 
   // Editing the company can change what the profile says (Sales Owner is the company owner), so read it again.
   useEffect(() => {
@@ -72,16 +48,13 @@ export default function CompanyProfileCard() {
 
   useEffect(() => {
     if (!id) return undefined;
-    const controller = new AbortController();
+    let wanted = true;
     // Keep the loaded profile on screen while the same company is read again; never show another company's.
     setState((current) => ({ id, loading: true, error: null, profile: current.id === id ? current.profile : null }));
-    fetchProfile(id, { signal: controller.signal })
-      .then((profile) => setState({ id, loading: false, error: null, profile }))
-      .catch((error) => {
-        if (axios.isCancel(error)) return;
-        setState({ id, loading: false, error, profile: null });
-      });
-    return () => controller.abort();
+    loadProfile(id)
+      .then((profile) => { if (wanted) setState({ id, loading: false, error: null, profile }); })
+      .catch((error) => { if (wanted) setState({ id, loading: false, error, profile: null }); });
+    return () => { wanted = false; };
   }, [id, reloadKey]);
 
   const profile = state.id === id ? state.profile : null;
@@ -97,6 +70,7 @@ export default function CompanyProfileCard() {
   const finish = (notice) => (field) => {
     setState((current) => (current.id === id && current.profile ? { ...current, profile: withField(current.profile, field) } : current));
     setEdit({ id, open: null, done: { key: field.fieldKey, notice } });
+    announceEvidenceChanged(); // the change added an evidence entry
   };
   const editProps = (field) => {
     if (!isEditableField(field)) return {};

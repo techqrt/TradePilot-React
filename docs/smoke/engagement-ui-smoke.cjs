@@ -131,7 +131,7 @@ const differences = (shown, want) => Object.keys({ ...shown, ...want }).filter((
     const full = await feedback.locator('.engagement-value').textContent();
     await feedback.locator('.engagement-more').click();
     check('3  REAL: a long note starts shortened, opens in full and closes again', full === LONG && (await feedback.locator('.engagement-value').textContent()) === want.sampleFeedback.value, `${want.sampleFeedback.value.length} then ${full.length} characters`);
-    check('4  REAL: the notice names the engagement summary among the real sections', /Only the header above, the Contacts card, the engagement summary and the company profile come from the server/.test(await page.locator('#companyDemoBadge').innerText()));
+    check('4  REAL: no sample notice remains on the company page', (await page.locator('#companyDemoBadge').count()) === 0 && !/Demo data/.test(await page.locator('.page').innerText()));
     await page.locator('#companyEngagement').scrollIntoViewIfNeeded(); await page.waitForTimeout(300);
     await page.locator('#companyEngagement').screenshot({ path: `${SCRATCH}/engagement-desktop.png` });
     await page.setViewportSize({ width: 375, height: 800 }); await page.waitForTimeout(1300);
@@ -160,8 +160,8 @@ const differences = (shown, want) => Object.keys({ ...shown, ...want }).filter((
     }
 
     await open(page, F);
-    const inside = await page.evaluate(() => ['companyContactsRoot', 'opportunityScoringPanel', 'companyEngagementRoot', 'companyProfileRoot', 'companyEvidence', 'entityResolutionDetails', 'sourceCoverageGrid'].filter((id) => !document.getElementById('companyDemoSections').contains(document.getElementById(id))));
-    check('8  REAL: every section below the header sits in the block that is hidden until a company loads, and all show for a real one', inside.length === 0 && (await page.locator('#opportunityScoringPanel').isVisible()) && (await page.locator('#companyProfile').isVisible()), inside.join(' '));
+    const inside = await page.evaluate(() => ['companyScoresRoot', 'companyBriefRoot', 'companyContactsRoot', 'companyScoringRoot', 'companyEngagementRoot', 'companyProfileRoot', 'companyEvidenceRoot', 'companyIdentityRoot', 'companySourcesRoot'].filter((id) => !document.getElementById('companySections').contains(document.getElementById(id))));
+    check('8  REAL: every section below the header sits in the block that is hidden until a company loads, and all show for a real one', inside.length === 0 && (await page.locator('#companyScoring').isVisible()) && (await page.locator('#companyProfile').isVisible()), inside.join(' '));
 
     // ================= switching, not found, invalid =================
     await open(page, F);
@@ -179,7 +179,7 @@ const differences = (shown, want) => Object.keys({ ...shown, ...want }).filter((
     check('9  REAL: a slow answer for the company just left never replaces the current one', (await page.locator('#engagementEmpty').count()) === 1 && (await page.locator('#companyEngagement [data-engagement]').count()) === 0);
     await page.unroute(ENGAGEMENT, overtaken);
     await go(page, '/company?id=999999'); await page.waitForTimeout(900);
-    const lower = ['#companyDemoSections', '#companyEngagement', '#companyProfile', '#opportunityScoringPanel', '#companyEvidence', '#entityResolutionDetails', '#sourceCoverageGrid'];
+    const lower = ['#companySections', '#companyEngagement', '#companyProfile', '#companyScoring', '#companyEvidence', '#companyIdentity', '#companySources'];
     const stillShown = []; for (const id of lower) if (await page.locator(id).isVisible()) stillShown.push(id);
     check('10 REAL: a company that does not exist: every section below the message is hidden (card, profile and samples), and no red error', stillShown.length === 0 && (await page.locator('.alert-danger').count()) === 0 && (await page.locator('#companyNotice').isVisible()), stillShown.join(' '));
     log.reads.length = 0;

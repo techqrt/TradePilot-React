@@ -56,7 +56,7 @@ const simHandler = (route) => {
   const nf = await pageText(page);
   check('1  REAL: an id that does not exist: ONE GET …/company/get/?company_id=999999 with bearer; "This company was not found" + Back to companies', log.reqs.length === 1 && log.reqs[0].method === 'GET' && log.reqs[0].path === '/api/v1/companies/company/get/' && JSON.stringify(log.reqs[0].params) === JSON.stringify({ company_id: '999999' }) && log.reqs[0].headers.authorization?.startsWith('Bearer ') && /This company was not found/.test(nf) && (await page.locator('a:has-text("Back to companies")').count()) === 1, JSON.stringify(log.reqs.map((r) => r.params)));
   check('1  REAL: the sample header ("Westfield Home") is gone from the header area and there is no heading', !/Westfield/.test(await page.locator('#companyHeaderRoot').innerText()) && (await page.locator('h1').count()) === 0);
-  check('1  REAL: on a not-found page the sample sections and their notice are HIDDEN (no Westfield data under "not found")', await page.locator('#companyDemoSections').isHidden() && (await page.locator('#companyDemoBadge').isHidden()));
+  check('1  REAL: on a not-found page the company sections are HIDDEN (nothing shown under "not found")', await page.locator('#companySections').isHidden());
 
   log.reqs.length = 0;
   await go(page, '/company');
@@ -97,8 +97,8 @@ const simHandler = (route) => {
   const full = await pageText(page);
   check('4  SIM: full company: name, "🇩🇪 Germany · Both · domain" subtitle, avatar initials', (await page.locator('h1').innerText()) === 'Sim Trading GmbH' && /Germany · Both · sim-trading\.example\.de/.test(full) && (await page.locator('#companyHeader .avatar').innerText()) === 'ST');
   check('4  SIM: the six facts show the API values (confidence 87, owner Admin, ref EXT-9001, dates)', /Identity confidence 87/.test(full) && /Owner Admin/.test(full) && /External reference EXT-9001/.test(full) && /Identity resolved 10\/20\/2026/.test(full) && /Added 10\/10\/2026/.test(full) && /Last updated 10\/30\/2026/.test(full), full.slice(0, 260));
-  const shown = await page.locator('.alert-warning:has-text("Demo data")').count();
-  check('4  SIM: once a company has loaded the sample sections appear with exactly one scoped "Demo data below" notice', (await page.locator('#companyDemoSections').isVisible()) && shown === 1 && /Only the header above, the Contacts card, the engagement summary and the company profile come from the server/.test(full), `notices=${shown}`);
+  await page.waitForTimeout(600);
+  check('4  SIM: once a company has loaded its sections appear, with no sample notice or sample content', (await page.locator('#companySections').isVisible()) && (await page.locator('#companyDemoBadge').count()) === 0 && !/Demo data/.test(await page.locator('.page').innerText()) && !/Westfield|246 recorded/.test(full));
   await page.waitForFunction(() => document.querySelector('#companyEditButton')?.title !== 'Loading your profile…');
   check('4  SIM: Edit is enabled for this signed-in user (ADMIN may edit any company; the edit form itself is covered by company-edit-ui-smoke) and Start follow-up carries the company (/followup-new?company_id=<id>)', !(await page.locator('#companyEditButton').isDisabled()) && /^\/followup-new\?company_id=\d+$/.test(await page.locator('#companyHeader a:has-text("Start follow-up")').getAttribute('href')));
   await go(page, '/company?id=102');
@@ -122,9 +122,9 @@ const simHandler = (route) => {
     await uiLogin(page, email, password);
     await go(page, '/company?id=999999');
     await page.waitForSelector('#companyNotice');
-    // The header reads the company; for a SALES user the profile card also reads it once, to decide whether Edit is allowed.
+    // The header reads the company; for a SALES user the profile and research cards also read it once each, to decide what is allowed.
     await page.waitForTimeout(800);
-    check(`6  REAL: ${label} gets the same answer (request made, not-found notice, no error alert)`, log.reqs.length === (label === 'SALES' ? 2 : 1) && log.reqs.every((r) => r.params.company_id === '999999') && (await page.locator('.alert-danger').count()) === 0, `${log.reqs.length} request(s)`);
+    check(`6  REAL: ${label} gets the same answer (request made, not-found notice, no error alert)`, log.reqs.length === (label === 'SALES' ? 3 : 1) && log.reqs.every((r) => r.params.company_id === '999999') && (await page.locator('.alert-danger').count()) === 0, `${log.reqs.length} request(s)`);
     consoleAll.push(...log.console); await ctx.close();
   }
 

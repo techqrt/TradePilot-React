@@ -12,7 +12,14 @@ import { BOUND_PAGES, DEMO_BADGE_HTML } from './boundPages.js';
 import ChangePasswordCard from './components/ChangePasswordCard.jsx';
 import CompaniesPanel from './components/CompaniesPanel.jsx';
 import CompanyContactsCard from './components/CompanyContactsCard.jsx';
+import CompanyBrief from './components/CompanyBrief.jsx';
+import CompanyEvidenceCard from './components/CompanyEvidenceCard.jsx';
+import CompanyIdentityCard from './components/CompanyIdentityCard.jsx';
+import CompanyScoreTiles from './components/CompanyScoreTiles.jsx';
+import CompanyScoring from './components/CompanyScoring.jsx';
+import CompanySourcesCard from './components/CompanySourcesCard.jsx';
 import CompanyEngagementCard from './components/CompanyEngagementCard.jsx';
+import CompanyResearchCard from './components/CompanyResearchCard.jsx';
 import CompanyHeader from './components/CompanyHeader.jsx';
 import CompanyNewForm from './components/CompanyNewForm.jsx';
 import CompanyProfileCard from './components/CompanyProfileCard.jsx';
@@ -173,7 +180,6 @@ function AppShell({ children }) {
     const root = shellRef.current;
     if (!root) return undefined;
     const timer = window.setTimeout(() => {
-      if (location.pathname === '/company') hydrateCompanyScores(root);
       if (location.pathname === '/opportunity-scoring') initScoringQueue(root, navigate);
       if (location.pathname === '/opportunity-score-detail') hydrateScoreDetail(root);
     }, 0);
@@ -203,9 +209,16 @@ const pagePanels = {
   companies: [{ rootId: 'companiesRoot', Component: CompaniesPanel }],
   company: [
     { rootId: 'companyHeaderRoot', Component: CompanyHeader },
+    { rootId: 'companyScoresRoot', Component: CompanyScoreTiles },
+    { rootId: 'companyBriefRoot', Component: CompanyBrief },
     { rootId: 'companyContactsRoot', Component: CompanyContactsCard },
+    { rootId: 'companyScoringRoot', Component: CompanyScoring },
+    { rootId: 'companyResearchRoot', Component: CompanyResearchCard },
     { rootId: 'companyEngagementRoot', Component: CompanyEngagementCard },
     { rootId: 'companyProfileRoot', Component: CompanyProfileCard },
+    { rootId: 'companyEvidenceRoot', Component: CompanyEvidenceCard },
+    { rootId: 'companyIdentityRoot', Component: CompanyIdentityCard },
+    { rootId: 'companySourcesRoot', Component: CompanySourcesCard },
   ],
   'company-new': [{ rootId: 'companyNewRoot', Component: CompanyNewForm }],
   contacts: [{ rootId: 'contactsRoot', Component: ContactsPanel }],
@@ -277,28 +290,6 @@ function initScoringQueue(root, navigate) {
 }
 
 
-
-function hydrateCompanyScores(root) {
-  const cards = root.querySelector('#companyScoreCards');
-  if (!cards || cards.dataset.rendered) return;
-  cards.dataset.rendered = 'true';
-  let rows = [];
-  try { rows = JSON.parse(localStorage.getItem('tanshuOpportunityRecords') || '[]'); } catch { rows = []; }
-  const params = new URLSearchParams(window.location.search);
-  const companyName = (params.get('company') || 'Westfield Home').toLowerCase();
-  const row = rows.find((item) => String(item.id) === params.get('record') || String(item.company || item.name || '').toLowerCase() === companyName);
-  const dimensions = ['Company Fit','Product Fit','Market Fit','Sourcing Fit','Price Fit','Channel Fit','Sustainability Fit','Growth / Trigger Score','Decision-Maker Access','Existing Relationship Strength','Data / Evidence Confidence'];
-  const demo = [94,91,86,82,78,90,74,88,68,72,89];
-  const scores = dimensions.map((name, index) => ({ name, score: Number(row?.scores?.[index] ?? demo[index]), rationale: row?.rationales?.[index] || 'Review supporting evidence and research confidence for this dimension.' }));
-  const average = row?.overallScore ?? Math.round(scores.reduce((sum, item) => sum + item.score, 0) / scores.length);
-  cards.innerHTML = `<div class="score-summary"><span>Overall opportunity score</span><strong>${average}<small>/100</small></strong><em>${row?.status === 'Scored' ? 'Individually scored' : 'Demo / preliminary score'}</em></div>` + scores.map((item) => `<div class="score-item"><div class="d-flex justify-content-between gap-2"><b>${item.name}</b><strong>${item.score}/100</strong></div><div class="progress my-2" role="progressbar" aria-valuenow="${item.score}" aria-valuemin="0" aria-valuemax="100"><div class="progress-bar" style="width:${item.score}%"></div></div><small>${item.rationale}</small></div>`).join('');
-  const rationales = root.querySelector('#scoreRationales');
-  if (rationales) rationales.innerHTML = scores.map((item) => `<div class="detail-list"><b>${item.name}</b><span>${item.rationale}</span></div>`).join('');
-  const recommendation = root.querySelector('#salesRecommendation');
-  if (recommendation && !recommendation.textContent.trim()) recommendation.textContent = row?.nextAction || 'Send a tailored product catalogue and request a sourcing discovery meeting.';
-  const status = root.querySelector('#companyRecordStatus');
-  if (status) status.textContent = row?.status === 'Scored' ? 'Scored record' : 'Research preview';
-}
 
 function hydrateScoreDetail(root) {
   const form = root.querySelector('#individualScoreForm');

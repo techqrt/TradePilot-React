@@ -1,4 +1,5 @@
 import { api } from './client.js';
+import { forgetShared } from './shared.js';
 
 // GET companies/company/get_all/ -> CompanyPage
 //   { presentPage, totalPage, totalCount, nextPageUrl?, previousPageUrl?, data: Company[] }
@@ -61,4 +62,8 @@ export async function deleteCompany(companyId) {
 
 // Sections that show something derived from the company (the profile's Sales Owner) listen for this and read again.
 export const COMPANY_CHANGED = 'tp:company-changed';
-export const announceCompanyChanged = () => window.dispatchEvent(new Event(COMPANY_CHANGED));
+export const announceCompanyChanged = () => { forgetShared(); window.dispatchEvent(new Event(COMPANY_CHANGED)); };
+
+// A research run that ends can change the company itself (its identity confidence), so the header reads it again.
+export const RESEARCH_FINISHED = 'tp:research-finished';
+export const announceResearchFinished = () => { announceCompanyChanged(); window.dispatchEvent(new Event(RESEARCH_FINISHED)); };

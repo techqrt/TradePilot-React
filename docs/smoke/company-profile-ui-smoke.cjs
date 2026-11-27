@@ -122,8 +122,8 @@ const simProfile = (companyId, name, fields = simFields, companyGaps = []) => ({
   const known = fields.filter((f) => f.value !== null || f.verificationStatus || f.claimCount > 0 || f.openGaps.length || f.hasConflict || f.hasRestrictedEvidence).length;
   check('4  REAL: the counter reads "<known> of <total> fields have information"', (await page.locator('#companyProfileCount').innerText()) === `${known} of ${fields.length} fields have information`, await page.locator('#companyProfileCount').innerText());
   const profileText = await page.locator('#companyProfile').innerText();
-  const notice = await page.locator('#companyDemoBadge').innerText();
-  check('5  REAL: the sample profile is gone (no Westfield values, no "Not researched", no unwired tabs) and the notice says the profile is real', !/Westfield|James Davis|Not researched/.test(profileText) && (await page.locator('#profileFields, [data-detail-tab]').count()) === 0 && /Only the header above, the Contacts card, the engagement summary and the company profile come from the server/.test(notice) && !/144-field/.test(notice), notice);
+
+  check('5  REAL: the sample profile is gone (no Westfield values, no "Not researched", no unwired tabs) and no sample notice remains', !/Westfield|James Davis|Not researched/.test(profileText) && (await page.locator('#profileFields, [data-detail-tab]').count()) === 0 && (await page.locator('#companyDemoBadge').count()) === 0 && !/Demo data/.test(await page.locator('.page').innerText()));
 
   log.profile.length = 0;
   await page.fill('#companyProfileSearch', 'EMAIL');
@@ -157,7 +157,7 @@ const simProfile = (companyId, name, fields = simFields, companyGaps = []) => ({
 
   log.profile.length = 0;
   await go(page, '/company?id=999999'); await page.waitForSelector('#companyNotice'); await sleep(500);
-  check('10 REAL: a company that does not exist: profile answers 404 quietly in the hidden section, no red alert', (await page.locator('.alert-danger').count()) === 0 && (await page.locator('#companyDemoSections').isHidden()) && log.profile.length === 1 && (await page.locator('#companyProfile .field-card').count()) === 0, `requests=${log.profile.length}`);
+  check('10 REAL: a company that does not exist: profile answers 404 quietly in the hidden section, no red alert', (await page.locator('.alert-danger').count()) === 0 && (await page.locator('#companySections').isHidden()) && log.profile.length === 1 && (await page.locator('#companyProfile .field-card').count()) === 0, `requests=${log.profile.length}`);
   log.profile.length = 0;
   await go(page, '/company?id=abc');
   check('10 REAL: an invalid link sends NO profile request and shows no card', log.profile.length === 0 && (await page.locator('#companyProfile').count()) === 0);

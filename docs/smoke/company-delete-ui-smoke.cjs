@@ -127,7 +127,7 @@ const search = async (page, path, labelText, term) => { await go(page, path); aw
 
     // ================= what the user finds afterwards =================
     await go(page, `/company?id=${U1.companyId}`); await page.waitForSelector('#companyNotice');
-    check('3  REAL: the old company link says it was not found (no red alert) and shows none of the sections', /was not found/.test(await page.locator('#companyNotice').innerText()) && (await page.locator('.alert-danger').count()) === 0 && (await page.locator('#companyDemoSections').isHidden()));
+    check('3  REAL: the old company link says it was not found (no red alert) and shows none of the sections', /was not found/.test(await page.locator('#companyNotice').innerText()) && (await page.locator('.alert-danger').count()) === 0 && (await page.locator('#companySections').isHidden()));
     await go(page, `/contact-detail?id=${K1.contactId}`); await page.waitForSelector('#contactNotice');
     check('3  REAL: its contact\'s link says the contact was not found', /was not found/.test(await page.locator('#contactNotice').innerText()));
     await go(page, `/followup-detail?id=${F1.actionId}`); await page.waitForSelector('#followupNotice');

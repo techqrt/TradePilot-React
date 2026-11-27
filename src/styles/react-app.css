@@ -60,3 +60,21 @@ body { font-size: 1rem; }
 .contact-timeline .note-edit{font-size:.72rem}
 .contact-timeline .note-form .form-text{font-size:.7rem}
 .contact-timeline .note-delete{max-width:36rem}
+.research-fact{display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-bottom:1px solid var(--border)}
+.research-fact dt{font-weight:400;font-size:.75rem;color:var(--muted);flex:0 0 45%}
+.research-fact dd{margin:0;text-align:right;font-size:.8rem;font-weight:600;min-width:0;overflow-wrap:anywhere}
+.research-step{padding:8px 0;border-bottom:1px solid var(--border);font-size:.8rem}
+.research-step small{display:block;color:var(--muted);font-size:.7rem;overflow-wrap:anywhere}
+.research-note{font-size:.7rem;color:var(--muted);margin-top:6px}
+.research-confirm{max-width:44rem}
+.score-missing{font-size:.95rem;font-weight:600;color:var(--muted);padding:6px 0}
+.claim{padding:10px 0;border-bottom:1px solid var(--border);overflow-wrap:anywhere}
+.claim-value{font-size:.85rem;margin-top:4px;white-space:pre-wrap}
+.claim-quote{border-left:3px solid var(--border);padding-left:10px;margin:6px 0 4px}
+.claim-quote-text{font-size:.75rem;color:var(--muted);white-space:pre-wrap}
+.claim-more{font-size:.68rem}
+.claim-source{font-size:.75rem}
+.claim small{display:block;color:var(--muted);font-size:.68rem}
+#companyEvidence .form-select{padding-right:2.25rem}
+.sources-table td,.sources-table th{font-size:.75rem}
+#identityGaps .profile-note{font-size:.75rem;margin-bottom:6px}
