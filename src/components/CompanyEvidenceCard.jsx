@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { Link, useLocation } from 'react-router-dom';
 import { loadClaims, loadConflicts } from '../api/evidence.js';
 import { loadProfile } from '../api/profile.js';
 import { UNKNOWN, confidenceLabel, dateLabel } from '../format/company.js';
@@ -48,6 +49,7 @@ function Claim({ claim, openConflict, chosen }) {
 // work on what is loaded. Conflicts are listed and decided above the entries (CompanyConflicts).
 export default function CompanyEvidenceCard() {
   const id = useCompanyId();
+  const { pathname } = useLocation();
   const claims = useCompanySection(id, loadClaims);
   const profile = useCompanySection(id, loadProfile);
   const conflicts = useCompanySection(id, loadConflicts);
@@ -75,6 +77,7 @@ export default function CompanyEvidenceCard() {
     <div className="card p-3 mb-3" id="companyEvidence">
       <div className="panel-title">Evidence, confidence &amp; compliance</div>
       <p className="text-secondary small mb-0">Where each profile value came from. Evidence from restricted sources is not listed.</p>
+      {pathname === '/company' && all && <Link className="small d-inline-block mt-1" id="evidenceReviewLink" to={`/evidence-review?id=${id}`}>Open the evidence review</Link>}
       <SectionState data={all} error={claims.error} retry={claims.retry} loading="Loading evidence…" />
       {all && all.length === 0 && <p className="small text-secondary mt-3 mb-0" id="evidenceEmpty">No evidence has been recorded for this company.</p>}
       {all && all.length > 0 && (

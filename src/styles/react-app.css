@@ -98,3 +98,7 @@ body { font-size: 1rem; }
 .suggestion-evidence li{margin-bottom:6px}
 .suggestion small{display:block;color:var(--muted);font-size:.68rem;margin-top:4px}
 #companySuggestions .form-select{padding-right:2.25rem}
+/* evidence review: the counts, readable */
+#reviewTiles .detail-kpi small{font-size:.7rem}
+#reviewTiles .detail-kpi b{font-size:1.15rem}
+#reviewChooser{max-width:44rem}

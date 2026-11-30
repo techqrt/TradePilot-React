@@ -1,5 +1,5 @@
 import { api } from './client.js';
-import { forgetShared } from './shared.js';
+import { forgetShared, shared } from './shared.js';
 
 // GET companies/company/get_all/ -> CompanyPage
 //   { presentPage, totalPage, totalCount, nextPageUrl?, previousPageUrl?, data: Company[] }
@@ -33,6 +33,9 @@ export async function fetchCompany(companyId, { signal } = {}) {
   const { data } = await api.get('companies/company/get/', { params: { company_id: companyId }, signal });
   return data;
 }
+
+// The same read for a section loaded with useCompanySection: callers asking at the same moment share one request.
+export const loadCompany = (companyId) => shared(`company:${companyId}`, () => fetchCompany(companyId));
 
 // POST companies/company/create/ -> Company (201). Body is snake_case. Only display_name is required.
 // The server trims the name, upper-cases country_code, defaults entity_kind to UNRESOLVED, ignores any

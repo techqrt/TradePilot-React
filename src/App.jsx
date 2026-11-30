@@ -26,6 +26,7 @@ import CompanyHeader from './components/CompanyHeader.jsx';
 import CompanyNewForm from './components/CompanyNewForm.jsx';
 import CompanyProfileCard from './components/CompanyProfileCard.jsx';
 import ContactDetail from './components/ContactDetail.jsx';
+import EvidenceReview from './components/EvidenceReview.jsx';
 import FollowupDetail from './components/FollowupDetail.jsx';
 import FollowupNewForm from './components/FollowupNewForm.jsx';
 import FollowupsBadge from './components/FollowupsBadge.jsx';
@@ -232,6 +233,7 @@ const pagePanels = {
   'contact-new': [{ rootId: 'contactNewRoot', Component: ContactNewForm }],
   'contact-detail': [{ rootId: 'contactDetailRoot', Component: ContactDetail }],
   schema: [{ rootId: 'schemaRoot', Component: SchemaPanel }],
+  'evidence-review': [{ rootId: 'evidenceReviewRoot', Component: EvidenceReview }],
 };
 
 function PageView({ name }) {

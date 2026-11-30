@@ -2,6 +2,27 @@
 
 Evidence for each binding step. Newest first.
 
+## 2026-11-30: the Evidence review screen — status: BOUND (read-only; reuse of bound endpoints). ADMIN not verified
+
+**Why this screen:** the master prompt's S10 lists it with the dictionary, profile and evidence endpoints; dashboard and research screens are listed as LATER.
+
+**Scope (one screen):** `/evidence-review` shows a company chooser, or for `?id=<n>` the company name, four counts (fields with a value, conflicts waiting, open research gaps, evidence entries in use) and the evidence list with its conflicts (MANAGER and ADMIN can decide them, as on the company page). The company page's evidence card and workflow step 06 link to it. Removed with the sample content: "Corroborated facts" and "Save review" (the server has no such value and nowhere to save review notes). "Proceed to scoring" became a link labelled as sample data.
+
+**Step 1, schema (49 paths, fetched 2026-11-30):** `companies/company/get`, `profile/get`, `evidence/claim/get_all`, `evidence/conflict/get_all`, `research/gap/get_all`, all already bound.
+
+**Step 4, backend (`docs/smoke/evidence-review-curl.sh`, read-only):** for each of the five: 401 without or with a bad token, 400 for a non-number id, 404 unknown and deleted company, SALES reads. On #50, #105 and #14 the answers agree: the profile's conflict marks equal the open conflicts, each open conflict has its claims in the list, the profile's open gaps equal the open gap rows, every row belongs to the company, SALES gets the same rows. `evidence-claim-curl.sh` was not re-run (it creates a temporary company).
+
+**Step 6, UI (`docs/smoke/evidence-review-ui-smoke.cjs`, own dev server on 5175, installed Chrome): 34 of 34.** The browser blocks `resolve`.
+- First run 31/34: the company was read twice (StrictMode runs effects twice and that read was not shared). Fixed with `loadCompany`.
+- REAL (#50, #105, #14, #47, 999999): chooser and search, one read per source with the company id, counts and list against the server, conflicts, decision form opened and cancelled, re-read on change, 375px, company changes, not found, invalid links, entry points, SALES, no write sent, data unchanged.
+- SIM (stand-in; UI logic only): one failed count with retry, failed and unreachable company read, hostile long name.
+
+**Regressions:** `company-sections-ui` 32/32 with `READ_ONLY=yes`, `conflict-ui` 36/36 (no decision), `company-detail-ui` 20/20. Lint and build pass. No data created or changed.
+
+**Not verified:** ADMIN; a real decision made from this screen (the same form made the one approved decision on the company page).
+
+**Proposed commit:** `feat(evidence): connect the evidence review screen to the server`
+
 ## 2026-11-30: PUT notes-actions/suggestion/accept/ and dismiss/ — status: BOUND. One real decision each. Both permanent. ADMIN not verified
 
 **Scope (one screen action, deciding a suggestion):** "Accept" and "Dismiss" on each waiting suggestion in the company page's card. Accept opens a form (title, priority, due time, assign to me, message; only changes are sent) and says it creates one follow-up that is a draft unless it has both a person and a due time. Dismiss requires a reason. One form at a time; filters, pages and other buttons are held while it is open. A suggestion naming a contact who is marked Do not contact, is gone, or cannot be checked can only be dismissed. After a decision: a note (with a link to the new follow-up), the list, the sidebar badge and the engagement summary are read again.
