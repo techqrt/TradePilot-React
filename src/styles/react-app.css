@@ -88,3 +88,12 @@ body { font-size: 1rem; }
 .gap-next{font-size:.75rem;margin-top:2px;white-space:pre-wrap}
 .gap small{display:block;color:var(--muted);font-size:.68rem;margin-top:2px}
 #companyGaps .form-select{padding-right:2.25rem}
+.suggestion{padding:10px 0;border-bottom:1px solid var(--border);overflow-wrap:anywhere}
+.suggestion-text,.suggestion-decision{font-size:.8rem;margin-top:3px}
+.suggestion-long{display:inline;white-space:pre-wrap}
+.suggestion-cites,.suggestion-no-evidence{font-size:.72rem}
+.suggestion-no-evidence{margin-top:4px}
+.suggestion-evidence{border-left:3px solid var(--border);padding-left:10px;margin-top:6px;font-size:.78rem}
+.suggestion-evidence li{margin-bottom:6px}
+.suggestion small{display:block;color:var(--muted);font-size:.68rem;margin-top:4px}
+#companySuggestions .form-select{padding-right:2.25rem}

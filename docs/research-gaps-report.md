@@ -121,3 +121,8 @@ Suggested: treat a rewording or a fuller form of the same fact (for example an a
 - The repeat run on #109 again created conflicts (five), as in finding 3.
 - Findings 1 and 2 still hold on all three: no field in the sales recommendation module and no derived field has a value.
 - Run 2 on #50 recorded open "Unknown" gaps on four fields that already have a value: Marketplaces, Online Store URL, Recent Product Launches and Recent Expansion.
+
+## Suggestions (checked later on 2026-11-27)
+
+- All 38 suggestions on the server were of type `RESEARCH_GAP`, with an empty body and no confidence; no next action, opening message, approach, timing or contact suggestion has been produced.
+- A suggestion is not updated when its matter is settled: #6 on company #50, "Decide the conflict on Corporate Office Address", was still `SUGGESTED` after that conflict (#1) was resolved.

@@ -15,6 +15,7 @@ import CompanyContactsCard from './components/CompanyContactsCard.jsx';
 import CompanyBrief from './components/CompanyBrief.jsx';
 import CompanyEvidenceCard from './components/CompanyEvidenceCard.jsx';
 import CompanyGapsCard from './components/CompanyGapsCard.jsx';
+import CompanySuggestionsCard from './components/CompanySuggestionsCard.jsx';
 import CompanyIdentityCard from './components/CompanyIdentityCard.jsx';
 import CompanyScoreTiles from './components/CompanyScoreTiles.jsx';
 import CompanyScoring from './components/CompanyScoring.jsx';
@@ -214,6 +215,7 @@ const pagePanels = {
     { rootId: 'companyBriefRoot', Component: CompanyBrief },
     { rootId: 'companyContactsRoot', Component: CompanyContactsCard },
     { rootId: 'companyScoringRoot', Component: CompanyScoring },
+    { rootId: 'companySuggestionsRoot', Component: CompanySuggestionsCard },
     { rootId: 'companyResearchRoot', Component: CompanyResearchCard },
     { rootId: 'companyGapsRoot', Component: CompanyGapsCard },
     { rootId: 'companyEngagementRoot', Component: CompanyEngagementCard },

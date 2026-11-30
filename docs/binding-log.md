@@ -2,6 +2,22 @@
 
 Evidence for each binding step. Newest first.
 
+## 2026-11-27: suggestions (notes-actions/suggestion/get_all, get) — status: BOUND (viewing only). ADMIN not verified
+
+**Scope (one screen action, two reads):** a "Suggestions" card on the company page: totals per state, filters (state, type, text), 8 per page, each with title, type, priority, verification status, reason, missing information, confidence, source and run. "Show the evidence it cites" reads that suggestion and lists the cited entries. Accept and dismiss are not bound.
+
+**Step 1, schema (49 paths):** `get_all`, `get?suggestion_id=` (adds `evidenceClaimIds`); `accept` and `dismiss` exist, not used.
+
+**Step 4, backend (`docs/smoke/suggestion-read-curl.sh`, 46 cases, read-only):** 401, 405, 400 bad parameters and past-the-end page, 404 unknown or deleted company or suggestion, filters, sort, search, SALES reads. All 38 suggestions: `get` equals the list row, every cited entry is in the company's evidence, counts match. **Bugs: an empty `company_id` returns every company's suggestions; `filter_key=companyId` with a bad or no value is a 500 with raw text; a suggestion to decide a conflict stays waiting after the conflict is resolved.**
+
+**Step 6, UI (`docs/smoke/company-suggestions-ui-smoke.cjs`, own dev server on 5174, installed Chrome): 42 of 42 on the final code** (40 of 40 before the settled-conflict note was added).
+- REAL (#50, #105, #14): reads, totals, every row against the server, paging, filters, search, cited evidence against `get` and the evidence list, the settled note on the one decided conflict and not on the four open ones, re-read on change, 375px, other company, none, not found, invalid link, SALES, no write sent.
+- SIM (stand-in; UI logic only): other types, accepted and dismissed ones (no real ones exist), hostile and long text, unknown values, failed and unreachable reads, unlisted cited entry, conflicts unavailable, several pages, one failed page.
+
+**Regressions:** `company-sections-ui` 32/32 with `READ_ONLY=yes`, `company-profile-ui` 39/39, `company-detail-ui` 20/20. Lint and build pass. No data created or changed.
+
+**Proposed commit:** `feat(suggestions): bind the company suggestions to notes-actions/suggestion/get_all and get`
+
 ## 2026-11-27: GET research/gap/get_all/ — status: BOUND (the research gaps card, read-only). ADMIN not verified
 
 **Scope:** a "Research gaps" card on the company page, under the research runs: open and closed totals, a count of research fields with and without a value (from the profile), filters (status, reason, text), 8 gaps per page, each with its field, reason, text, suggested next step, run, and the evidence entry that answered it. An open gap on a field that already has a value is marked.
