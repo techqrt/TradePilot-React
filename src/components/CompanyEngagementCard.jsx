@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import axios from 'axios';
 import { Link, useSearchParams } from 'react-router-dom';
+import { FOLLOWUPS_CHANGED } from '../api/actions.js';
 import { fetchEngagement } from '../api/engagement.js';
 import { UNKNOWN } from '../format/company.js';
 import { ENGAGEMENT_GROUPS, engagementText, hasEngagement } from '../format/engagement.js';
@@ -48,6 +49,13 @@ export default function CompanyEngagementCard() {
   const id = VALID_ID.test(raw || '') ? raw : null;
   const [state, setState] = useState({ id, error: null, summary: null });
   const [reloadKey, setReloadKey] = useState(0);
+
+  // A follow-up created on this page (an accepted suggestion) can change the summary.
+  useEffect(() => {
+    const reload = () => setReloadKey((key) => key + 1);
+    window.addEventListener(FOLLOWUPS_CHANGED, reload);
+    return () => window.removeEventListener(FOLLOWUPS_CHANGED, reload);
+  }, []);
 
   useEffect(() => {
     if (!id) return undefined;

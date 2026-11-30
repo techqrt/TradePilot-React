@@ -126,3 +126,6 @@ Suggested: treat a rewording or a fuller form of the same fact (for example an a
 
 - All 38 suggestions on the server were of type `RESEARCH_GAP`, with an empty body and no confidence; no next action, opening message, approach, timing or contact suggestion has been produced.
 - A suggestion is not updated when its matter is settled: #6 on company #50, "Decide the conflict on Corporate Office Address", was still `SUGGESTED` after that conflict (#1) was resolved.
+- 2026-11-30: #6 was dismissed by hand. #2, "Research: Number of Stores", was accepted; it created a draft follow-up (#207) with no assignee and no due time. The API description says accept creates an action "owned by you", but only the creator is set: confirm which is intended.
+- `accept` and `dismiss` also read `suggestion_id` and the reason from the address when there is no body (seen with an id that does not exist).
+- A second decision on the same suggestion is refused (409), as documented.

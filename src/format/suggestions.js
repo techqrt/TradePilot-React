@@ -1,4 +1,6 @@
-// Display helpers for suggestions (notes-actions/suggestion).
+// Display helpers and decision form rules for suggestions (notes-actions/suggestion).
+import * as yup from 'yup';
+
 export const SUGGESTION_STATE = { SUGGESTED: 'Waiting for a decision', ACCEPTED: 'Accepted', DISMISSED: 'Dismissed' };
 export const SUGGESTION_TYPE = {
   NEXT_ACTION: 'Next action', OPENING_MESSAGE: 'Opening message', APPROACH: 'Approach', CONTACT_TO_APPROACH: 'Contact to approach',
@@ -14,3 +16,33 @@ export function byType(suggestions) {
 
 export const suggestionMatches = (item, search) => [item.title, item.body, item.rationale, item.missingInformation, item.contactName]
   .some((text) => String(text || '').toLowerCase().includes(search));
+
+// The server counts characters, not UTF-16 units, and trims the text.
+const fits = (max) => (value) => [...(value || '').trim()].length <= max;
+const filled = (value) => Boolean(value && value.trim());
+const tooLong = (max) => `Ensure this field has no more than ${max} characters.`;
+
+export const dismissSchema = yup.object({
+  reason: yup.string().test('required', 'Say why you are dismissing it.', filled).test('long', tooLong(5000), fits(5000)),
+});
+
+// A title may be left alone, but one the suggestion already has cannot be blanked.
+export const acceptSchema = (suggestion) => yup.object({
+  title: yup.string().test('blank', 'A title cannot be blank.', (value) => !filled(suggestion.title) || filled(value)).test('long', tooLong(255), fits(255)),
+  priority: yup.string(),
+  assignMe: yup.boolean(),
+  dueAt: yup.string().test('valid', 'Enter a valid date and time.', (value) => !value || !Number.isNaN(new Date(value).getTime())),
+  message: yup.string().test('long', tooLong(10000), fits(10000)),
+});
+
+// Only what the person changed or added is sent; the server takes the rest from the suggestion. Times go out as explicit UTC.
+export function acceptChanges(values, suggestion, userId) {
+  const changes = {};
+  const title = (values.title || '').trim();
+  if (title && title !== (suggestion.title || '').trim()) changes.title = title;
+  if (values.priority) changes.priority = values.priority;
+  if (values.assignMe) changes.assigned_to_id = userId;
+  if (values.dueAt) changes.due_at = new Date(values.dueAt).toISOString();
+  if (filled(values.message)) changes.message = values.message.trim();
+  return changes;
+}

@@ -102,7 +102,7 @@ const base = (over = {}) => ({
       if (sch.rows['Assigned to'] !== (a.assignedToName || (a.assignedToId ? `User #${a.assignedToId}` : 'Unassigned'))) problems.push(`${t}:assignee`);
       if (sch.rows.Priority !== lbl(L.priority, a.priority)) problems.push(`${t}:priority`);
       if (who.rows.Company !== a.companyName || who.rows.Contact !== (a.contactId ? a.contactName : 'Not linked') || who.rows.Type !== lbl(L.type, a.actionType) || who.rows.Channel !== (a.channel ? lbl(L.channel, a.channel) : 'None')) problems.push(`${t}:who`);
-      if (rec.rows['Created by'] !== a.createdByName || rec.rows.Origin !== 'Manual' || rec.rows.Added !== await fmtDay(page, a.createdAt) || rec.rows['Last updated'] !== await fmtDay(page, a.updatedAt)) problems.push(`${t}:record`);
+      if (rec.rows['Created by'] !== a.createdByName || rec.rows.Origin !== (a.origin === 'ACCEPTED_SUGGESTION' ? 'Accepted suggestion' : 'Manual') || rec.rows['From suggestion'] !== (a.sourceSuggestionId ? `Suggestion #${a.sourceSuggestionId}` : undefined) || rec.rows.Added !== await fmtDay(page, a.createdAt) || rec.rows['Last updated'] !== await fmtDay(page, a.updatedAt)) problems.push(`${t}:record`);
       const msg = await page.evaluate(() => document.getElementById('followupMessage').innerText);
       if (a.subject && !msg.includes(a.subject)) problems.push(`${t}:subject`);
       if (a.message && !msg.includes(a.message)) problems.push(`${t}:message`);

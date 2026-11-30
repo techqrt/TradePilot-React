@@ -1,5 +1,6 @@
 // UI smoke test for the company page's "Suggestions" card (GET notes-actions/suggestion/get_all/ and get/). READ-ONLY: it signs in
-// as MANAGER and SALES and creates, changes and deletes nothing; accept and dismiss are never called. READ_ID (default 50) is a company
+// as MANAGER and SALES and creates, changes and deletes nothing; accept and dismiss are blocked in the browser and never pressed through
+// (suggestion-decide-ui-smoke.cjs covers them). READ_ID (default 50) is a company
 // with real suggestions, some citing evidence; OTHER_ID (105) another, EMPTY_ID (14) one without any. SIM = a labelled stand-in for a
 // request: UI logic only, NOT the server. ADMIN is not used.
 const { createRequire } = require('module');
@@ -68,7 +69,8 @@ const rowWrong = async (page, all, ids) => {
   const manager = await (await fetch(`${API}/auth/login/`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: E.TP_MANAGER_EMAIL, password: E.TP_MANAGER_PASSWORD }) })).json();
   token = manager.data.accessToken;
 
-  let ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } }); let page = await ctx.newPage(); let log = track(page);
+  const DECISION = /\/notes-actions\/suggestion\/(accept|dismiss)\//;
+  let ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } }); await ctx.route(DECISION, (r) => r.abort()); let page = await ctx.newPage(); let log = track(page);
   await sleep(6000);
   await uiLogin(page, E.TP_MANAGER_EMAIL, E.TP_MANAGER_PASSWORD);
 
@@ -82,7 +84,7 @@ const rowWrong = async (page, all, ids) => {
   const num = (s) => all.filter((x) => x.state === s).length;
   check('2  REAL: the totals equal the server', (await text(page, '#suggestionTotals')) === `${num('SUGGESTED')} waiting for a decision · ${num('ACCEPTED')} accepted · ${num('DISMISSED')} dismissed`, await text(page, '#suggestionTotals'));
   check('3  REAL: it starts with those waiting, newest first, 8 per page', (await page.inputValue('#suggestionState')) === 'SUGGESTED' && same(await listed(page), ids.slice(0, 8)) && (await text(page, '#suggestionRange')) === `Showing 1–${Math.min(8, ids.length)} of ${ids.length}`);
-  check('4  REAL: the card says these are recommendations and that deciding is not possible yet; it offers no accept or dismiss button', /not confirmed buyer intent, and one can stay listed/.test(await text(page, '#companySuggestions')) && /not possible in this app yet/.test(await text(page, '#companySuggestions')) && (await page.locator('#companySuggestions button', { hasText: /accept|dismiss|use suggestion/i }).count()) === 0);
+  check('4  REAL: the card says these are recommendations and that deciding cannot be undone; each waiting one has Accept and Dismiss', /not confirmed buyer intent, and one can stay listed/.test(await text(page, '#companySuggestions')) && /Neither can be undone/.test(await text(page, '#companySuggestions')) && (await n(page, '.suggestion-accept')) === (await n(page, '#suggestionList > li')) && (await n(page, '.suggestion-dismiss')) === (await n(page, '#suggestionList > li')));
   await page.locator('#companySuggestions').screenshot({ path: `${SCRATCH}/suggestions.png` });
   let wrong = [];
   const walked = await walk(page, async (here) => { wrong = wrong.concat(await rowWrong(page, all, here)); });
@@ -134,7 +136,7 @@ const rowWrong = async (page, all, ids) => {
     outcomes.push([s.suggestionId, want_, (await n(page, `${row(s.suggestionId)} .suggestion-settled`)) === 1]);
     if (want_) await page.locator(row(s.suggestionId)).screenshot({ path: `${SCRATCH}/suggestion-settled.png` });
   }
-  check('12b REAL: a waiting suggestion whose conflict has been decided says so; one with an open conflict does not', outcomes.every(([, w, got]) => w === got) && outcomes.some(([, w]) => w) && outcomes.some(([, w]) => !w), outcomes.map(([id, w, got]) => `#${id}:${got ? 'noted' : 'no note'}`).join(' '));
+  check('12b REAL: a waiting suggestion whose conflict has been decided says so; one with an open conflict does not', outcomes.every(([, w, got]) => w === got) && outcomes.some(([, w]) => !w), outcomes.map(([id, w, got]) => `#${id}:${got ? 'noted' : 'no note'}`).join(' '));
   await page.fill('#suggestionSearch', target.title);
   if (!(await n(page, `${row(target.suggestionId)} .suggestion-evidence`))) await page.click(`${row(target.suggestionId)} .suggestion-cites`);
   await page.waitForSelector(`${row(target.suggestionId)} [data-cited]`);
@@ -200,6 +202,12 @@ const rowWrong = async (page, all, ids) => {
   await page.click(`${row(4)} .suggestion-cites`); await page.waitForSelector(`${row(4)} [data-cited]`);
   check('22 SIM: if the conflicts cannot be read the cited entries still show', (await n(page, `${row(4)} [data-cited]`)) === 1 && (await n(page, `${row(4)} .suggestion-settled`)) === 0);
   await page.unroute(CONFLICTS, noConflicts);
+  const disputed = claims.find((c) => c.conflictSetId);
+  const resolved = (r) => r.fulfill(rows([{ conflictId: disputed.conflictSetId, companyId: R, status: 'RESOLVED' }]));
+  await page.route(CONFLICTS, resolved); answer = ok({ ...sim[0], evidenceClaimIds: [disputed.claimId] }); await open(page, R);
+  await page.click(`${row(4)} .suggestion-cites`); await page.waitForSelector(`${row(4)} [data-cited]`);
+  check('22b SIM: a waiting suggestion whose conflict has been decided says so', (await n(page, `${row(4)} .suggestion-settled`)) === 1);
+  await page.unroute(CONFLICTS, resolved);
   await page.unroute(ONE, one); await page.unroute(LIST, standIn);
   const asked = [];
   const paged = (r) => { const p = Number(new URL(r.request().url()).searchParams.get('page_num')); asked.push(p); return r.fulfill(rows([{ ...base, suggestionId: p }], p, 3)); };
@@ -221,7 +229,7 @@ const rowWrong = async (page, all, ids) => {
 
   // ================= SALES =================
   await sleep(14000);
-  ctx = await browser.newContext(); page = await ctx.newPage(); log = track(page);
+  ctx = await browser.newContext(); await ctx.route(DECISION, (r) => r.abort()); page = await ctx.newPage(); log = track(page);
   await uiLogin(page, E.TP_SALES_EMAIL, E.TP_SALES_PASSWORD);
   await open(page, R); await page.fill('#suggestionSearch', target.title); await page.click(`${row(target.suggestionId)} .suggestion-cites`); await page.waitForSelector(`${row(target.suggestionId)} [data-cited]`);
   check('26 REAL: SALES sees the same suggestions and cited evidence, and sends no change', (await n(page, `${row(target.suggestionId)} [data-cited]`)) === detail.evidenceClaimIds.length && (await text(page, '#suggestionTotals')).startsWith(`${ids.length} waiting`) && decided === all.length - ids.length && log.writes.length === 0);

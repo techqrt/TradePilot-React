@@ -2,6 +2,27 @@
 
 Evidence for each binding step. Newest first.
 
+## 2026-11-30: PUT notes-actions/suggestion/accept/ and dismiss/ — status: BOUND. One real decision each. Both permanent. ADMIN not verified
+
+**Scope (one screen action, deciding a suggestion):** "Accept" and "Dismiss" on each waiting suggestion in the company page's card. Accept opens a form (title, priority, due time, assign to me, message; only changes are sent) and says it creates one follow-up that is a draft unless it has both a person and a due time. Dismiss requires a reason. One form at a time; filters, pages and other buttons are held while it is open. A suggestion naming a contact who is marked Do not contact, is gone, or cannot be checked can only be dismissed. After a decision: a note (with a link to the new follow-up), the list, the sidebar badge and the engagement summary are read again.
+
+**Step 1, schema (49 paths, fetched 2026-11-30):** `accept` `{suggestion_id, assigned_to_id?, due_at?, priority?, title?, message?}` -> `{suggestion, action}`; `dismiss` `{suggestion_id, decision_reason}` -> the suggestion; any signed-in person; a second decision is a 409.
+
+**Owner's approval (asked before any real decision):** dismiss #6, accept #2 on company #50, keep the follow-up.
+
+**Step 4, backend (`docs/smoke/suggestion-decide-curl.sh`, refusals only, no real suggestion id):** 401, 405, 400 for a missing or bad id, body, reason (blank, null, over 5,000) and optional values, 404 for a never-existing or huge id (MANAGER and SALES). Both also read `suggestion_id` and the reason from the address with no body (observed with a nonexistent id). The id is looked up after the field rules; `assigned_to_id` 999999, a date-only `due_at`, a time without a zone and `message: ""` passed the field rules (404), so what they do on a real suggestion is NOT verified. All 38 suggestions and 25 follow-ups identical afterwards.
+
+**Step 6, UI (`docs/smoke/suggestion-decide-ui-smoke.cjs`, own dev server on 5175 because another project holds 5174, installed Chrome).** The browser blocks every accept and dismiss except the two named in `DECIDE`, with exactly the expected content.
+- Dry run first: 40/40, nothing sent. The run before it failed check 25: a form submitted other than by its disabled button would have sent an accept for a Do-not-contact contact. Fixed (the submit handler checks again).
+- Real run: **57/57**. Dismiss #6: one request, DISMISSED by Manager with the reason "Test approved by the owner: the Corporate Office Address conflict was already decided.", nothing else changed; same request again -> 409 "This suggestion has already been dismissed". Accept #2 (nothing changed on the form): one request with only the id, ACCEPTED, **follow-up #207** created on #50: RESEARCH_GAP, DRAFT, MEDIUM, "Research: Number of Stores", no assignee, no due time, origin ACCEPTED_SUGGESTION, source suggestion 2, created by Manager; same request again -> 409 "This suggestion has already been accepted". Every earlier suggestion and follow-up identical.
+- SIM (ids that do not exist; UI logic only, NOT the server): all optional values on accept, an OPEN answer, hostile text, 409, 404, 500, unreachable, 400 field errors, slow save, contact marked Do not contact / gone / uncheckable, decided elsewhere, company change. SALES sees both buttons and the form (nothing sent).
+
+**Regressions:** `company-suggestions-ui` 43/43 (updated: it now expects the buttons, blocks both decisions, and tests the settled note with a stand-in since #6 is no longer waiting), `followup-detail-ui` 29/29 (28/29 first: it expected every origin to be "Manual"; updated), `followups-list-ui` 44/44, `followups-badge-ui` 24/24, `company-profile-ui` 39/39, `company-detail-ui` 20/20, `company-sections-ui` 32/32 with `READ_ONLY=yes`. Older ADMIN slots used the MANAGER login. `engagement-ui` NOT rerun (it creates temporary records and was not approved); the card's new re-read is covered by check 15. Lint and build pass.
+
+**Not verified:** ADMIN; a real accept by SALES, with any optional value, or of a suggestion naming a contact (none exist); a real OPEN result.
+
+**Proposed commit:** `feat(suggestions): bind accept and dismiss to notes-actions/suggestion`
+
 ## 2026-11-27: suggestions (notes-actions/suggestion/get_all, get) — status: BOUND (viewing only). ADMIN not verified
 
 **Scope (one screen action, two reads):** a "Suggestions" card on the company page: totals per state, filters (state, type, text), 8 per page, each with title, type, priority, verification status, reason, missing information, confidence, source and run. "Show the evidence it cites" reads that suggestion and lists the cited entries. Accept and dismiss are not bound.
