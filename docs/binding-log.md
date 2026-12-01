@@ -2,6 +2,24 @@
 
 Evidence for each binding step. Newest first.
 
+## 2026-12-01: the latest score on the company page (scoring/score/get_all and get) — status: list BOUND, detail built but NOT bound
+
+**Scope (one screen section):** a "Profile score" card on the company page, before "Opportunity scoring": what a score means, the latest overall score and priority, when and how it was made, the server's explanation, the eleven dimensions with value, weight, evidence count and reason. No button; nothing is scored or activated from here.
+
+**Step 1, schema (fetched 2026-12-01 after the owner restarted the backend):** 55 paths; six new `scoring/*`; no earlier path or schema changed.
+
+**Step 4, backend (`docs/smoke/score-read-curl.sh`, read-only):** 401 without or with a bad token; other methods 405; `company_id` missing/deactivated/huge 404, invalid 400; `limit` 0 and 101, a page past the end, bad `sort_by` and tier 400; repeated `company_id` takes the last; SALES reads; `score/get` missing/invalid id 400, unknown 404. **Server fault: `filter_key=companyId` with a bad or missing value is a 500 with raw text** (never sent by the app). Scoring setups: only DRAFT v1, formula text "PLACEHOLDER, not approved". **Stored scores: 0**, so no real score body was ever seen.
+
+**Step 6, UI (`docs/smoke/company-score-ui-smoke.cjs`, own dev server on 5175, installed Chrome): 41 of 41.**
+- REAL: the one list request and its settings, no detail request when empty, the empty state, placement, no button, another company, missing and invalid links, retry, MANAGER and SALES, nothing but reads.
+- SIM (stand-in shaped from the backend's serializers; UI logic only): full score, null vs zero, weights and evidence counts, order, no overall score, priorities, hostile and long text, unknown values, five widths, loading, switching company, 500, unreachable, 404.
+
+**Regressions:** `company-detail-ui` 20/20, `company-contacts-ui` 24/24, `company-profile-ui` 39/39, `company-gaps-ui` 36/36, `company-suggestions-ui` 43/43, `company-sections-ui` (READ_ONLY=yes) 32/32. Lint and build pass. No data created or changed.
+
+**Not verified:** a real score on screen (`score/get` success); whether an empty `company_id` lists every company's scores; ADMIN; suites that create data.
+
+**Proposed commit:** `feat(scoring): show a company's latest score`
+
 ## 2026-12-01: the creator's name on companies (company/get_all and company/get, `createdByName`) — status: BOUND (read-only). ADMIN not verified
 
 **Scope (one screen addition):** a "Created by" column after Owner on the Companies list, and a "Created by" fact on the company page. Contacts get none: the server sends no creator name for them.

@@ -68,6 +68,17 @@ body { font-size: 1rem; }
 .research-note{font-size:.7rem;color:var(--muted);margin-top:6px}
 .research-confirm{max-width:44rem}
 .score-missing{font-size:.95rem;font-weight:600;color:var(--muted);padding:6px 0}
+/* a company's latest score (CompanyScoreCard) */
+.score-explanation{font-size:.75rem;white-space:pre-wrap;overflow-wrap:anywhere}
+.score-more{font-size:.68rem}
+.score-row{flex:0 0 100%;max-width:100%;min-width:0;padding:8px 12px 8px 0;border-bottom:1px solid var(--border)}
+@media (min-width:992px){.score-row{flex-basis:50%;max-width:50%}}
+.score-name{font-size:.8rem;font-weight:700;overflow-wrap:anywhere}
+.score-value{font-size:.85rem;font-weight:700;white-space:nowrap}
+.score-none{color:var(--muted);font-weight:600;font-size:.75rem}
+.score-row small{display:block;color:var(--muted);font-size:.68rem}
+.score-row summary{font-size:.68rem;cursor:pointer}
+.score-why{font-size:.72rem;color:var(--muted);overflow-wrap:anywhere;margin-top:2px}
 .claim{padding:10px 0;border-bottom:1px solid var(--border);overflow-wrap:anywhere}
 .claim-value{font-size:.85rem;margin-top:4px;white-space:pre-wrap}
 .claim-quote{border-left:3px solid var(--border);padding-left:10px;margin:6px 0 4px}
