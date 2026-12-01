@@ -2,6 +2,28 @@
 
 Evidence for each binding step. Newest first.
 
+## 2026-12-01: scoring setup v1 activated and the first score created (scoring/score/create and score/get) — status: BOUND. MANAGER and SALES successful creation not verified
+
+**Approval:** the owner chose "You activate it" (activate setup v1 and create ONE score on #50), set a new Admin password with `changepassword` and gave it in chat (not stored in the repo). **The approval is now used up.**
+
+**Before:** schema unchanged (55 paths). The only setup was DRAFT v1 with the same weights, thresholds, minimum and `updatedAt` as earlier; 0 scores. In the backend code only `score/create` and the `score_company` management command create scores; activating triggers nothing.
+
+**Activation (curl-style script, no screen for it):** 401 without a token; MANAGER 403 and ADMIN 404 on a setup that does not exist; empty body 400; `PUT scoring/config/activate/ {"config_id": 1}` 200 "Scoring config activated" (approved by Admin, 2026-12-01T15:06:21Z), content identical; a second activation 409; still 0 scores. **v1 is now frozen with its PLACEHOLDER weights.** `activate` stays unbound in the app.
+
+**The score (`docs/smoke/score-real-ui-smoke.cjs` with `CREATE_FOR=50`, ADMIN, from the screen): 17 of 17.** Three clicks in the same instant sent one create (201). Score #1 on #50: overall 13, LOW, by SYSTEM, no research run; 8 of 11 dimensions have data (none for Price fit, Decision-maker access, Existing relationship strength). The screen matched `score/get` field by field (overall, priority, explanation, 11 values, weights, evidence counts, reasons) after creating and after reopening; five widths with every "Why" open; MANAGER and SALES see the same, SALES cannot press the button.
+
+**After:** companies, contacts, follow-ups, suggestions, research runs, claims, conflicts, gaps and #50's profile identical to before. Only the setup's status/approval fields and the one score changed. `docs/smoke/score-read-curl.sh` rerun with the real score: list equals detail, SALES equals MANAGER, refusals as before; the generic filter pair with a bad or missing value is still a 500 with raw text.
+
+**Test updates:** `score-create-ui-smoke.cjs` now skips its two real refusals while a setup is active instead of stopping (30 of 30; nothing sent). `company-score-ui-smoke.cjs` check 5 ignores the "Show the whole explanation" button (40 of 41 before the fix, 41 of 41 after). `score-create-curl.sh` is unchanged and still stops while a setup is active. Lint and build pass. No app code changed.
+
+**Observed:** the server's explanation and reasons contain raw keys (such as `DATA_EVIDENCE_CONFIDENCE`, `company.business_model`); shown as sent. The measure is evidence-weighted coverage, so 13 means little is known and verified, not a poor customer.
+
+**Not verified:** a successful creation by MANAGER or SALES; a score with a research run, a second score on one company, HIGH or MEDIUM priority, or no overall score (stand-in only).
+
+**Backend, seen the same day:** commit `e0ce8f2` adds `research/brief/get` and `research/coverage/get`; the running server started before it, so they are not in the schema until a restart.
+
+**Proposed commit:** `test(scoring): verify a real score on the company page`
+
 ## 2026-12-01: "Score this company" on the company page (scoring/score/create) — status: built, NOT bound (no score has ever been created)
 
 **Approval and block:** the owner chose "You activate it" (activate setup v1 and create ONE score on #50) and then asked to reset the forgotten Admin password. The command that would have set it was **denied by the session's permission check**; it was not retried another way. So nothing was activated and no score was created. The owner can set the password with `.venv/bin/python manage.py changepassword admin@tradepilot.local` in the backend folder.

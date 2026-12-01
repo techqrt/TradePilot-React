@@ -1,6 +1,6 @@
 // UI smoke test for "Score this company" on the company page (POST scoring/score/create/).
 //  REAL = against the actual backend. The only creates it lets through are ones the server must refuse: it checks first that NO
-//         scoring setup is active, and aborts the request if one is. Nothing is saved, nothing is activated.
+//         scoring setup is active; if one is, those checks are skipped and no create can reach the server. Nothing is saved.
 //  SIM  = a labelled stand-in for create and for the score reads: it proves UI logic, NOT the server.
 // READ_ID (default 50) and OTHER_ID (105) are real companies the SALES account neither created nor owns; OWN_ID (48) it owns.
 // ADMIN is not used.
@@ -96,7 +96,8 @@ async function stubWorld(page, answer, { delay = 0, rereadFails = false } = {}) 
   const before = (await read('scoring/score/get_all/?limit=1')).totalCount;
   const safe = await noActiveSetup();
   console.log(`INFO  stored scores: ${before}; no scoring setup active: ${safe}`);
-  if (!safe) { console.log('!!! a scoring setup is active: this suite expects refusals. Stopping.'); process.exit(2); }
+  // With an active setup a real create would be saved for good, so the checks that send one (4 and 14) are skipped.
+  if (!safe) console.log('SKIP  checks 4 and 14 (real refusals): a scoring setup is active, so nothing real is sent');
   const consoleAll = []; const errors = [];
   const browser = await chromium.launch();
 
@@ -111,17 +112,19 @@ async function stubWorld(page, answer, { delay = 0, rereadFails = false } = {}) 
   if (SHOTS) await page.locator('#companyScore').screenshot({ path: `${SHOTS}/score-confirm.png` });
   await page.click('#scoreCancel');
   check('3  REAL: "Cancel" closes it and sends nothing', (await n(page, '#scoreConfirm')) === 0 && log.creates.length === 0 && !(await startState(page)).disabled);
-  gate.allowRefusal = true;
-  await page.click('#companyScoreStart'); await page.click('#scoreYes');
-  await page.waitForSelector('#scoreNoSetup', { timeout: 15000 });
-  gate.allowRefusal = false;
-  check(`4  REAL: "Yes, score it" sends ONE POST score/create {"company_id":${R}} with a bearer and nothing in the address`, log.creates.length === 1 && log.creates[0].method === 'POST' && log.creates[0].body === JSON.stringify({ company_id: R }) && log.creates[0].query === '' && log.creates[0].auth && reachedServer.length === 1, JSON.stringify(log.creates.map((c) => [c.method, c.body, c.query])));
-  const refused = await text(page, '#companyScore');
-  check('4  REAL: the server refuses (409) and the card says in plain words that no setup is active and nothing was saved', log.answers.join() === '409' && /Nothing was saved\. No scoring setup is active yet: an admin has to approve one/.test(refused) && !/scoring config is ACTIVE/i.test(refused), `${log.answers.join()} | ${refused}`);
-  check('4  REAL: no "Yes" to press again, no success note, still "not scored yet"', (await n(page, '#scoreYes, #scoreCheck, #companyScoreSaved, #companyScore .alert-danger')) === 0 && (await text(page, '#scoreCancel')) === 'Close' && (await n(page, '#companyScoreEmpty')) === 1);
-  if (SHOTS) await page.locator('#companyScore').screenshot({ path: `${SHOTS}/score-no-setup.png` });
-  await page.click('#scoreCancel');
-  check('4  REAL: "Close" returns to the card', (await n(page, '#scoreConfirm')) === 0 && !(await startState(page)).disabled);
+  if (safe) {
+    gate.allowRefusal = true;
+    await page.click('#companyScoreStart'); await page.click('#scoreYes');
+    await page.waitForSelector('#scoreNoSetup', { timeout: 15000 });
+    gate.allowRefusal = false;
+    check(`4  REAL: "Yes, score it" sends ONE POST score/create {"company_id":${R}} with a bearer and nothing in the address`, log.creates.length === 1 && log.creates[0].method === 'POST' && log.creates[0].body === JSON.stringify({ company_id: R }) && log.creates[0].query === '' && log.creates[0].auth && reachedServer.length === 1, JSON.stringify(log.creates.map((c) => [c.method, c.body, c.query])));
+    const refused = await text(page, '#companyScore');
+    check('4  REAL: the server refuses (409) and the card says in plain words that no setup is active and nothing was saved', log.answers.join() === '409' && /Nothing was saved\. No scoring setup is active yet: an admin has to approve one/.test(refused) && !/scoring config is ACTIVE/i.test(refused), `${log.answers.join()} | ${refused}`);
+    check('4  REAL: no "Yes" to press again, no success note, still "not scored yet"', (await n(page, '#scoreYes, #scoreCheck, #companyScoreSaved, #companyScore .alert-danger')) === 0 && (await text(page, '#scoreCancel')) === 'Close' && (await n(page, '#companyScoreEmpty')) === 1);
+    if (SHOTS) await page.locator('#companyScore').screenshot({ path: `${SHOTS}/score-no-setup.png` });
+    await page.click('#scoreCancel');
+    check('4  REAL: "Close" returns to the card', (await n(page, '#scoreConfirm')) === 0 && !(await startState(page)).disabled);
+  }
   await go(page, '/settings'); await go(page, '/company?id=999999'); await page.waitForSelector('#companyNotice'); await page.waitForTimeout(500);
   check('5  REAL: a company that does not exist offers no scoring', !(await page.locator('#companyScoreStart:visible').count()));
 
@@ -200,15 +203,17 @@ async function stubWorld(page, answer, { delay = 0, rereadFails = false } = {}) 
   await open(page, OWN);
   start = await startState(page);
   check(`14 REAL: SALES on #${OWN} (owned by them): the button is on`, !start.disabled, JSON.stringify(start));
-  gate.allowRefusal = true;
-  await page.click('#companyScoreStart'); await page.click('#scoreYes');
-  await page.waitForSelector('#scoreNoSetup', { timeout: 15000 });
-  gate.allowRefusal = false;
-  check('14 REAL: SALES gets the same plain refusal from the server (409)', log.answers.join() === '409' && log.creates.length === 1 && log.creates[0].body === JSON.stringify({ company_id: OWN }), log.answers.join());
+  if (safe) {
+    gate.allowRefusal = true;
+    await page.click('#companyScoreStart'); await page.click('#scoreYes');
+    await page.waitForSelector('#scoreNoSetup', { timeout: 15000 });
+    gate.allowRefusal = false;
+    check('14 REAL: SALES gets the same plain refusal from the server (409)', log.answers.join() === '409' && log.creates.length === 1 && log.creates[0].body === JSON.stringify({ company_id: OWN }), log.answers.join());
+  }
   errors.push(...log.errors); consoleAll.push(...log.console); await ctx.close();
 
   const after = (await read('scoring/score/get_all/?limit=1')).totalCount;
-  check('15 only the two refusable creates reached the server; nothing else was attempted; the number of scores is unchanged', reachedServer.length === 2 && blocked.length === 0 && after === before && (await noActiveSetup()), `sent ${reachedServer.length}, blocked ${blocked.join(', ') || 'none'}, scores ${before} -> ${after}`);
+  check(`15 ${safe ? 'only the two refusable creates' : 'no create'} reached the server; nothing else was attempted; the number of scores is unchanged`, reachedServer.length === (safe ? 2 : 0) && blocked.length === 0 && after === before && (await noActiveSetup()) === safe, `sent ${reachedServer.length}, blocked ${blocked.join(', ') || 'none'}, scores ${before} -> ${after}`);
   check('16 no page errors, and the console never printed a password or token', errors.length === 0 && !consoleAll.some((l) => /eyJ[A-Za-z0-9_-]{10,}/.test(l) || (E.TP_MANAGER_PASSWORD && l.includes(E.TP_MANAGER_PASSWORD))), errors.join(' | '));
   await Promise.race([browser.close(), sleep(15000)]);
   const failed = results.filter((r) => !r).length;

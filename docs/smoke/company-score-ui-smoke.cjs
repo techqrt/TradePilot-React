@@ -104,7 +104,9 @@ async function stub(page, score, total = 1) {
   }
   const place = await page.evaluate(() => { const s = document.getElementById('companyScoreRoot'); return { inside: document.getElementById('companySections').contains(s), next: s.nextElementSibling?.id, visible: s.offsetHeight > 0 }; });
   check('5  REAL: the card sits inside the company sections, just before "Opportunity scoring"', place.inside && place.next === 'companyScoringRoot' && place.visible, JSON.stringify(place));
-  check('5  REAL: the only button in the card is "Score this company", and showing it sends nothing', (await n(page, '#companyScore button')) === 1 && (await text(page, '#companyScore button')) === 'Score this company' && (await n(page, '#scoreConfirm')) === 0 && writes.length === 0);
+  // A stored score with a long explanation also has a button that only opens that text.
+  const actions = '#companyScore button:not(.score-more)';
+  check('5  REAL: the only action in the card is "Score this company", and showing it sends nothing', (await n(page, actions)) === 1 && (await text(page, actions)) === 'Score this company' && (await n(page, '#scoreConfirm')) === 0 && writes.length === 0);
   if (SHOTS) await page.locator('#companyScore').screenshot({ path: `${SHOTS}/score-empty.png` });
   log.reads.length = 0;
   await open(page, OTHER);
