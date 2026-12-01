@@ -102,3 +102,8 @@ body { font-size: 1rem; }
 #reviewTiles .detail-kpi small{font-size:.7rem}
 #reviewTiles .detail-kpi b{font-size:1.15rem}
 #reviewChooser{max-width:44rem}
+/* AI research: the run list */
+#researchRunTable th,#researchRunTable td{padding-left:8px;padding-right:8px;white-space:normal}
+#researchRunTable .run-status{min-width:11rem}
+#researchRunTable td:nth-child(2),#researchRunTable td:nth-child(4),#researchRunTable td:nth-child(5){min-width:7rem}
+#researchRunTable th button{text-align:left}

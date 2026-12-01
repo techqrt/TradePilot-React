@@ -129,3 +129,10 @@ Suggested: treat a rewording or a fuller form of the same fact (for example an a
 - 2026-11-30: #6 was dismissed by hand. #2, "Research: Number of Stores", was accepted; it created a draft follow-up (#207) with no assignee and no due time. The API description says accept creates an action "owned by you", but only the creator is set: confirm which is intended.
 - `accept` and `dismiss` also read `suggestion_id` and the reason from the address when there is no body (seen with an id that does not exist).
 - A second decision on the same suggestion is refused (409), as documented.
+
+## Research run list (checked 2026-11-30)
+
+- `GET research/run/get_all/` accepts `search_key`, `from_date` and `to_date` and ignores them: a search for a nonsense word and a start date after every run both return all 8 runs, also when `company_id` is given. The app offers no search or date filter on its research screen until this works.
+- `sort_by=companyName` is refused ("Unsupported column name").
+- `filter_key=companyId&filter_value=abc` still answers 500 with the internal message.
+

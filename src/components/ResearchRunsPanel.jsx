@@ -1,0 +1,120 @@
+import { useEffect, useState } from 'react';
+import axios from 'axios';
+import { Link } from 'react-router-dom';
+import { fetchRuns } from '../api/research.js';
+import { dateTimeLabel, pick, pillOf } from '../format/action.js';
+import { UNKNOWN } from '../format/company.js';
+import { RUN_PILL, RUN_STATUS, isActive, sentence, used } from '../format/research.js';
+import ApiErrorAlert from './ApiErrorAlert.jsx';
+import LoadingState from './LoadingState.jsx';
+import { Pager, SortHeader } from './listParts.jsx';
+
+const PAGE_SIZES = [10, 25, 50, 100];
+const percent = (value) => (Number.isInteger(value) ? `${value}%` : UNKNOWN);
+
+function Row({ run }) {
+  return (
+    <tr data-run={run.runId}>
+      <td>#{run.runId}</td>
+      <td className="text-break">{run.companyId ? <Link to={`/company?id=${run.companyId}`}>{run.companyName || `Company #${run.companyId}`}</Link> : UNKNOWN}</td>
+      <td className="run-status">
+        <span className={`pill ${pillOf(RUN_PILL, run.status)}`}>{pick(RUN_STATUS, run.status)}</span>
+        {run.stopReason && <small className="d-block text-secondary mt-1">{sentence(run.stopReason)}</small>}
+      </td>
+      <td>{dateTimeLabel(run.createdAt) || UNKNOWN}</td>
+      <td>{run.finishedAt ? dateTimeLabel(run.finishedAt) || UNKNOWN : isActive(run) ? 'Not yet' : UNKNOWN}</td>
+      <td>{percent(run.identityConfidenceAtStart)} → {percent(run.identityConfidenceAtEnd)}</td>
+      <td>{used(run.queriesUsed, run.maxSourceQueries)}</td>
+    </tr>
+  );
+}
+
+// The AI Research screen: every research run across companies, bound to GET research/run/get_all/. Read-only; a run is started on a
+// company's own page, behind its cost warning. Runs in progress are not followed here: Refresh reads the list again.
+export default function ResearchRunsPanel() {
+  const [filters, setFilters] = useState({ status: '', sortBy: 'createdAt', sortOrder: 'desc', page: 1, limit: 10 });
+  const [state, setState] = useState({ loading: true, error: null, result: null });
+  const [reloadKey, setReloadKey] = useState(0);
+  // Any filter, sort or page-size change goes back to page 1: a page that no longer exists is a 400.
+  const change = (patch) => setFilters((current) => ({ ...current, page: 1, ...patch }));
+
+  useEffect(() => {
+    const controller = new AbortController();
+    setState((current) => ({ ...current, loading: true, error: null }));
+    fetchRuns(filters, { signal: controller.signal })
+      .then((result) => setState({ loading: false, error: null, result }))
+      .catch((error) => {
+        if (axios.isCancel(error)) return; // replaced by a newer request
+        if (error.fieldErrors?.page_num && filters.page > 1) { change({}); return; }
+        setState((current) => ({ loading: false, error, result: current.result }));
+      });
+    return () => controller.abort();
+  }, [filters, reloadKey]);
+
+  const sort = (field) => change(filters.sortBy === field
+    ? { sortOrder: filters.sortOrder === 'asc' ? 'desc' : 'asc' }
+    : { sortBy: field, sortOrder: 'asc' });
+  const sortProps = { sortBy: filters.sortBy, sortOrder: filters.sortOrder, onSort: sort };
+  const { loading, error, result } = state;
+  const rows = result?.data || [];
+
+  return (
+    <>
+      <p className="small text-secondary" id="researchHow">To start a run, open the company from <Link to="/companies">Companies</Link> and use “Start research” on its page. Each run costs money.</p>
+      <div className="row g-3 mb-3">
+        <div className="col-md-3">
+          <div className="card p-3">
+            <small className="text-secondary">{filters.status ? 'Matching runs' : 'Research runs'}</small>
+            <div className="metric-number" id="researchRunTotal" aria-live="polite">{result && !error ? result.totalCount.toLocaleString() : error ? UNKNOWN : '…'}</div>
+          </div>
+        </div>
+      </div>
+
+      <div className="card p-0 overflow-hidden" id="researchRuns">
+        <div className="toolbar">
+          <select aria-label="Status" id="researchRunStatus" className="form-select form-select-sm" value={filters.status} onChange={(event) => change({ status: event.target.value })}>
+            <option value="">All statuses</option>
+            {Object.entries(RUN_STATUS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+          </select>
+          <select aria-label="Rows per page" id="researchRunLimit" className="form-select form-select-sm" style={{ maxWidth: '7.5rem' }} value={filters.limit} onChange={(event) => change({ limit: Number(event.target.value) })}>
+            {PAGE_SIZES.map((size) => <option key={size} value={size}>{size} per page</option>)}
+          </select>
+          <button type="button" className="btn btn-sm btn-outline-brand" id="researchRunRefresh" disabled={loading} onClick={() => setReloadKey((key) => key + 1)}>Refresh</button>
+        </div>
+        {rows.some(isActive) && <div className="px-3 pb-2 small text-secondary" id="researchRunActive">A run is still going. This list does not update by itself: use Refresh.</div>}
+
+        {error && (
+          <div className="p-3">
+            <ApiErrorAlert error={error} />
+            <button type="button" className="btn btn-sm btn-outline-brand mt-3" id="researchRunRetry" onClick={() => setReloadKey((key) => key + 1)}>Try again</button>
+          </div>
+        )}
+        {!error && loading && !result && <div className="p-3"><LoadingState label="Loading research runs…" /></div>}
+        {!error && result && rows.length === 0 && !loading && (
+          <p className="small text-secondary p-3 mb-0" id="researchRunEmpty">{filters.status ? 'No runs have that status.' : 'No research has been run yet.'}</p>
+        )}
+        {!error && rows.length > 0 && (
+          <>
+            <div className="table-responsive" aria-busy={loading}>
+              <table className="table table-hover" id="researchRunTable">
+                <thead>
+                  <tr>
+                    <th>Run</th>
+                    <th>Company</th>
+                    <SortHeader field="status" label="Status" {...sortProps} />
+                    <SortHeader field="createdAt" label="Requested" {...sortProps} />
+                    <th>Finished</th>
+                    <th>Identity confidence</th>
+                    <SortHeader field="queriesUsed" label="Searches used" {...sortProps} />
+                  </tr>
+                </thead>
+                <tbody>{rows.map((run) => <Row key={run.runId} run={run} />)}</tbody>
+              </table>
+            </div>
+            <Pager result={result} rows={rows} limit={filters.limit} loading={loading} rangeId="researchRunRange" onPrevious={() => setFilters((current) => ({ ...current, page: current.page - 1 }))} onNext={() => setFilters((current) => ({ ...current, page: current.page + 1 }))} />
+          </>
+        )}
+      </div>
+    </>
+  );
+}

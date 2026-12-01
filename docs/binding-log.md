@@ -2,6 +2,27 @@
 
 Evidence for each binding step. Newest first.
 
+## 2026-11-30: the AI Research screen (research/run/get_all across companies) — status: BOUND (read-only). ADMIN not verified
+
+**Owner's choice:** AI Research rather than the dashboard.
+
+**Scope (one screen):** `/research` ("AI Research" in the sidebar) lists every research run: run, company (link), status and stop reason, requested, finished, identity confidence, searches used; status filter, sort by status, requested or searches, 10 to 100 per page, Refresh. A line says runs are started on a company's page and cost money. Removed: the sample "Research a company" box, its "Run AI research" button and the "Research output" panel.
+
+**Step 1, schema (49 paths, fetched 2026-11-30):** `GET research/run/get_all/` with company_id, status, lane, search_key, from_date, to_date, sort_by, sort_order, page_num, limit and the generic filter pair.
+
+**Step 4, backend (`docs/smoke/research-list-curl.sh`, read-only):** 401, 405, 400 bad limit, page, sort, order, status, lane and ISO date; 404 unknown or deleted company; every status; sorting; SALES gets the same 8 runs; newest first by default; every run belongs to an active company with that name. **Bugs: `search_key`, `from_date` and `to_date` are accepted and ignored (a nonsense search and a future date return every run, also with `company_id`); `filter_key=companyId&filter_value=abc` is a 500 with raw text.** `sort_by=companyName` is a 400.
+
+**Step 6, UI (`docs/smoke/research-list-ui-smoke.cjs`, own dev server on 5175, installed Chrome): 32 of 32 on the final code.** The browser blocks `research/run/create` and `cancel`.
+- Earlier runs: 30/31 twice (the test compared request settings by their order; fixed). The screenshot showed the last column cut off at 1280px, so the table was tightened and check 3b added.
+- REAL: one request, total and every row against the server, each status, six sort orders, page size, Refresh, company link, link to Companies, all columns at 1280px, 375px, SALES, no write, the 8 runs identical afterwards.
+- SIM (stand-in; UI logic only): running run, hostile and long text, unknown values, several pages, shrunken list, empty, slow older answer, 500 with retry, unreachable.
+
+**Regressions:** `research-ui` 36/36, `evidence-review-ui` 34/34. Lint and build pass. No data created or changed.
+
+**Not verified:** ADMIN; a real running or failed run; paging with real data (8 runs fit one page).
+
+**Proposed commit:** `feat(research): connect the AI research screen to the run list`
+
 ## 2026-11-30: the Evidence review screen — status: BOUND (read-only; reuse of bound endpoints). ADMIN not verified
 
 **Why this screen:** the master prompt's S10 lists it with the dictionary, profile and evidence endpoints; dashboard and research screens are listed as LATER.

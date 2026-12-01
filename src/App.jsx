@@ -36,6 +36,7 @@ import ContactsPanel from './components/ContactsPanel.jsx';
 import CreateUserCard from './components/CreateUserCard.jsx';
 import LoginForm from './components/LoginForm.jsx';
 import RegisterForm from './components/RegisterForm.jsx';
+import ResearchRunsPanel from './components/ResearchRunsPanel.jsx';
 import SchemaPanel from './components/SchemaPanel.jsx';
 import UserChip from './components/UserChip.jsx';
 import LoadingState from './components/LoadingState.jsx';
@@ -234,6 +235,7 @@ const pagePanels = {
   'contact-detail': [{ rootId: 'contactDetailRoot', Component: ContactDetail }],
   schema: [{ rootId: 'schemaRoot', Component: SchemaPanel }],
   'evidence-review': [{ rootId: 'evidenceReviewRoot', Component: EvidenceReview }],
+  research: [{ rootId: 'researchRunsRoot', Component: ResearchRunsPanel }],
 };
 
 function PageView({ name }) {
