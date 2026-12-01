@@ -1,5 +1,5 @@
 import { api } from './client.js';
-import { shared } from './shared.js';
+import { forgetShared, shared } from './shared.js';
 
 // GET scoring/score/get_all/?company_id=<n>&limit=1 -> ScorePage { presentPage, totalPage, totalCount, data: Score[] }, newest first.
 // GET scoring/score/get/?score_id=<n> -> Score + { components: [{ dimension, value, insufficientDataReason, rationale, weightUsed,
@@ -19,3 +19,13 @@ export async function fetchLatestScore(companyId) {
 }
 
 export const loadLatestScore = (companyId) => shared(`score:${companyId}`, () => fetchLatestScore(companyId));
+
+// POST scoring/score/create/ { company_id } -> the new score with its components (201). The server calculates it from the current
+// profile and keeps it FOR GOOD: a score cannot be edited or deleted, and every accepted call adds another one. Allowed: the
+// company's creator, its sales owner, a MANAGER or an ADMIN (403); 404 missing company; 409 when no scoring setup is active.
+export async function createScore(companyId) {
+  if (!companyId) throw new Error('a company is required');
+  const { data } = await api.post('scoring/score/create/', { company_id: Number(companyId) });
+  forgetShared();
+  return data;
+}

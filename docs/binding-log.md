@@ -2,6 +2,28 @@
 
 Evidence for each binding step. Newest first.
 
+## 2026-12-01: "Score this company" on the company page (scoring/score/create) — status: built, NOT bound (no score has ever been created)
+
+**Approval and block:** the owner chose "You activate it" (activate setup v1 and create ONE score on #50) and then asked to reset the forgotten Admin password. The command that would have set it was **denied by the session's permission check**; it was not retried another way. So nothing was activated and no score was created. The owner can set the password with `.venv/bin/python manage.py changepassword admin@tradepilot.local` in the backend folder.
+
+**Scope (one screen action):** a "Score this company" button on the "Profile score" card, behind a confirmation that says a score is permanent. Enabled for the creator, the sales owner, MANAGER and ADMIN.
+
+**Step 1, schema (fetched again 2026-12-01):** unchanged. `POST scoring/score/create/ {company_id}`; 201 score with components; 400, 401, 403, 404, 409.
+
+**Step 4, backend (`docs/smoke/score-create-curl.sh`, refusals only): 26 checks, no difference.** 401 without or with a bad token; other methods 405; missing or invalid `company_id` and bad JSON 400; unknown, huge or deactivated company 404; injected score fields on an unknown company 404; SALES on a company it neither created nor owns 403; **real company with no active setup 409** (MANAGER, and SALES on its own company). The server also reads `company_id` from the address with no body (seen with an unknown id). Stored scores 0 before and after.
+
+**Step 6, UI (`docs/smoke/score-create-ui-smoke.cjs`, own dev server on 5175, installed Chrome): 35 of 35.**
+- REAL: nothing sent until "Yes, score it"; one request with only the company id; the 409 shown in plain words; Cancel and Close; permissions for SALES; scores still 0.
+- SIM (stand-in; UI logic only): **the successful save**, same-tick clicks send one request, re-read afterwards, failed re-read, 403, 404, other 409, 500 and no answer ("may already have been saved", Check), switching company, four widths.
+
+**Regressions:** `company-score-ui` 41/41 (one check updated for the new button), `company-detail-ui` 20/20 (SALES now causes four `company/get` calls, was three), `company-profile-ui` 39/39, `company-contacts-ui` 24/24, `company-sections-ui` (READ_ONLY=yes) 32/32. Lint and build pass.
+
+**Not verified:** a successful score creation and a real score on screen; ADMIN.
+
+**Found while reading the backend code (report to the backend owner):** `auth/register` stores whatever role the request asks for on the inactive account, and the admin site's "Activate selected users" does not change it. The leftover test account `smoke-reg-1793431273@example.com` (#6) is stored as **ADMIN**, inactive: delete it, do not activate it.
+
+**Proposed commit:** `feat(scoring): score a company from the company page`
+
 ## 2026-12-01: the latest score on the company page (scoring/score/get_all and get) — status: list BOUND, detail built but NOT bound
 
 **Scope (one screen section):** a "Profile score" card on the company page, before "Opportunity scoring": what a score means, the latest overall score and priority, when and how it was made, the server's explanation, the eleven dimensions with value, weight, evidence count and reason. No button; nothing is scored or activated from here.

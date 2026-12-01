@@ -122,9 +122,9 @@ const simHandler = (route) => {
     await uiLogin(page, email, password);
     await go(page, '/company?id=999999');
     await page.waitForSelector('#companyNotice');
-    // The header reads the company; for a SALES user the profile and research cards also read it once each, to decide what is allowed.
+    // The header reads the company; for a SALES user the profile, research and score cards also read it once each, to decide what is allowed.
     await page.waitForTimeout(800);
-    check(`6  REAL: ${label} gets the same answer (request made, not-found notice, no error alert)`, log.reqs.length === (label === 'SALES' ? 3 : 1) && log.reqs.every((r) => r.params.company_id === '999999') && (await page.locator('.alert-danger').count()) === 0, `${log.reqs.length} request(s)`);
+    check(`6  REAL: ${label} gets the same answer (request made, not-found notice, no error alert)`, log.reqs.length === (label === 'SALES' ? 4 : 1) && log.reqs.every((r) => r.params.company_id === '999999') && (await page.locator('.alert-danger').count()) === 0, `${log.reqs.length} request(s)`);
     consoleAll.push(...log.console); await ctx.close();
   }
 
