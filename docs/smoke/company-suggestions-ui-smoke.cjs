@@ -44,7 +44,8 @@ const uiLogin = async (page, email, password) => {
   await page.waitForFunction(() => document.querySelector('.top-actions')?.innerText.length > 3);
 };
 const go = async (page, path) => { await page.evaluate((p) => { window.history.pushState({}, '', p); window.dispatchEvent(new PopStateEvent('popstate')); }, path); await page.waitForTimeout(500); };
-const open = async (page, id) => { await go(page, '/dashboard'); await go(page, `/company?id=${id}`); await page.waitForSelector('#companyHeader h1', { timeout: 8000 }); await page.waitForFunction(() => ['companySuggestions', 'companyEvidence'].every((i) => { const e = document.getElementById(i); return e && !/Loading/.test(e.textContent); }), null, { timeout: 15000 }); await page.waitForTimeout(500); };
+const open = async (page, id) => { await go(page, '/settings'); await go(page, `/company?id=${id}`); // not via the dashboard: it reads suggestions too, and stand-ins would catch that
+   await page.waitForSelector('#companyHeader h1', { timeout: 8000 }); await page.waitForFunction(() => ['companySuggestions', 'companyEvidence'].every((i) => { const e = document.getElementById(i); return e && !/Loading/.test(e.textContent); }), null, { timeout: 15000 }); await page.waitForTimeout(500); };
 const listed = (page) => page.$$eval('#suggestionList > li', (l) => l.map((li) => Number(li.dataset.suggestion)));
 const text = (page, selector) => page.locator(selector).innerText();
 const n = (page, selector) => page.locator(selector).count();

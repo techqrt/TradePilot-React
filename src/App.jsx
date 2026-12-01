@@ -34,6 +34,8 @@ import FollowupsPanel from './components/FollowupsPanel.jsx';
 import ContactNewForm from './components/ContactNewForm.jsx';
 import ContactsPanel from './components/ContactsPanel.jsx';
 import CreateUserCard from './components/CreateUserCard.jsx';
+import DashboardGreeting from './components/DashboardGreeting.jsx';
+import DashboardPanel from './components/DashboardPanel.jsx';
 import LoginForm from './components/LoginForm.jsx';
 import RegisterForm from './components/RegisterForm.jsx';
 import ResearchRunsPanel from './components/ResearchRunsPanel.jsx';
@@ -206,6 +208,10 @@ function AppShell({ children }) {
 
 // Screens are static HTML; a bound region is a React component mounted into a placeholder element.
 const pagePanels = {
+  dashboard: [
+    { rootId: 'dashboardGreetingRoot', Component: DashboardGreeting },
+    { rootId: 'dashboardRoot', Component: DashboardPanel },
+  ],
   settings: [
     { rootId: 'changePasswordRoot', Component: ChangePasswordCard },
     { rootId: 'createUserRoot', Component: CreateUserCard },

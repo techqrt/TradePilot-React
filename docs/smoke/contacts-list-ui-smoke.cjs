@@ -193,7 +193,9 @@ const simHandler = (route) => {
   for (const [label2, email, password] of [['MANAGER', E.TP_MANAGER_EMAIL, E.TP_MANAGER_PASSWORD], ['SALES', E.TP_SALES_EMAIL, E.TP_SALES_PASSWORD]]) {
     await sleep(14000);
     ctx = await browser.newContext(); page = await ctx.newPage(); log = track(page);
-    await uiLogin(page, email, password); await openContacts(page);
+    await uiLogin(page, email, password);
+    await page.waitForSelector('#dashboardLive[aria-busy="false"]', { timeout: 10000 }); log.reqs.length = 0; // the dashboard reads this list too
+    await openContacts(page);
     await page.waitForSelector('#contactsEmpty, #contactsTable, .alert-danger', { timeout: 8000 });
     check(`8  REAL: ${label2} can open Contacts (request answered, no error shown)`, log.reqs.length === 1 && (await page.locator('.alert-danger').count()) === 0 && (await page.locator(EMPTY ? '#contactsEmpty' : '#contactsTable').count()) === 1);
     consoleAll.push(...log.console); await ctx.close();

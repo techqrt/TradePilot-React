@@ -228,6 +228,7 @@ const waitReq = async (log, n) => { for (let i = 0; i < 40 && log.reqs.length < 
     await sleep(14000);
     ctx = await browser.newContext(); page = await ctx.newPage(); log = track(page);
     await uiLogin(page, email, password);
+    await page.waitForSelector('#dashboardLive[aria-busy="false"]', { timeout: 10000 }); log.reqs.length = 0; // the dashboard reads this list too
     await openCompanies(page);
     await page.waitForSelector('#companiesEmpty, #companiesTable, .alert-danger', { timeout: 8000 });
     check(`12 REAL: ${label} can open Companies (list request answered, no error shown)`, log.reqs.length === 1 && (await page.locator('.alert-danger').count()) === 0 && (await page.locator(EMPTY ? '#companiesEmpty' : '#companiesTable').count()) === 1);

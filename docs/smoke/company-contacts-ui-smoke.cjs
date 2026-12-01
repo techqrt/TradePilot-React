@@ -66,6 +66,7 @@ const pageOf = (all, p) => { const limit = Number(p.get('limit') || 10); const p
 
   // ================= REAL: the owner-kept company with 12 contacts =================
   if (CID) {
+    await page.waitForSelector('#dashboardLive[aria-busy="false"]', { timeout: 10000 }); log.contact.length = 0; log.company.length = 0; // the dashboard reads contacts too
     await go(page, `/company?id=${CID}`);
     await page.waitForSelector('#companyContacts [data-contact-id]', { timeout: 8000 });
     const truth1 = (await call(`companies/contact/get_all/?company_id=${CID}&page_num=1&limit=5&sort_by=createdAt&sort_order=desc`)).json.data;

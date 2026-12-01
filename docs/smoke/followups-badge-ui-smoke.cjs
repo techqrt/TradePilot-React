@@ -52,7 +52,10 @@ const zero = { DRAFT: 0, OPEN: 0, IN_PROGRESS: 0, DONE: 0, CANCELLED: 0 };
     await uiLogin(page, email, password);
     if (open > 0) await waitBadge(page); else await sleep(1500);
     const b = await badge(page);
-    check(`1  REAL: ${who}: after sign-in ONE count request (GET, assigned_to=me, bearer token)`, log.counts.length >= 1 && log.counts.every((c) => c.method === 'GET' && c.params.assigned_to === 'me' && c.auth?.startsWith('Bearer ')) && log.counts.length === 1, JSON.stringify(log.counts.map((c) => c.params)));
+    // Sign-in lands on the dashboard, which makes two count requests of its own (everyone, and "me"); the badge makes one ("me").
+    await page.waitForSelector('#dashboardLive[aria-busy="false"]', { timeout: 10000 });
+    const asked = log.counts.map((c) => c.params.assigned_to || 'everyone').sort();
+    check(`1  REAL: ${who}: after sign-in the badge adds ONE "me" count to the dashboard's two (all GET with a bearer token)`, JSON.stringify(asked) === JSON.stringify(['everyone', 'me', 'me']) && log.counts.every((c) => c.method === 'GET' && c.auth?.startsWith('Bearer ')), JSON.stringify(log.counts.map((c) => c.params)));
     if (open > 0) {
       const label = `${open} open or in progress assigned to you`.replace('progress assigned', 'progress and assigned');
       check(`1  REAL: ${who}: the badge shows ${open} (OPEN ${truth.byStatus.OPEN} + IN_PROGRESS ${truth.byStatus.IN_PROGRESS}, what the API says), is ${truth.overdue > 0 ? 'RED' : 'not red'}, and the tooltip says so${truth.overdue > 0 ? ` with "${truth.overdue} overdue"` : ''}`,

@@ -11,6 +11,13 @@ import { readAllOfCompany, shared } from './shared.js';
 // back) or the generic filter pair (a bad value is a server 500).
 export const loadSuggestions = (companyId) => shared(`suggestions:${companyId}`, () => readAllOfCompany('notes-actions/suggestion/get_all/', companyId));
 
+// How many suggestions wait for a decision across every company (the Dashboard). company_id is left out, not sent empty; the server
+// leaves out suggestions of deactivated companies.
+export async function countWaitingSuggestions({ signal } = {}) {
+  const { data } = await api.get('notes-actions/suggestion/get_all/', { params: { state: 'SUGGESTED', limit: 1 }, signal });
+  return data.totalCount;
+}
+
 // GET notes-actions/suggestion/get/?suggestion_id=<n> -> the Suggestion plus evidenceClaimIds (the evidence entries it cites).
 export async function fetchSuggestion(suggestionId) {
   const { data } = await api.get('notes-actions/suggestion/get/', { params: { suggestion_id: suggestionId } });

@@ -111,3 +111,11 @@ body { font-size: 1rem; }
 #researchRunDetailTitle{scroll-margin-top:80px}
 #researchRunDetailTitle:focus{outline:none}
 #researchRunDetailTitle:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+
+/* Dashboard */
+#dashboardSamples .sample-tag{font-size:.65rem;vertical-align:middle}
+#dashboardLive .metric-note{font-size:.75rem}
+#dashboardNewestTable th,#dashboardNewestTable td{white-space:normal}
+#dashboardNewestTable td:first-child{min-width:9rem}
+
+#dashboardSamples .form-select{padding-right:2.25rem}

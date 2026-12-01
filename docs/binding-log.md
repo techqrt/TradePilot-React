@@ -2,6 +2,26 @@
 
 Evidence for each binding step. Newest first.
 
+## 2026-12-01: the dashboard (server counts and newest companies; samples kept and marked) — status: BOUND (read-only). ADMIN not verified
+
+**Owner's choice:** show what the server can count and keep the sample panels, clearly marked.
+
+**Scope (one screen):** greeting with the signed-in user's name; four counts (companies, contacts, follow-ups to do for everyone with overdue and "assigned to you", suggestions waiting); the five newest companies; Refresh. Below it, the seven sample panels, under a "Demo data below" notice, each tagged "Sample"; the three sample priority accounts are no longer links and the sample period box is off. Removed: the "Demo data" page badge, "Aakash" in the greeting, the sample description line.
+
+**Step 1, schema (49 paths, fetched 2026-12-01):** `companies/company/get_all`, `companies/contact/get_all`, `notes-actions/action/count` (its description names dashboards), `notes-actions/suggestion/get_all` (leaves out deactivated companies).
+
+**Step 4, backend (`docs/smoke/dashboard-curl.sh`, read-only):** 401 without or with a bad token on all five reads; SALES gets the same totals. Company total equals the whole list and the newest five are the latest by creation time; contact total equals the sum over active companies; follow-up counts (everyone and "me", MANAGER and SALES) equal the lists status by status, overdue too; waiting suggestions equal the sum over active companies. Seen: 22 companies, 28 contacts, 26 follow-ups (11 to do, 11 overdue), 36 suggestions waiting. **New since 2026-11-01: company records carry `createdByName`** (not shown yet).
+
+**Step 6, UI (`docs/smoke/dashboard-ui-smoke.cjs`, own dev server on 5175, installed Chrome): 31 of 31, first run and again on the final code** (between them one CSS line: the sample period box's arrow overlapped its text, seen in a screenshot).
+- REAL: the requests and their settings, counts and greeting, newest list, notice and tags, links, Refresh, 375px, SALES, no write.
+- SIM (stand-in; UI logic only): zeros, empty list, wrong-shaped numbers, hostile and long text, one failed read with retry, failed company read, half-failed follow-up read, unreachable, slow read, leaving while loading.
+
+**Regressions:** signing in now makes these reads, so five older suites counted the dashboard's requests: badge 21/24, companies list 19/21, contacts list 18/20, company contacts 23/24, suggestions 42/43 before their checks were updated; after: 24/24, 21/21, 20/20, 24/24, 43/43. Also `suggestion-decide-ui` 40/40 (dry, nothing decided), `followups-list-ui` 44/44, `evidence-review-ui` 34/34, `contact-detail-ui` 27/27, `company-detail-ui` 20/20. With MANAGER standing in for ADMIN (temporary copies expecting Manager): `me-ui` 17/17, `refresh-ui` 20/20, `logout-ui` 15/15, `login-ui` 21/21 (the unmodified first three stopped waiting for "Administrator"). Not rerun: suites that create data. Lint and build pass. No data created or changed.
+
+**Not verified:** ADMIN; the suites that create data.
+
+**Proposed commit:** `feat(dashboard): show server counts and the newest companies`
+
 ## 2026-12-01: run details on the AI Research screen (research/run/get) — status: BOUND (read-only). ADMIN not verified
 
 **Owner's choice:** run details rather than the dashboard.
