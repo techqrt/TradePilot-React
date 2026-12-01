@@ -5,7 +5,7 @@ import { RESEARCH_FINISHED, announceCompanyChanged, fetchCompany } from '../api/
 import { publishCompany } from '../api/companyStore.js';
 import { canDeleteCompany, canEditCompany } from '../auth/permissions.js';
 import { useSession } from '../auth/session.js';
-import { UNKNOWN, confidenceLabel, dateLabel, initials, kindLabel, market, ownerLabel } from '../format/company.js';
+import { UNKNOWN, confidenceLabel, creatorLabel, dateLabel, initials, kindLabel, market, ownerLabel } from '../format/company.js';
 import ApiErrorAlert from './ApiErrorAlert.jsx';
 import CompanyDeleteConfirm from './CompanyDeleteConfirm.jsx';
 import CompanyEditForm from './CompanyEditForm.jsx';
@@ -16,10 +16,10 @@ const VALID_ID = /^[1-9]\d{0,14}$/;
 
 function Fact({ label, value }) {
   return (
-    <div className="col-6 col-md-4 col-xl-2">
+    <div className="col-6 col-md-3 col-xxl">
       <div className="card p-3 h-100">
         <small className="text-secondary">{label}</small>
-        <div className="fw-semibold">{value}</div>
+        <div className="fw-semibold text-break">{value}</div>
       </div>
     </div>
   );
@@ -165,6 +165,7 @@ export default function CompanyHeader() {
         <Fact label="Identity confidence" value={confidenceLabel(company.identityConfidence)} />
         <Fact label="Identity resolved" value={dateLabel(company.identityResolvedAt)} />
         <Fact label="Owner" value={ownerLabel(company)} />
+        <Fact label="Created by" value={creatorLabel(company)} />
         <Fact label="External reference" value={company.externalRef || UNKNOWN} />
         <Fact label="Added" value={dateLabel(company.createdAt)} />
         <Fact label="Last updated" value={dateLabel(company.updatedAt)} />

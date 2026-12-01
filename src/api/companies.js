@@ -4,7 +4,7 @@ import { forgetShared, shared } from './shared.js';
 // GET companies/company/get_all/ -> CompanyPage
 //   { presentPage, totalPage, totalCount, nextPageUrl?, previousPageUrl?, data: Company[] }
 // Company: { companyId, displayName, entityKind, primaryDomain, countryCode, identityConfidence,
-//   identityResolvedAt, ownerId, ownerName, externalRef, mergedIntoId, createdById, createdAt, updatedAt }
+//   identityResolvedAt, ownerId, ownerName, externalRef, mergedIntoId, createdById, createdByName, createdAt, updatedAt }
 //
 // The page parameter is `page_num`. The prompt called it `page`, and the server silently ignores
 // `page` (always returns page 1), so using the wrong name looks like it works. `limit` is 1 to 100.

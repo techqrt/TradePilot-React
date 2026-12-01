@@ -34,7 +34,7 @@ const go = async (page, path) => {
 };
 const pageText = async (page) => (await page.locator('.page').innerText()).replace(/\s+/g, ' ');
 const SIM = {
-  101: { companyId: 101, displayName: 'Sim Trading GmbH', entityKind: 'BOTH', primaryDomain: 'sim-trading.example.de', countryCode: 'DE', identityConfidence: 87, identityResolvedAt: '2026-10-20T09:00:00Z', ownerId: 1, ownerName: 'Admin', externalRef: 'EXT-9001', mergedIntoId: null, createdById: 1, createdAt: '2026-10-10T10:00:00Z', updatedAt: '2026-10-30T10:00:00Z' },
+  101: { companyId: 101, displayName: 'Sim Trading GmbH', entityKind: 'BOTH', primaryDomain: 'sim-trading.example.de', countryCode: 'DE', identityConfidence: 87, identityResolvedAt: '2026-10-20T09:00:00Z', ownerId: 1, ownerName: 'Admin', externalRef: 'EXT-9001', mergedIntoId: null, createdById: 3, createdByName: 'Sim Creator', createdAt: '2026-10-10T10:00:00Z', updatedAt: '2026-10-30T10:00:00Z' },
   102: { companyId: 102, displayName: '<img src=x onerror="window.__xss=1">Hostile & Co', entityKind: 'WEIRD', primaryDomain: null, countryCode: null, identityConfidence: null, identityResolvedAt: null, ownerId: null, ownerName: null, externalRef: null, mergedIntoId: 101, createdById: 1, createdAt: '2026-10-11T10:00:00Z', updatedAt: '2026-10-11T10:00:00Z' },
 };
 const simHandler = (route) => {
@@ -96,7 +96,7 @@ const simHandler = (route) => {
   await page.waitForSelector('#companyHeader');
   const full = await pageText(page);
   check('4  SIM: full company: name, "🇩🇪 Germany · Both · domain" subtitle, avatar initials', (await page.locator('h1').innerText()) === 'Sim Trading GmbH' && /Germany · Both · sim-trading\.example\.de/.test(full) && (await page.locator('#companyHeader .avatar').innerText()) === 'ST');
-  check('4  SIM: the six facts show the API values (confidence 87, owner Admin, ref EXT-9001, dates)', /Identity confidence 87/.test(full) && /Owner Admin/.test(full) && /External reference EXT-9001/.test(full) && /Identity resolved 10\/20\/2026/.test(full) && /Added 10\/10\/2026/.test(full) && /Last updated 10\/30\/2026/.test(full), full.slice(0, 260));
+  check('4  SIM: the seven facts show the API values (confidence 87, owner Admin, creator, ref EXT-9001, dates)', /Identity confidence 87/.test(full) && /Owner Admin/.test(full) && /Created by Sim Creator/.test(full) && /External reference EXT-9001/.test(full) && /Identity resolved 10\/20\/2026/.test(full) && /Added 10\/10\/2026/.test(full) && /Last updated 10\/30\/2026/.test(full), full.slice(0, 260));
   await page.waitForTimeout(600);
   check('4  SIM: once a company has loaded its sections appear, with no sample notice or sample content', (await page.locator('#companySections').isVisible()) && (await page.locator('#companyDemoBadge').count()) === 0 && !/Demo data/.test(await page.locator('.page').innerText()) && !/Westfield|246 recorded/.test(full));
   await page.waitForFunction(() => document.querySelector('#companyEditButton')?.title !== 'Loading your profile…');

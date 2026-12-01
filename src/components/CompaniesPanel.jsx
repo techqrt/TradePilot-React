@@ -3,7 +3,7 @@ import axios from 'axios';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { fetchCompanies } from '../api/companies.js';
 import ApiErrorAlert from './ApiErrorAlert.jsx';
-import { KIND_LABELS, UNKNOWN, confidenceLabel, dateLabel, kindLabel, market, ownerLabel } from '../format/company.js';
+import { KIND_LABELS, UNKNOWN, confidenceLabel, creatorLabel, dateLabel, kindLabel, market, ownerLabel } from '../format/company.js';
 import { SortHeader } from './listParts.jsx';
 import LoadingState from './LoadingState.jsx';
 
@@ -135,6 +135,7 @@ export default function CompaniesPanel() {
                     <SortHeader field="countryCode" label="Market" sortBy={filters.sortBy} sortOrder={filters.sortOrder} onSort={sort} />
                     <th>Identity confidence</th>
                     <th>Owner</th>
+                    <th>Created by</th>
                     <SortHeader field="createdAt" label="Added" sortBy={filters.sortBy} sortOrder={filters.sortOrder} onSort={sort} />
                     <th />
                   </tr>
@@ -150,6 +151,7 @@ export default function CompaniesPanel() {
                       <td>{market(company.countryCode)}</td>
                       <td>{confidenceLabel(company.identityConfidence)}</td>
                       <td>{ownerLabel(company)}</td>
+                      <td>{creatorLabel(company)}</td>
                       <td>{dateLabel(company.createdAt)}</td>
                       <td><Link className="btn btn-sm btn-light" to={`/company?id=${company.companyId}`}>View</Link></td>
                     </tr>

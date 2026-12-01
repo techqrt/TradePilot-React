@@ -20,6 +20,8 @@ export function market(code) {
 }
 
 export const ownerLabel = (company) => company.ownerName || (company.ownerId ? `User #${company.ownerId}` : 'Unassigned');
+// Who added the record. A company can be created by one person and owned by another, or by nobody.
+export const creatorLabel = (company) => company.createdByName || (company.createdById ? `User #${company.createdById}` : UNKNOWN);
 export const dateLabel = (iso) => (iso ? new Date(iso).toLocaleDateString() : UNKNOWN);
 export const confidenceLabel = (value) => (Number.isInteger(value) ? String(value) : UNKNOWN);
 

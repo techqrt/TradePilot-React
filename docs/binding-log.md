@@ -2,6 +2,24 @@
 
 Evidence for each binding step. Newest first.
 
+## 2026-12-01: the creator's name on companies (company/get_all and company/get, `createdByName`) — status: BOUND (read-only). ADMIN not verified
+
+**Scope (one screen addition):** a "Created by" column after Owner on the Companies list, and a "Created by" fact on the company page. Contacts get none: the server sends no creator name for them.
+
+**Step 1, schema (49 paths, fetched 2026-12-01):** `Company.createdByName` is a string, not listed as required. Get, create and update all answer with the same `Company` record. No sort or filter option for the creator.
+
+**Step 4, backend (`docs/smoke/company-creator-curl.sh`, read-only): all 9 checks OK.** 401 without or with a bad token; all 22 companies carry an id and a name (Admin 12, Manager 5, Sales 5); one name per id; the single record agrees with the list for every company; the name equals the signed-in account's name (MANAGER, SALES); SALES sees the same. `values=createdByName` works. `sort_by=createdByName` and `filter_key=createdById` are 400; searching "Sales" finds nothing.
+
+**Step 6, UI (`docs/smoke/company-creator-ui-smoke.cjs`, own dev server on 5175, installed Chrome): 33 of 33.** The first version passed 28 of 28, but its 1280px screenshot showed "Unassigned" cut in two: seven cards in one row were too narrow. Cards are now four per row below 1400px and seven from 1400px; the suite checks ten widths (320 to 1920) for cut words.
+- REAL: unchanged list request, column order, no sorting on it, all rows match the server, a company created by one person and owned by another (#48) and one with no owner (#124), MANAGER and SALES.
+- SIM (stand-in; UI logic only): id without name ("User #7"), neither ("Unknown"), hostile and very long names, the page after a save (the save was answered by the stand-in; every other write was aborted and none was attempted).
+
+**Regressions** (MANAGER in the ADMIN slots): `companies-list-ui` 21/21, `company-detail-ui` 20/20 (now checks the creator too), `company-contacts-ui` 24/24. Lint and build pass. No data created or changed.
+
+**Not verified:** ADMIN; a real save (the schema says it returns the same record); suites that create data.
+
+**Proposed commit:** `feat(companies): show who created each company`
+
 ## 2026-12-01: the dashboard (server counts and newest companies; samples kept and marked) — status: BOUND (read-only). ADMIN not verified
 
 **Owner's choice:** show what the server can count and keep the sample panels, clearly marked.
