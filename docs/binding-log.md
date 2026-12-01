@@ -2,6 +2,29 @@
 
 Evidence for each binding step. Newest first.
 
+## 2026-12-01: run details on the AI Research screen (research/run/get) — status: BOUND (read-only). ADMIN not verified
+
+**Owner's choice:** run details rather than the dashboard.
+
+**Scope (one screen action):** each row of the run list has "Details". It opens a panel above the table with the company link, status, why the run ended, times, identity confidence, the override reason, searches, estimated cost and every step. One run at a time; Close, Hide or Escape closes it; Refresh reads it again; a filter, sort or page-size change closes it. The company page's research card now shares the same display (`RunBody.jsx`).
+
+**Corrected label (both screens):** "Paid searches used" showed `groundedQueriesUsed`, but the API calls `cost.searches` "Grounded searches that ran (the paid ones)" and the two differ on 7 of 8 runs (run 20: 15 and 27). Now two lines: "Grounded searches counted" and "Paid searches that ran".
+
+**Step 1, schema (49 paths, fetched 2026-12-01):** `GET research/run/get/?run_id=` (required) -> run + `steps[]` + `cost {estimatedUsd, searches, unpricedCalls}`; any signed-in user.
+
+**Step 4, backend (`docs/smoke/research-run-get-curl.sh`, read-only):** 401 without or with a bad token; 405 other methods; 400 missing, empty, text, 0, negative, decimal; 404 unknown, huge and the unlisted ids 4 to 6 and 8 to 19; a repeated id takes the last; an unknown parameter is ignored; SALES reads. All 8 listed runs: the run equals its list row, step ids and positions unique and in order, step searches add up to the run's, cost is "$" text, SALES gets the same. Seen: step status DONE (78) and SKIPPED (10); every failure code empty.
+
+**Step 6, UI (`docs/smoke/research-run-details-ui-smoke.cjs`, own dev server on 5175, installed Chrome): 29 of 29 on the final code.** The browser blocks `research/run/create` and `cancel`.
+- The first run was also 29/29, but its measurements showed the panel title landing 1px from the top edge after scrolling; spacing added, check 6 tightened, rerun.
+- REAL: all 8 runs field by field and step by step, one request per open, keyboard, focus, scrolling, Refresh, closing on list changes, 1280px and 375px, company link, SALES, no write, runs identical afterwards.
+- SIM (stand-in; UI logic only): running run (not polled), step order, unpriced calls, failure code, hostile and long text, unknown values, slow older answer, close while loading, 404, 500 with retry, unreachable.
+
+**Regressions:** `research-list-ui` 32/32 (its row check now reads the first line of the Run cell), `research-ui` 36/36. Lint and build pass. No data created or changed.
+
+**Not verified:** ADMIN; a real running or failed run; a real step with a failure code; unpriced calls on real data.
+
+**Proposed commit:** `feat(research): show a run's steps and cost on the AI research screen`
+
 ## 2026-11-30: the AI Research screen (research/run/get_all across companies) — status: BOUND (read-only). ADMIN not verified
 
 **Owner's choice:** AI Research rather than the dashboard.

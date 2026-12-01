@@ -57,7 +57,7 @@ Suggested: treat a rewording or a fuller form of the same fact (for example an a
 
 - `research/run/get_all` and `evidence/claim/get_all` answer HTTP 500 with the internal error text for `filter_key=companyId&filter_value=abc`.
 - `evidence/claim/get_all?company_id=` (empty) returns the claims of every company.
-- `groundedQueriesUsed` and `cost.searches` disagree: run 1: 14 and 15; run 2: 15 and 13; run 7: 11 and 15.
+- `groundedQueriesUsed` and `cost.searches` disagree on 7 of the 8 runs (checked 2026-12-01), by up to 12. The API describes `cost.searches` as "Grounded searches that ran (the paid ones)" and gives `groundedQueriesUsed` (held against `maxGroundedQueries`) no description. Please say what each counts, and whether the limit is applied to the paid searches. The app shows both, on separate lines. As counted / paid: run 1: 14/15; run 2: 15/13; run 3: 0/0; run 7: 11/15; run 20: 15/27; run 21: 9/14; run 22: 21/23; run 23: 26/30.
 - No parent company, subsidiary or duplicate check is available through the API.
 
 ## Appendix A: stated gaps on #50

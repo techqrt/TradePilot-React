@@ -4,45 +4,18 @@ import { useSearchParams } from 'react-router-dom';
 import { announceResearchFinished } from '../api/companies.js';
 import { fetchLatestRun, fetchRun } from '../api/research.js';
 import { useMayEditCompany } from '../auth/useMayEditCompany.js';
-import { dateTimeLabel, pick, pillOf } from '../format/action.js';
-import { UNKNOWN } from '../format/company.js';
-import { RUN_PILL, RUN_STATUS, count, isActive, readable, sentence, used } from '../format/research.js';
+import { pick, pillOf } from '../format/action.js';
+import { RUN_PILL, RUN_STATUS, isActive } from '../format/research.js';
 import ApiErrorAlert from './ApiErrorAlert.jsx';
 import LoadingState from './LoadingState.jsx';
 import ResearchStartConfirm from './ResearchStartConfirm.jsx';
+import RunBody from './RunBody.jsx';
 
 const VALID_ID = /^[1-9]\d{0,14}$/;
 const POLL_MS = 5000;
 const POLL_LIMIT = 180; // about 15 minutes; after that the user refreshes by hand
 
-const when = (iso) => dateTimeLabel(iso) || UNKNOWN;
-const percent = (value) => (Number.isInteger(value) ? `${value}%` : UNKNOWN);
-
-function Fact({ name, label, children }) {
-  return <div className="research-fact" data-run-fact={name}><dt>{label}</dt><dd>{children}</dd></div>;
-}
-
-function Steps({ steps }) {
-  if (!steps?.length) return <p className="small text-secondary mb-0" id="researchNoSteps">No steps yet.</p>;
-  return (
-    <ol className="list-unstyled mb-0" id="researchSteps">
-      {[...steps].sort((a, b) => a.position - b.position).map((step) => (
-        <li className="research-step" key={step.stepId} data-step={step.stepId}>
-          <div className="d-flex flex-wrap justify-content-between gap-2">
-            <b>{readable(step.agentType)}</b>
-            <span className="pill pill-grey">{readable(step.status)}</span>
-          </div>
-          <small>
-            {[count(step.attempts, 'attempt'), count(step.queriesUsed, 'search', 'searches'), step.addedEvidence === true ? 'added evidence' : 'no evidence added', step.failureCode && `Problem: ${readable(step.failureCode)}`].filter(Boolean).join(' · ')}
-          </small>
-        </li>
-      ))}
-    </ol>
-  );
-}
-
 function Run({ run }) {
-  const cost = run.cost;
   return (
     <div id="researchRun" data-run-id={run.runId}>
       <div className="d-flex flex-wrap align-items-center gap-2 mt-3">
@@ -50,23 +23,7 @@ function Run({ run }) {
         <span className={`pill ${pillOf(RUN_PILL, run.status)}`} id="researchStatus">{pick(RUN_STATUS, run.status)}</span>
         {isActive(run) && <span className="spinner-border spinner-border-sm text-primary" role="status" aria-label="Research in progress" />}
       </div>
-      {run.stopReason && <p className="small mb-0 mt-1" id="researchStopReason">{sentence(run.stopReason)}</p>}
-      <div className="row g-3 mt-0">
-        <div className="col-lg-5">
-          <dl className="mb-0">
-            <Fact name="requested" label="Requested">{when(run.createdAt)}</Fact>
-            <Fact name="started" label="Started">{when(run.startedAt)}</Fact>
-            <Fact name="finished" label="Finished">{run.finishedAt ? when(run.finishedAt) : isActive(run) ? 'Not yet' : UNKNOWN}</Fact>
-            <Fact name="identity" label="Identity confidence">{percent(run.identityConfidenceAtStart)} → {percent(run.identityConfidenceAtEnd)}</Fact>
-            {run.identityOverrideReason && <Fact name="override" label="Continued because">{run.identityOverrideReason}</Fact>}
-            <Fact name="searches" label="Searches used">{used(run.queriesUsed, run.maxSourceQueries)}</Fact>
-            <Fact name="paid" label="Paid searches used">{used(run.groundedQueriesUsed, run.maxGroundedQueries)}</Fact>
-            <Fact name="cost" label="Estimated cost">{cost?.estimatedUsd || UNKNOWN}</Fact>
-          </dl>
-          {cost && <p className="research-note" id="researchCostNote">An estimate at list price; the provider’s invoice is what counts.{cost.unpricedCalls > 0 ? ` ${cost.unpricedCalls} paid call${cost.unpricedCalls === 1 ? ' has' : 's have'} no known price and ${cost.unpricedCalls === 1 ? 'is' : 'are'} counted as zero.` : ''}</p>}
-        </div>
-        <div className="col-lg-7"><Steps steps={run.steps} /></div>
-      </div>
+      <RunBody run={run} />
     </div>
   );
 }

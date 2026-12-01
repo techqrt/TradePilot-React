@@ -67,6 +67,7 @@ const readable = (value) => { const t = /^[A-Z][A-Z0-9_]*$/.test(value) ? value.
   const wrong = [];
   for (const run of first.data) {
     const cells = await page.$$eval(`tr[data-run="${run.runId}"] td`, (l) => l.map((td) => td.innerText.trim()));
+    cells[0] = cells[0].split('\n')[0]; // the Details button sits under the run number
     const link = await page.getAttribute(`tr[data-run="${run.runId}"] a`, 'href');
     const pct = (v) => (Number.isInteger(v) ? `${v}%` : 'Unknown');
     const want = [`#${run.runId}`, run.companyName, null, await when(page, run.createdAt), run.finishedAt ? await when(page, run.finishedAt) : cells[4], `${pct(run.identityConfidenceAtStart)} → ${pct(run.identityConfidenceAtEnd)}`, `${run.queriesUsed} of ${run.maxSourceQueries}`];

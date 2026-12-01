@@ -8,14 +8,18 @@ import { RUN_PILL, RUN_STATUS, isActive, sentence, used } from '../format/resear
 import ApiErrorAlert from './ApiErrorAlert.jsx';
 import LoadingState from './LoadingState.jsx';
 import { Pager, SortHeader } from './listParts.jsx';
+import RunDetails from './RunDetails.jsx';
 
 const PAGE_SIZES = [10, 25, 50, 100];
 const percent = (value) => (Number.isInteger(value) ? `${value}%` : UNKNOWN);
 
-function Row({ run }) {
+function Row({ run, open, onToggle }) {
   return (
-    <tr data-run={run.runId}>
-      <td>#{run.runId}</td>
+    <tr data-run={run.runId} className={open ? 'table-active' : undefined}>
+      <td>
+        #{run.runId}
+        <button type="button" className="btn btn-link btn-sm d-block p-0 run-open" aria-expanded={open} aria-label={`${open ? 'Hide' : 'Show'} details of run ${run.runId}`} onClick={() => onToggle(run.runId)}>{open ? 'Hide' : 'Details'}</button>
+      </td>
       <td className="text-break">{run.companyId ? <Link to={`/company?id=${run.companyId}`}>{run.companyName || `Company #${run.companyId}`}</Link> : UNKNOWN}</td>
       <td className="run-status">
         <span className={`pill ${pillOf(RUN_PILL, run.status)}`}>{pick(RUN_STATUS, run.status)}</span>
@@ -29,12 +33,16 @@ function Row({ run }) {
   );
 }
 
-// The AI Research screen: every research run across companies, bound to GET research/run/get_all/. Read-only; a run is started on a
-// company's own page, behind its cost warning. Runs in progress are not followed here: Refresh reads the list again.
+// The AI Research screen: every research run across companies, bound to GET research/run/get_all/, with one run's steps and cost
+// (GET research/run/get/) on request. Read-only; a run is started on a company's own page, behind its cost warning. Runs in progress
+// are not followed here: Refresh reads the list (and the open run) again.
 export default function ResearchRunsPanel() {
   const [filters, setFilters] = useState({ status: '', sortBy: 'createdAt', sortOrder: 'desc', page: 1, limit: 10 });
   const [state, setState] = useState({ loading: true, error: null, result: null });
   const [reloadKey, setReloadKey] = useState(0);
+  const [openId, setOpenId] = useState(null);
+  // Another filter, sort or page may not hold the open run, so its details close.
+  useEffect(() => { setOpenId(null); }, [filters]);
   // Any filter, sort or page-size change goes back to page 1: a page that no longer exists is a 400.
   const change = (patch) => setFilters((current) => ({ ...current, page: 1, ...patch }));
 
@@ -57,6 +65,12 @@ export default function ResearchRunsPanel() {
   const sortProps = { sortBy: filters.sortBy, sortOrder: filters.sortOrder, onSort: sort };
   const { loading, error, result } = state;
   const rows = result?.data || [];
+  const shown = !error && rows.some((run) => run.runId === openId) ? openId : null;
+  const toggle = (runId) => setOpenId((current) => (current === runId ? null : runId));
+  const close = () => {
+    document.querySelector(`#researchRunTable tr[data-run="${openId}"] .run-open`)?.focus();
+    setOpenId(null);
+  };
 
   return (
     <>
@@ -69,6 +83,8 @@ export default function ResearchRunsPanel() {
           </div>
         </div>
       </div>
+
+      {shown !== null && <RunDetails key={shown} runId={shown} reloadKey={reloadKey} onClose={close} />}
 
       <div className="card p-0 overflow-hidden" id="researchRuns">
         <div className="toolbar">
@@ -108,7 +124,7 @@ export default function ResearchRunsPanel() {
                     <SortHeader field="queriesUsed" label="Searches used" {...sortProps} />
                   </tr>
                 </thead>
-                <tbody>{rows.map((run) => <Row key={run.runId} run={run} />)}</tbody>
+                <tbody>{rows.map((run) => <Row key={run.runId} run={run} open={run.runId === shown} onToggle={toggle} />)}</tbody>
               </table>
             </div>
             <Pager result={result} rows={rows} limit={filters.limit} loading={loading} rangeId="researchRunRange" onPrevious={() => setFilters((current) => ({ ...current, page: current.page - 1 }))} onNext={() => setFilters((current) => ({ ...current, page: current.page + 1 }))} />

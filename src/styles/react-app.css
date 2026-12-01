@@ -107,3 +107,7 @@ body { font-size: 1rem; }
 #researchRunTable .run-status{min-width:11rem}
 #researchRunTable td:nth-child(2),#researchRunTable td:nth-child(4),#researchRunTable td:nth-child(5){min-width:7rem}
 #researchRunTable th button{text-align:left}
+#researchRunTable .run-open{font-size:.75rem}
+#researchRunDetailTitle{scroll-margin-top:80px}
+#researchRunDetailTitle:focus{outline:none}
+#researchRunDetailTitle:focus-visible{outline:2px solid currentColor;outline-offset:2px}
