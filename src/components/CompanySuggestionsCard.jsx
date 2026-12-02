@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { announceFollowupsChanged } from '../api/actions.js';
-import { forgetShared } from '../api/shared.js';
+import { announceBriefChanged } from '../api/research.js';
 import { loadSuggestions } from '../api/suggestions.js';
 import { ACTION_PRIORITY, ACTION_STATUS, PRIORITY_PILL, pick, pillOf } from '../format/action.js';
 import { confidenceLabel, dateLabel } from '../format/company.js';
@@ -124,7 +124,7 @@ export default function CompanySuggestionsCard() {
   // A form counts only while its suggestion is on screen and still waiting.
   const open = acting?.id === id && rows.some((item) => item.suggestionId === acting.suggestionId && item.state === 'SUGGESTED') ? acting : null;
   const held = Boolean(open);
-  const reload = () => { setActing(null); forgetShared(); suggestions.retry(); };
+  const reload = () => { setActing(null); announceBriefChanged(); suggestions.retry(); };
   const finish = (item, kind, answer) => {
     const suggestion = kind === 'accept' ? answer?.suggestion : answer;
     setDecided({ id, rows: { ...answers, [item.suggestionId]: suggestion } });

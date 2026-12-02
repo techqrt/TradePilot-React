@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { announceBriefChanged } from '../api/research.js';
 import { loadLatestScore } from '../api/scoring.js';
 import { useMayEditCompany } from '../auth/useMayEditCompany.js';
 import { useCompanyId, useCompanySection } from '../hooks/useCompanySection.js';
@@ -71,7 +72,8 @@ export default function CompanyScoreCard() {
       : 'Calculate a new score';
   const open = () => { setScoredFor(null); setAskingFor(id); };
   const close = () => setAskingFor(null);
-  const scored = () => { close(); setScoredFor(id); retry(); };
+  const reread = () => { close(); announceBriefChanged(); retry(); };
+  const scored = () => { reread(); setScoredFor(id); };
   return (
     <div className="card p-3 mb-3" id="companyScore">
       <div className="d-flex flex-wrap justify-content-between align-items-start gap-2">
@@ -82,7 +84,7 @@ export default function CompanyScoreCard() {
         </div>
         {error?.status !== 404 && <button type="button" className="btn btn-sm btn-brand text-white" id="companyScoreStart" disabled={!data || asking || mayScore !== 'yes'} title={title} onClick={open}>Score this company</button>}
       </div>
-      {asking && <ScoreConfirm key={id} companyId={id} onScored={scored} onCancel={close} onCheck={() => { close(); retry(); }} />}
+      {asking && <ScoreConfirm key={id} companyId={id} onScored={scored} onCancel={close} onCheck={reread} />}
       {scoredFor === id && <div className="alert alert-success small mt-3 mb-0" role="status" id="companyScoreSaved">Company scored.</div>}
       <SectionState data={data} error={error} retry={retry} loading="Loading the latest score…" />
       {data && !data.score && <p className="small mt-2 mb-0" id="companyScoreEmpty">This company has not been scored yet.</p>}

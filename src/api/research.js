@@ -1,5 +1,5 @@
 import { api } from './client.js';
-import { readAllOfCompany, shared } from './shared.js';
+import { forgetShared, readAllOfCompany, shared } from './shared.js';
 
 // GET research/run/get_all/?company_id=<n> -> RunPage { presentPage, totalPage, totalCount, data: Run[] }, newest first.
 // GET research/run/get/?run_id=<n> -> Run + { steps: [{ stepId, agentType, position, status, attempts, queriesUsed, addedEvidence,
@@ -50,3 +50,24 @@ export async function startRun({ companyId, overrideReason = '' }) {
 // A missing or deactivated company is a 404; every role reads. Never send an empty company_id (every company's gaps come back) or
 // the generic filter pair (a bad value is a server 500).
 export const loadGaps = (companyId) => shared(`gaps:${companyId}`, () => readAllOfCompany('research/gap/get_all/', companyId));
+
+// GET research/brief/get/?company_id=<n> -> Brief { companyId, companyName, identityConfidence,
+//   facts: [{ fieldKey, label, value, verificationStatus, confidence, claimCount }] (six fixed profile fields),
+//   score: { scoreId, overallScore, priorityTier, configVersion, computedAt } | null,
+//   opportunities: [{ kind (TOP_OPPORTUNITY|WHITE_SPACE), rank, title, rationale, gapDescription, verificationStatus, claimCount,
+//   label }] (the newest research run only), suggestions: up to 3 of the newest waiting ones,
+//   keyContacts: the first 5 BY NAME, not ranked, do-not-contact left out (name, title and buying role only),
+//   openConflicts, openGaps, note }
+// Assembled from stored data (no model is called); restricted sources are not counted. A missing or deactivated company is a 404;
+// every role reads.
+export async function fetchBrief(companyId) {
+  if (!companyId) throw new Error('a company is required');
+  const { data } = await api.get('research/brief/get/', { params: { company_id: companyId } });
+  return data;
+}
+
+export const loadBrief = (companyId) => shared(`brief:${companyId}`, () => fetchBrief(companyId));
+
+// The brief also summarises the score and the waiting suggestions: announce a change to either.
+export const BRIEF_CHANGED = 'tp:brief-changed';
+export const announceBriefChanged = () => { forgetShared(); window.dispatchEvent(new Event(BRIEF_CHANGED)); };

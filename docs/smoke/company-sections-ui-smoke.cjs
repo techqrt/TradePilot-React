@@ -85,11 +85,11 @@ const sameMap = (a, b) => JSON.stringify(Object.entries(a).sort()) === JSON.stri
     const tiles = await page.$$eval('#companyScores [data-score]', (l) => l.map((c) => [c.dataset.score, c.querySelector('.metric-number, .score-missing').textContent]));
     check('3  REAL: the four score tiles show the server\'s value, or "Not scored yet" (never 0)', tiles.length === 4 && tiles.every(([key, shown]) => shown === (Number.isFinite(fields.get(key)?.value) ? fields.get(key).value.toLocaleString() : 'Not scored yet')), tiles.map((t) => t[1]).join(' | '));
     const panel = async (id) => page.$$eval(`#${id} [data-field-key]`, (l) => l.map((c) => [c.dataset.fieldKey, c.querySelector('.field-value').innerText]));
-    const brief = await panel('companyBrief'); const scoring = await panel('companyScoring');
+    const scoring = await panel('companyScoring');
     const matches = ([key, shown]) => { const v = fields.get(key).value; return v === null ? shown === 'Unknown' : [].concat(v).every((x) => shown.includes(String(x))); };
-    check('4  REAL: the brief (4 fields) and the scoring panel (9 scores, 6 actions) show the profile\'s values', brief.length === 4 && scoring.length === 15 && [...brief, ...scoring].every(matches));
-    const briefEmpty = brief.every(([k]) => fields.get(k).value === null); const noScores = scoring.slice(0, 9).every(([k]) => fields.get(k).value === null);
-    check('4  REAL: where nothing exists they say so', (await page.locator('#companyBriefEmpty').count()) === (briefEmpty ? 1 : 0) && /has not calculated any/.test(await text(page, '#companyScoreList')) === noScores, `brief empty ${briefEmpty}, no scores ${noScores}`);
+    check('4  REAL: the scoring panel (9 scores, 6 actions) shows the profile\'s values (the brief has its own suite)', scoring.length === 15 && scoring.every(matches));
+    const noScores = scoring.slice(0, 9).every(([k]) => fields.get(k).value === null);
+    check('4  REAL: where no score exists it says so', /has not calculated any/.test(await text(page, '#companyScoreList')) === noScores, `no scores ${noScores}`);
 
     const replaced = claims.length - inForce(claims).length; const pagesInUse = new Set(inForce(claims).map((c) => c.sourceUrl).filter(Boolean)).size;
     check('5  REAL: the evidence totals equal the server', (await total(page)) === `${claims.length} entries · ${replaced} replaced · ${pagesInUse} web pages in use`, await total(page));
@@ -145,7 +145,7 @@ const sameMap = (a, b) => JSON.stringify(Object.entries(a).sort()) === JSON.stri
     check('15 REAL: with replaced values: 13 pages, newest first', (await text(page, '#evidenceRange')) === 'Showing 1–8 of 104' && /value 104[\s\S]*value 103/.test(await text(page, '#evidenceList')));
     await open(page, EMPTY);
     const emptyTiles = await page.$$eval('#companyScores .score-missing', (l) => l.length);
-    check('16 REAL: another company starts clean: no evidence, no coverage, four "Not scored yet", empty brief; nothing of the previous company', (await text(page, '#evidenceEmpty')) === 'No evidence has been recorded for this company.' && (await page.locator('#evidenceList, #evidenceConflicts, #sourcePages').count()) === 0 && (await text(page, '#sourcesSummary')).startsWith('0 of 16') && emptyTiles === 4 && (await page.locator('#companyBriefEmpty').count()) === 1 && !/value 104|tanshuvaidik/i.test(await text(page, '.page')));
+    check('16 REAL: another company starts clean: no evidence, no coverage, four "Not scored yet", a brief with nothing waiting; nothing of the previous company', (await text(page, '#evidenceEmpty')) === 'No evidence has been recorded for this company.' && (await page.locator('#evidenceList, #evidenceConflicts, #sourcePages').count()) === 0 && (await text(page, '#sourcesSummary')).startsWith('0 of 16') && emptyTiles === 4 && /Not scored yet/.test(await text(page, '#companyBriefScore')) && /No suggestion is waiting/.test(await text(page, '#companyBriefSuggestions')) && !/value 104|tanshuvaidik/i.test(await text(page, '.page')));
     const set = async (value) => { await page.click('#companyProfile [data-edit-field="internal.po_status"]'); await page.fill('#profileEditValue', value); await page.click('#profileEditSave'); await page.waitForSelector('#companyProfile [data-field-key="internal.po_status"] .profile-saved'); await page.waitForTimeout(900); };
     await set('typed on screen');
     check('17 REAL: a value saved in the profile appears in the evidence and coverage without reloading', /1 entry · 0 replaced/.test(await total(page)) && /typed on screen/.test(await text(page, '#evidenceList')) && /Entered by a person/.test(await text(page, '#evidenceList')) && (await coverageShown(page)).USER_ENTRY === '1/0/1', await total(page));
@@ -182,7 +182,7 @@ const sameMap = (a, b) => JSON.stringify(Object.entries(a).sort()) === JSON.stri
     await page.unroute(CLAIMS, failing); await page.click('#companyEvidence .section-retry'); await page.waitForSelector('#evidenceList li', { timeout: 8000 });
     check('20 REAL: "Try again" then shows the real evidence', (await total(page)).startsWith(`${claims.length} entries`));
     await page.route(PROFILE, failing); await open(page, R);
-    check('21 SIM: if the profile fails, the score, brief and scoring sections say so; evidence still shows', (await page.locator('#companyScores .section-retry, #companyBrief .section-retry, #companyScoring .section-retry').count()) === 3 && (await page.locator('#evidenceList li').count()) > 0 && !/no such table/.test(await page.content()));
+    check('21 SIM: if the profile fails, the score and scoring sections say so; the brief and evidence still show', (await page.locator('#companyScores .section-retry, #companyScoring .section-retry').count()) === 2 && (await page.locator('#companyBriefFacts [data-field-key]').count()) === 6 && (await page.locator('#evidenceList li').count()) > 0 && !/no such table/.test(await page.content()));
     await page.unroute(PROFILE, failing);
     const dead = (r) => r.abort();
     await page.route(CLAIMS, dead); await open(page, R);

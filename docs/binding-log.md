@@ -2,6 +2,30 @@
 
 Evidence for each binding step. Newest first.
 
+## 2026-12-01: the opportunity brief on the company page (research/brief/get) — status: BOUND (read-only). ADMIN, MANAGER and SALES verified
+
+**Approval:** the owner restarted the backend and said to proceed. Read-only; nothing created, changed or run.
+
+**Scope (one endpoint):** the company page's "AI opportunity brief" card now shows the server's brief, titled "Opportunity brief" (the server's own note says no model wrote it): the note, six profile facts with status and claim count, product recommendations from the newest run, up to 3 waiting suggestions, up to 5 contacts, the latest score and the open conflict and gap counts. It replaces four profile fields; "Sales Thesis" and "Evidence of Buying Trigger" are no longer in this card (they remain in the profile card).
+
+**Step 1, schema (fetched 2026-12-01 after the restart):** 57 paths; new `research/brief/get` and `research/coverage/get`; no earlier path or schema changed.
+
+**Step 4, backend (`docs/smoke/research-brief-curl.sh`, read-only):** 401 without or with a bad token; other methods 405; missing, empty or invalid `company_id` 400; unknown, huge or deactivated company 404; a repeated id takes the last; every role reads. **All 22 companies' briefs match** `company/get_all`, `profile/get`, `scoring/score/get_all`, `suggestion/get_all`, `contact/get_all`, `conflict/get_all` and `gap/get_all`, identically for the three roles: 0 differences.
+
+**Step 6, UI (`docs/smoke/company-brief-ui-smoke.cjs`, own dev server on 5175, installed Chrome): 38 of 38** (37 on the first run: one faulty text match in the test, fixed).
+- REAL: one request per company page; facts, suggestions, contacts, score and counts equal the server on #50, #122, #14 and #15; no do-not-contact person, email or phone in the card; contact links; missing and invalid companies; six widths; the three roles.
+- SIM (stand-in; UI logic only): **product recommendations** (none exist on the server), unknown and missing values, hostile and long text, loading, switching company, 500, unreachable, 404, and the re-read after a score or a suggestion decision.
+
+**Regressions:** `company-sections-ui` (READ_ONLY=yes; checks 4, 16 and 21 updated) 32/32, `company-detail-ui` 20/20, `company-contacts-ui` 24/24, `company-profile-ui` 39/39, `company-suggestions-ui` 43/43, `company-score-ui` 41/41, `score-create-ui` 30/30, `company-gaps-ui` 36/36. Lint and build pass.
+
+**Observed (report to the backend owner):** no product recommendation exists because the Tanshu capability catalogue is empty (0 rows, read-only database query) and the fit step skips without capabilities; the brief's `keyContacts` are simply the first five names, so the card calls them "Contacts".
+
+**Not bound: `research/coverage/get`.** Looked at once on #50: 12 named source layers (3 found), fields below their minimum number of source categories (1), open gaps by reason. The current coverage card counts 16 source types and lists the pages used, which the new answer does not.
+
+**Not verified:** real product recommendations; a brief with a conflict decided or a run finishing while open (existing refresh events).
+
+**Proposed commit:** `feat(research): show the server's opportunity brief on the company page`
+
 ## 2026-12-01: scoring setup v1 activated and the first score created (scoring/score/create and score/get) — status: BOUND. MANAGER and SALES successful creation not verified
 
 **Approval:** the owner chose "You activate it" (activate setup v1 and create ONE score on #50), set a new Admin password with `changepassword` and gave it in chat (not stored in the repo). **The approval is now used up.**

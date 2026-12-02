@@ -68,6 +68,14 @@ body { font-size: 1rem; }
 .research-note{font-size:.7rem;color:var(--muted);margin-top:6px}
 .research-confirm{max-width:44rem}
 .score-missing{font-size:.95rem;font-weight:600;color:var(--muted);padding:6px 0}
+/* the opportunity brief (CompanyBrief) */
+.brief-part{margin-top:10px;padding-top:8px;border-top:1px solid var(--border)}
+.brief-heading{font-size:.65rem;font-weight:700;text-transform:uppercase;letter-spacing:.4px;color:var(--muted)}
+.brief-note{font-size:.68rem;color:var(--muted)}
+.brief-item{font-size:.75rem;overflow-wrap:anywhere;margin-top:4px}
+.brief-none{color:var(--muted)}
+.brief-text{font-size:.72rem;white-space:pre-wrap;overflow-wrap:anywhere;margin-top:2px}
+.brief-more{font-size:.68rem}
 /* a company's latest score (CompanyScoreCard) */
 .score-explanation{font-size:.75rem;white-space:pre-wrap;overflow-wrap:anywhere}
 .score-more{font-size:.68rem}

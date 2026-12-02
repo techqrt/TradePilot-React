@@ -12,18 +12,19 @@ export function useCompanyId() {
   return VALID_ID.test(raw || '') ? raw : null;
 }
 
-// Loads one thing about a company for a section of the company page, and reads it again when the company or its evidence changes.
+// Loads one thing about a company for a section of the company page, and reads it again when the company or its evidence changes
+// (and on one more event, if the section names it).
 // What is on screen stays while the same company is read again; another company's data is never shown.
-export function useCompanySection(id, load) {
+export function useCompanySection(id, load, alsoOn) {
   const [state, setState] = useState({ id: null, data: null, error: null });
   const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     const reload = () => setReloadKey((key) => key + 1);
-    window.addEventListener(COMPANY_CHANGED, reload);
-    window.addEventListener(EVIDENCE_CHANGED, reload);
-    return () => { window.removeEventListener(COMPANY_CHANGED, reload); window.removeEventListener(EVIDENCE_CHANGED, reload); };
-  }, []);
+    const events = [COMPANY_CHANGED, EVIDENCE_CHANGED, alsoOn].filter(Boolean);
+    events.forEach((name) => window.addEventListener(name, reload));
+    return () => events.forEach((name) => window.removeEventListener(name, reload));
+  }, [alsoOn]);
 
   useEffect(() => {
     if (!id) return undefined;
