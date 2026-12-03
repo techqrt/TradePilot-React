@@ -2,6 +2,28 @@
 
 Evidence for each binding step. Newest first.
 
+## 2026-12-02: source coverage on the company page (research/coverage/get) — status: BOUND (read-only). ADMIN, MANAGER and SALES verified
+
+**Approval:** the owner said "Proceed" after the recommendation to ADD this to the existing card. Local backend only; the live site was not touched. Nothing created or changed.
+
+**Scope (one endpoint):** the "Research source coverage" card keeps its table of 16 source types and its list of web pages, and gains: "N of 12 source layers have evidence" (a closed list with entries and latest date, "None stored" otherwise), the fields with too few kinds of source, the number of fields with evidence, and the open research gaps by reason.
+
+**Step 1, schema (fetched 2026-12-02):** 57 paths, unchanged since 2026-12-01; the backend code of this endpoint is unchanged (`e0ce8f2`).
+
+**Step 4, backend (`docs/smoke/research-coverage-curl.sh`, read-only):** 401 without or with a bad token; other methods 405; missing, empty or invalid `company_id` 400; unknown, huge or deactivated company 404; a repeated id takes the last. **All 22 companies match** the current claim list (layer status, entries, fields, latest date; every source type belongs to a layer), the open gap list, the profile (fields with a claim) and the dictionary (minimum kinds of source), identically for the three roles: 0 differences.
+
+**Step 6, UI (`docs/smoke/company-coverage-ui-smoke.cjs`, own dev server on 5175, installed Chrome): 33 of 33.** The first run stopped after 10 passes because the test waited for the word "Loading" to disappear and a web page title of #124 contains it; the wait now names the app's two messages.
+- REAL: one request per page; existing table and pages kept; layers, short fields, counts and gaps equal the server on #50, #124 and #15; re-read on an evidence change; missing and invalid companies; five widths; the three roles.
+- SIM (stand-in; UI logic only): unknown state, missing or impossible numbers, left-out parts read "Unknown", hostile and long text, loading, switching company, 500 with retry, unreachable, 404, evidence list failing while coverage shows.
+
+**Regressions:** `company-sections-ui` (READ_ONLY=yes) 32/32, `company-detail-ui` 20/20. Lint and build pass.
+
+**Observed (report to the backend owner):** only `company.business_model` asks for more than one kind of source (3), so the "too few kinds of source" list can only ever show that field; a layer's `fieldCount` counts a field twice when two source types back it, so it is not shown.
+
+**Not deployed:** the live site gets this after a new build is copied up; whether the live backend already has the two new research endpoints was not checked.
+
+**Proposed commit:** `feat(research): show source layers and gaps in the coverage card`
+
 ## 2026-12-01: the opportunity brief on the company page (research/brief/get) — status: BOUND (read-only). ADMIN, MANAGER and SALES verified
 
 **Approval:** the owner restarted the backend and said to proceed. Read-only; nothing created, changed or run.

@@ -3,6 +3,7 @@ import { safeUrl } from '../format/contact.js';
 import { coverage, pagesUsed } from '../format/evidence.js';
 import { useCompanyId, useCompanySection } from '../hooks/useCompanySection.js';
 import SectionState from './SectionState.jsx';
+import SourceLayers from './SourceLayers.jsx';
 
 // Which kinds of source the evidence in force comes from, counted from GET evidence/claim/get_all/.
 export default function CompanySourcesCard() {
@@ -46,6 +47,7 @@ export default function CompanySourcesCard() {
           )}
         </>
       )}
+      <SourceLayers />
     </div>
   );
 }

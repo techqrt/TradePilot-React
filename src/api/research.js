@@ -71,3 +71,18 @@ export const loadBrief = (companyId) => shared(`brief:${companyId}`, () => fetch
 // The brief also summarises the score and the waiting suggestions: announce a change to either.
 export const BRIEF_CHANGED = 'tp:brief-changed';
 export const announceBriefChanged = () => { forgetShared(); window.dispatchEvent(new Event(BRIEF_CHANGED)); };
+
+// GET research/coverage/get/?company_id=<n> -> Coverage { companyId, companyName,
+//   layers: [{ layer, sourceTypes, status (FOUND|NOT_FOUND), claimCount, fieldCount, latestEvidenceAt }] (12 fixed layers),
+//   layersFound, layersTotal, fieldsWithEvidence,
+//   fieldsBelowMinimumCategories: [{ fieldKey, label, categoriesFound, categoriesNeeded }], openGapsByReason: [{ reason, count }] }
+// NOT_FOUND means nothing is stored, not that it was checked and found empty. fieldCount counts a field twice when two source types
+// of one layer back it, so it is not shown. Replaced and restricted claims are not counted. A missing or deactivated company is a
+// 404; every role reads.
+export async function fetchCoverage(companyId) {
+  if (!companyId) throw new Error('a company is required');
+  const { data } = await api.get('research/coverage/get/', { params: { company_id: companyId } });
+  return data;
+}
+
+export const loadCoverage = (companyId) => shared(`coverage:${companyId}`, () => fetchCoverage(companyId));
