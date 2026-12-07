@@ -51,3 +51,18 @@ export function queueCsv(rows) {
   ].map(cell).join(','));
   return [head.map(cell).join(','), ...lines].join('\r\n');
 }
+
+// One line under each dimension's name on the entry form.
+export const DIMENSION_HELP = {
+  COMPANY_FIT: 'The company matches Tanshu’s target customers.',
+  PRODUCT_FIT: 'The best-fit Tanshu product or category and the need it meets.',
+  MARKET_FIT: 'Geography, market demand and target segment.',
+  SOURCING_FIT: 'Sourcing need, geography and supplier model.',
+  PRICE_FIT: 'Price band and positioning compatibility.',
+  CHANNEL_FIT: 'Retail, ecommerce, wholesale or private label.',
+  SUSTAINABILITY_FIT: 'Requirements and verifiable sustainability alignment.',
+  GROWTH_TRIGGER: 'Launches, hiring, expansion, buying cycles and fairs.',
+  DECISION_MAKER_ACCESS: 'Access to the relevant buyer or category contact.',
+  EXISTING_RELATIONSHIP_STRENGTH: 'Prior conversations and engagement quality.',
+  DATA_EVIDENCE_CONFIDENCE: 'Source reliability, freshness and corroboration.',
+};

@@ -146,6 +146,7 @@ export default function ScoringQueuePanel() {
                     <th>Recommendation</th>
                     <th>Status</th>
                     <th>Owner</th>
+                    <th><span className="visually-hidden">Action</span></th>
                   </tr>
                 </thead>
                 <tbody>
@@ -172,6 +173,7 @@ export default function ScoringQueuePanel() {
                       </td>
                       <td><span className={`badge ${row.state === 'SCORED' ? 'text-bg-success' : 'text-bg-warning'}`}>{row.state === 'SCORED' ? 'Scored' : 'Pending'}</span></td>
                       <td>{row.ownerName || 'Unassigned'}</td>
+                      <td><Link className="btn btn-sm btn-outline-brand text-nowrap" to={`/opportunity-score-detail?id=${row.companyId}`} data-score-company={row.companyId}>Enter a score</Link></td>
                     </tr>
                   ))}
                 </tbody>

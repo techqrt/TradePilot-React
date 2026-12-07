@@ -38,6 +38,7 @@ import CreateUserCard from './components/CreateUserCard.jsx';
 import UserManagementCard from './components/UserManagementCard.jsx';
 import PipelineBoard from './components/PipelineBoard.jsx';
 import ProspectsPanel from './components/ProspectsPanel.jsx';
+import ManualScoreForm from './components/ManualScoreForm.jsx';
 import ScoringQueuePanel from './components/ScoringQueuePanel.jsx';
 import TanshuSetupPanel from './components/TanshuSetupPanel.jsx';
 import DashboardGreeting from './components/DashboardGreeting.jsx';
@@ -192,7 +193,6 @@ function AppShell({ children }) {
     const root = shellRef.current;
     if (!root) return undefined;
     const timer = window.setTimeout(() => {
-      if (location.pathname === '/opportunity-score-detail') hydrateScoreDetail(root);
     }, 0);
     return () => window.clearTimeout(timer);
   }, [location.pathname, navigate]);
@@ -227,6 +227,7 @@ const pagePanels = {
   prospects: [{ rootId: 'prospectsRoot', Component: ProspectsPanel }],
   'tanshu-setup': [{ rootId: 'tanshuSetupRoot', Component: TanshuSetupPanel }],
   'opportunity-scoring': [{ rootId: 'scoringQueueRoot', Component: ScoringQueuePanel }],
+  'opportunity-score-detail': [{ rootId: 'manualScoreRoot', Component: ManualScoreForm }],
   company: [
     { rootId: 'companyHeaderRoot', Component: CompanyHeader },
     { rootId: 'companyScoresRoot', Component: CompanyScoreTiles },
@@ -280,45 +281,6 @@ function showToast(message) {
   window.__tanshuToastTimer = window.setTimeout(() => toast.classList.remove('show'), 2400);
 }
 
-function hydrateScoreDetail(root) {
-  const form = root.querySelector('#individualScoreForm');
-  if (!form || form.dataset.bound) return;
-  form.dataset.bound = 'true';
-  const params = new URLSearchParams(window.location.search);
-  const requested = params.get('record');
-  let rows = [];
-  try { rows = JSON.parse(localStorage.getItem('tanshuOpportunityRecords') || '[]'); } catch { rows = []; }
-  let index = rows.findIndex((row) => String(row.id) === String(requested));
-  if (index < 0 && /^\d+$/.test(requested || '') && rows[Number(requested)]) index = Number(requested);
-  const record = rows[index] || { id: requested || 'TV-0001', company: 'Westfield Home', country: 'USA', product: 'Home textiles', status: 'Pending' };
-  const title = root.querySelector('#recordTitle');
-  const meta = root.querySelector('#recordMeta');
-  if (title) title.textContent = `${record.company || record.name || 'Selected lead'} · ${record.id || ''}`;
-  if (meta) meta.textContent = `${record.country || 'Country not researched'} · ${record.product || 'Product fit not researched'} · Scores are stored only against this company record.`;
-  const savedScores = Array.isArray(record.scores) ? record.scores : [];
-  const savedRationales = Array.isArray(record.rationales) ? record.rationales : [];
-  const ranges = [...form.querySelectorAll('input[type="range"]')];
-  const rationales = [...form.querySelectorAll('input.form-control')];
-  ranges.forEach((range, i) => {
-    if (savedScores[i] !== undefined) range.value = savedScores[i];
-    const value = root.querySelector(`#scoreVal${i}`);
-    if (value) value.textContent = `${range.value}/100`;
-    range.addEventListener('input', () => { if (value) value.textContent = `${range.value}/100`; });
-  });
-  rationales.forEach((input, i) => { if (savedRationales[i]) input.value = savedRationales[i]; });
-  form.addEventListener('submit', (event) => {
-    event.preventDefault();
-    const scores = ranges.map((range) => Number(range.value));
-    const rationaleValues = rationales.map((input) => input.value.trim());
-    const currentRows = (() => { try { return JSON.parse(localStorage.getItem('tanshuOpportunityRecords') || '[]'); } catch { return []; } })();
-    const rowIndex = currentRows.findIndex((row) => String(row.id) === String(record.id));
-    const updated = { ...record, scores, rationales: rationaleValues, status: 'Scored', overallScore: Math.round(scores.reduce((sum, score) => sum + score, 0) / Math.max(scores.length, 1)), scoredAt: new Date().toISOString() };
-    if (rowIndex >= 0) currentRows[rowIndex] = { ...currentRows[rowIndex], ...updated };
-    else currentRows.push(updated);
-    localStorage.setItem('tanshuOpportunityRecords', JSON.stringify(currentRows));
-    showToast('Scores saved for this company record');
-  });
-}
 
 function RoutedPage({ name }) {
   if (name === 'login') return <PublicPage markupName="login" rootId="loginFormRoot" Form={LoginForm} />;

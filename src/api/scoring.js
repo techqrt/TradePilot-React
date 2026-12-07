@@ -73,3 +73,16 @@ export async function fetchWholeQueue(filters, { signal } = {}) {
     if (page >= result.totalPage || result.data.length === 0) return rows;
   }
 }
+
+// POST scoring/score/create_manual/ { company_id, components: [{ dimension, value 0-100, rationale 1-2000 }], recommended_product (255)?,
+//   recommended_next_action?, pitch_angle (2000)? } -> the new score with its components (201). PERMANENT: a score cannot be edited or
+// deleted, and it becomes the company's CURRENT score (a research run adds a system score but never replaces a manual one).
+// The server calculates the overall number and tier; never send them. Each dimension once, unscored ones left out; too few = 400 on
+// `components` with the number needed in words (the minimum comes from the active setup, do not hard-code it). A value sent as text
+// ("70") is accepted by the server; a decimal is a 400. 403 unless the company's creator, its owner, a MANAGER or an ADMIN; 404 missing
+// company; 409 when no scoring setup is active. It also reads nothing from the address (a query-only call is a 400).
+export async function createManualScore(body) {
+  const { data } = await api.post('scoring/score/create_manual/', body);
+  forgetShared();
+  return data;
+}

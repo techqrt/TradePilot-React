@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { announceBriefChanged } from '../api/research.js';
 import { loadLatestScore } from '../api/scoring.js';
 import { useMayEditCompany } from '../auth/useMayEditCompany.js';
@@ -92,7 +93,7 @@ export default function CompanyScoreCard() {
           <div className="panel-title">Profile score</div>
           <p className="small text-secondary mb-0" id="companyScoreMeaning">A server score shows how complete and reliable this company’s profile is, not how good a customer it is. A score entered by a person is that person’s judgement.</p>
         </div>
-        {error?.status !== 404 && <button type="button" className="btn btn-sm btn-brand text-white" id="companyScoreStart" disabled={!data || asking || mayScore !== 'yes'} title={title} onClick={open}>Score this company</button>}
+        {error?.status !== 404 && <div className="d-flex flex-wrap gap-2"><Link className="btn btn-sm btn-outline-brand" id="companyScoreEnter" to={`/opportunity-score-detail?id=${id}`} title="Enter your own score, dimension by dimension">Enter a score</Link><button type="button" className="btn btn-sm btn-brand text-white" id="companyScoreStart" disabled={!data || asking || mayScore !== 'yes'} title={title} onClick={open}>Score this company</button></div>}
       </div>
       {asking && <ScoreConfirm key={id} companyId={id} onScored={scored} onCancel={close} onCheck={reread} />}
       {scoredFor === id && <div className="alert alert-success small mt-3 mb-0" role="status" id="companyScoreSaved">Company scored.</div>}

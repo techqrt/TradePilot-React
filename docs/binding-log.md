@@ -1681,3 +1681,10 @@ Also not covered: server-side `403`, `404`, `409` for login (none expected), ina
 - curl (sample DB, as Sales): summary 14 / 10 scored / 4 pending / 79.6; filters `state`, `category`, `country_code`, `owner_id`, `search_key`, sorts `currentScore` and `scoredAt`; `state=bad`, `sort_by=bogus` (400, not "last"), `filter_key`, `page_num=99`, `limit=101`, `owner_id=x`, `country_code=USA` all 400; no token 401. Newest score is not the current one: a manual score followed by a system score gave score list newest = system (no overall), brief and queue = manual.
 - UI `docs/smoke/step7-ui-smoke.cjs`: 25/25 (figures, order, filters, sorting, CSV of every page, formula cells, failed export, failed summary, company score card for a manual-then-system company, a never-scored company, a pending system score, Sales). Throwaway companies deleted; the sample queue is back to 14 / 10 / 4.
 - Not verified: ADMIN, the main database, a large queue.
+
+
+## 2026-12-07: step 8, enter a score by hand (`scoring/score/create_manual/`) - status: BUILT, sample database only
+
+- curl (sample DB, throwaway company): rules as in CLAUDE.md (value, rationale, product, pitch limits; repeat and unknown dimensions; too few dimensions; 403 for Sales on a company not theirs; 404; 401; query-only 400). Three accidental permanent scores on the throwaway company (hidden with it).
+- UI `docs/smoke/step8-ui-smoke.cjs`: 28/28 (form rules send nothing, server refusal shown, one request on a double click, body checked, server record equals what was typed, locked after saving, company card, queue link, 500 and 409 handling, Sales allowed and refused). Two permanent manual scores saved on throwaway companies, which were deleted; the sample queue is back to 14 / 10 / 4.
+- Not verified: ADMIN, the main database, a real company.
