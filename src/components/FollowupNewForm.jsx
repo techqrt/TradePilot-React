@@ -9,6 +9,8 @@ import { fetchContact, fetchContacts } from '../api/contacts.js';
 import { useSession } from '../auth/session.js';
 import { ACTION_CHANNEL, ACTION_OUTCOME, ACTION_PRIORITY, ACTION_TYPE } from '../format/action.js';
 import { MODES, SENTIMENT, SERVER_FIELDS, bodyOf, followupSchema } from '../format/actionForm.js';
+import UserOptions from './UserOptions.jsx';
+import useUsers from '../hooks/useUsers.js';
 import ApiErrorAlert from './ApiErrorAlert.jsx';
 import CompanyPicker from './CompanyPicker.jsx';
 import { Field } from './CompanyFormParts.jsx';
@@ -34,7 +36,7 @@ export default function FollowupNewForm() {
   const [formError, setFormError] = useState(null);
   const { register, handleSubmit, setError, watch, formState: { errors, isSubmitting } } = useForm({
     resolver: yupResolver(followupSchema),
-    defaultValues: { mode: startMode, actionType: 'FOLLOW_UP', title: '', subject: '', message: '', priority: 'MEDIUM', channel: '', dueAt: '', outcome: '', responseSentiment: '', outcomeNote: '', completedAt: '', quotationValue: '', quotationCurrency: '' },
+    defaultValues: { mode: startMode, actionType: 'FOLLOW_UP', title: '', subject: '', message: '', priority: 'MEDIUM', channel: '', dueAt: '', outcome: '', responseSentiment: '', outcomeNote: '', completedAt: '', assignee: 'me', quotationValue: '', quotationCurrency: '' },
   });
   const mode = watch('mode');
   const actionType = watch('actionType');
@@ -76,6 +78,7 @@ export default function FollowupNewForm() {
 
   const chosen = contacts.rows.find((row) => String(row.contactId) === String(contactId));
   const blocked = Boolean(chosen?.doNotContact) && mode !== 'LOG';
+  const users = useUsers();
   const ownerReady = Boolean(user?.userId);
   const myName = user?.name || user?.email || `User #${user?.userId}`;
 
@@ -172,8 +175,13 @@ export default function FollowupNewForm() {
             </Field>
             <div className="col-md-6">
               <label className="form-label" htmlFor="followupAssignee">Assigned to</label>
-              <input id="followupAssignee" className="form-control" value={ownerReady ? myName : 'Loading…'} readOnly disabled />
-              <div className="form-text">Scheduled follow-ups are assigned to you; the server has no user list yet.</div>
+              {users ? (
+                <select id="followupAssignee" className="form-select" {...register('assignee')}>
+                  <option value="me">Me ({myName})</option>
+                  <UserOptions users={users} exceptId={user?.userId} />
+                </select>
+              ) : <input id="followupAssignee" className="form-control" value={ownerReady ? myName : 'Loading…'} readOnly disabled />}
+              <div className="form-text">{users ? 'Choose who should do it. The default is you.' : 'Scheduled follow-ups are assigned to you (the list of people could not be read).'}</div>
             </div>
           </div>
         </>

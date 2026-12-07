@@ -2,6 +2,7 @@ import * as yup from 'yup';
 import { ACTION_CHANNEL, ACTION_OUTCOME, ACTION_PRIORITY, ACTION_TYPE } from './action.js';
 import { SENTIMENT } from './actionForm.js';
 import { toLocalInput } from './actionStatus.js';
+import { personId } from './people.js';
 
 const money = /^\d{1,12}(\.\d{1,2})?$/;
 const validDate = (value) => !value || !Number.isNaN(new Date(value).getTime());
@@ -24,7 +25,7 @@ export const editSchema = (status) => yup.object({
   message: yup.string().max(10000, 'Ensure this field has no more than 10000 characters.'),
   contactId: yup.string(),
   dueAt: yup.string().test('valid', 'Enter a valid date and time.', validDate).test('needed', 'A scheduled action needs a due time', (value) => !needsDue(status) || Boolean(value)),
-  assignee: yup.string().oneOf(['keep', 'me', 'none']),
+  assignee: yup.string().test('person', 'Choose a person from the list.', (value) => ['keep', 'me', 'none'].includes(value) || /^[1-9]\d{0,14}$/.test(value || '')),
   outcome: yup.string().oneOf(['', ...Object.keys(ACTION_OUTCOME)]).test('needed', 'A finished action needs an outcome', (value) => status !== 'DONE' || Boolean(value)),
   responseSentiment: yup.string().oneOf(['', ...Object.keys(SENTIMENT)]),
   outcomeNote: yup.string().max(5000, 'Ensure this field has no more than 5000 characters.'),
@@ -59,7 +60,8 @@ export function changesOf(values, action, userId) {
     if (values.dueAt) body.due_at = new Date(values.dueAt).toISOString();
     else if (!needsDue(action.status)) body.due_at = null;
   }
-  if (values.assignee === 'me' && action.assignedToId !== userId) body.assigned_to_id = userId;
+  const picked = personId(values.assignee, userId);
+  if (picked && action.assignedToId !== picked) body.assigned_to_id = picked;
   if (values.assignee === 'none' && action.assignedToId) body.assigned_to_id = null;
   if (action.status === 'DONE') {
     if ((values.outcome || '') !== (action.outcome || '') && values.outcome) body.outcome = values.outcome;

@@ -1,5 +1,5 @@
 import { dateTimeLabel } from '../format/action.js';
-import { UNKNOWN } from '../format/company.js';
+import { UNKNOWN, personName } from '../format/company.js';
 import { count, isActive, readable, sentence, used } from '../format/research.js';
 
 const when = (iso) => dateTimeLabel(iso) || UNKNOWN;
@@ -41,6 +41,7 @@ export default function RunBody({ run }) {
         <div className="col-lg-5">
           <dl className="mb-0">
             <Fact name="requested" label="Requested">{when(run.createdAt)}</Fact>
+            <Fact name="requestedBy" label="Requested by">{personName(run.requestedByName, run.requestedById)}</Fact>
             <Fact name="started" label="Started">{when(run.startedAt)}</Fact>
             <Fact name="finished" label="Finished">{run.finishedAt ? when(run.finishedAt) : isActive(run) ? 'Not yet' : UNKNOWN}</Fact>
             <Fact name="identity" label="Identity confidence">{percent(run.identityConfidenceAtStart)} → {percent(run.identityConfidenceAtEnd)}</Fact>

@@ -9,6 +9,9 @@ import { KIND_LABELS } from '../format/company.js';
 import { SERVER_FIELDS, rules } from '../format/companyForm.js';
 import ApiErrorAlert from './ApiErrorAlert.jsx';
 import { CompanyFields, Field } from './CompanyFormParts.jsx';
+import UserOptions from './UserOptions.jsx';
+import useUsers from '../hooks/useUsers.js';
+import { personId } from '../format/people.js';
 
 const schema = yup.object({
   ...rules,
@@ -23,8 +26,9 @@ export default function CompanyNewForm() {
   const [formError, setFormError] = useState(null);
   const { register, handleSubmit, setError, watch, formState: { errors, isSubmitting } } = useForm({
     resolver: yupResolver(schema),
-    defaultValues: { displayName: '', entityKind: '', primaryDomain: '', countryCode: '', externalRef: '' },
+    defaultValues: { displayName: '', entityKind: '', primaryDomain: '', countryCode: '', externalRef: '', owner: 'me' },
   });
+  const users = useUsers();
   const countryCode = watch('countryCode').trim();
   // After a reload the user is empty until /auth/me answers; saving waits for it so the owner is never missing.
   const ownerReady = Boolean(user?.userId);
@@ -37,8 +41,8 @@ export default function CompanyNewForm() {
     if (values.entityKind) body.entity_kind = values.entityKind;
     if (values.primaryDomain.trim()) body.primary_domain = values.primaryDomain.trim();
     if (values.countryCode.trim()) body.country_code = values.countryCode.trim().toUpperCase();
-    // The person who adds a company owns it. The API has no user list, so there is no one else to pick yet.
-    body.owner_id = user.userId;
+    // The person who adds a company owns it unless they pick someone else from the list of people.
+    body.owner_id = personId(values.owner, user.userId) || user.userId;
     if (values.externalRef.trim()) body.external_ref = values.externalRef.trim();
     try {
       const company = await createCompany(body);
@@ -57,8 +61,13 @@ export default function CompanyNewForm() {
         register={register} errors={errors} countryCode={countryCode}
         notSetLabel="Leave as Not set if you do not know yet; it is saved as Unresolved."
         owner={(
-          <Field id="companyOwner" label="Account owner" className="col-md-4" error={errors.owner} hint="Companies you add are assigned to you.">
-            <input id="companyOwner" className={`form-control${errors.owner ? ' is-invalid' : ''}`} value={ownerName} readOnly disabled />
+          <Field id="companyOwner" label="Account owner" className="col-md-4" error={errors.owner} hint={users ? 'Assigned to you unless you pick someone else.' : 'Companies you add are assigned to you (the list of people could not be read).'}>
+            {users ? (
+              <select id="companyOwner" className={`form-select${errors.owner ? ' is-invalid' : ''}`} disabled={!ownerReady} {...register('owner')}>
+                <option value="me">{ownerName} (you)</option>
+                <UserOptions users={users} exceptId={user?.userId} />
+              </select>
+            ) : <input id="companyOwner" className={`form-control${errors.owner ? ' is-invalid' : ''}`} value={ownerName} readOnly disabled />}
           </Field>
         )}
       />

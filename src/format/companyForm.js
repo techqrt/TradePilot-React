@@ -1,4 +1,5 @@
 import * as yup from 'yup';
+import { personId } from './people.js';
 
 const MAX = 'Ensure this field has no more than 255 characters.';
 
@@ -29,7 +30,8 @@ export function changesOf(values, company, user) {
   if (country !== (company.countryCode || '')) body.country_code = country || null;
   const reference = (values.externalRef || '').trim();
   if (reference !== (company.externalRef || '')) body.external_ref = reference || null;
-  if (values.owner === 'me' && user?.userId && company.ownerId !== user.userId) body.owner_id = user.userId;
+  const picked = personId(values.owner, user?.userId);
+  if (picked && company.ownerId !== picked) body.owner_id = picked;
   if (values.owner === 'none' && company.ownerId) body.owner_id = null;
   return body;
 }

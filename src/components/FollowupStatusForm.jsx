@@ -9,11 +9,14 @@ import { SENTIMENT } from '../format/actionForm.js';
 import { MOVE_LABEL, STATUS_SERVER_FIELDS, TRANSITIONS, isReopen, statusBody, statusSchema, toLocalInput } from '../format/actionStatus.js';
 import ApiErrorAlert from './ApiErrorAlert.jsx';
 import { Field } from './CompanyFormParts.jsx';
+import UserOptions from './UserOptions.jsx';
+import useUsers from '../hooks/useUsers.js';
 
 // Change status, bound to PUT notes-actions/action/update_status/. Offers only the moves the server allows from the current status.
 // Shown on the follow-up detail in place of the cards; the server's answer replaces the follow-up on the page.
 export default function FollowupStatusForm({ action, onSaved, onCancel }) {
   const { user } = useSession();
+  const users = useUsers();
   const moves = TRANSITIONS[action.status] || [];
   const [formError, setFormError] = useState(null);
   const [contactDnc, setContactDnc] = useState(false);
@@ -89,10 +92,15 @@ export default function FollowupStatusForm({ action, onSaved, onCancel }) {
             {action.assignedToId ? (
               <select id="followupStatusAssignee" className="form-select" {...register('assignee')}>
                 <option value="keep">Keep {action.assignedToName || `User #${action.assignedToId}`}</option>
-                <option value="me">Assign to me ({myName})</option>
+                {users ? <UserOptions users={users} exceptId={action.assignedToId} /> : <option value="me">Assign to me ({myName})</option>}
+              </select>
+            ) : users ? (
+              <select id="followupStatusAssignee" className="form-select" {...register('assignee')}>
+                <option value="keep">Me ({myName})</option>
+                <UserOptions users={users} exceptId={user?.userId} />
               </select>
             ) : <input id="followupStatusAssignee" className="form-control" value={myName} readOnly disabled />}
-            <div className="form-text">The server has no user list yet, so a follow-up can only stay with its assignee or come to you.</div>
+            <div className="form-text">{users ? 'Choose who should do it.' : 'The list of people could not be read, so a follow-up can only stay with its assignee or come to you.'}</div>
           </div>
         </div>
       )}

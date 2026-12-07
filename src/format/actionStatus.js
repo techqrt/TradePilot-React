@@ -1,6 +1,7 @@
 import * as yup from 'yup';
 import { ACTION_OUTCOME } from './action.js';
 import { SENTIMENT } from './actionForm.js';
+import { personId } from './people.js';
 
 // The moves the server allows (anything else is a 409). Nothing moves back to DRAFT and IN_PROGRESS never goes back to OPEN.
 export const TRANSITIONS = {
@@ -25,7 +26,7 @@ export const statusSchema = (from) => yup.object({
   dueAt: yup.string().when('target', ([target], schema) => (target === 'OPEN'
     ? schema.required('A scheduled action needs a due time').test('valid', 'Enter a valid date and time.', validDate)
     : schema)),
-  assignee: yup.string().oneOf(['keep', 'me']),
+  assignee: yup.string().test('person', 'Choose a person from the list.', (value) => ['keep', 'me'].includes(value) || /^[1-9]\d{0,14}$/.test(value || '')),
   outcome: yup.string().when('target', ([target], schema) => (target === 'DONE'
     ? schema.required(OUTCOME).oneOf(Object.keys(ACTION_OUTCOME), OUTCOME)
     : schema)),
@@ -44,7 +45,10 @@ export function statusBody(values, action, userId) {
   if (values.target === 'OPEN') {
     // The input is prefilled to the minute, so an UNCHANGED due time is left out: the server keeps the stored one (seconds included).
     if (!action.dueAt || values.dueAt !== toLocalInput(action.dueAt)) body.due_at = new Date(values.dueAt).toISOString();
-    if (!action.assignedToId || values.assignee === 'me') body.assigned_to_id = userId;
+    // 'keep' keeps the current assignee, or means "me" when nobody is assigned yet.
+    const picked = personId(values.assignee, userId);
+    if (picked) body.assigned_to_id = picked;
+    else if (!action.assignedToId) body.assigned_to_id = userId;
     if (isReopen(action.status, 'OPEN')) body.outcome_note = note;
   }
   if (values.target === 'DONE') {

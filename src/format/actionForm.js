@@ -1,5 +1,6 @@
 import * as yup from 'yup';
 import { ACTION_CHANNEL, ACTION_OUTCOME, ACTION_PRIORITY, ACTION_TYPE } from './action.js';
+import { personId } from './people.js';
 
 // What the person is doing with this form. The server's status follows it: SCHEDULE -> OPEN, DRAFT -> DRAFT, LOG -> DONE.
 export const MODES = {
@@ -54,7 +55,7 @@ export function bodyOf(values, { companyId, contactId, userId }) {
   Object.entries(text).forEach(([key, value]) => { if (value && value.trim()) body[key] = value.trim(); });
   if (values.channel) body.channel = values.channel;
   if (values.mode === 'SCHEDULE') {
-    body.assigned_to_id = userId;
+    body.assigned_to_id = personId(values.assignee, userId) || userId;
     body.due_at = new Date(values.dueAt).toISOString();
   }
   if (values.mode === 'LOG') {

@@ -1649,3 +1649,8 @@ Also not covered: server-side `403`, `404`, `409` for login (none expected), ina
 - Backend (curl on :8001, manager and sales): contact delete with an OPEN follow-up = 409 "This contact has open or in-progress follow-ups. Finish, cancel or reassign them first"; with only a DRAFT = 200; company delete = 200 with `data` {hiddenContacts, hiddenDoNotContact, hiddenFollowUps}; `company/restore` by MANAGER = 200 and brings contacts and follow-ups back, by SALES = 403, on a company that is not deleted = 409 "This company is not deleted"; research list `search_key`, `from_date`, `to_date` (DD-MM-YY; ISO = 400) accepted (0 runs on the sample data).
 - UI: `docs/smoke/step1-ui-smoke.cjs` 16/16 on :5175 -> :8001. Throwaways created and deleted by the suite; the main database (:8000) was not touched.
 - Not verified: matching rows for the run filters (no runs in the sample data); ADMIN; merged-company restore (409).
+
+## 2026-12-07 step 2: people pickers from auth/user/get_all, creator and requester names (sample database only)
+- Backend (curl on :8001): every role gets {userId, name, role} of ACTIVE people sorted by name; ADMIN also email, isActive, lastLogin, dates; `search_key`, `role` (bad value 400), `limit` 1 to 100, past-the-end page 400; `filter_key=isActive` is 400 for a non-admin; no token = 401; contacts carry `createdByName`.
+- UI: `docs/smoke/step2-ui-smoke.cjs` 11/11 on :5175 -> :8001 (owner on Add and Edit company, assignee on Start follow-up, Edit follow-up and Change status, "Added by" on the contact page, fallback when the list request is blocked).
+- Not verified: "Requested by" (no research runs in the sample data); ADMIN as the signed-in user; the main database.

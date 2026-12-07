@@ -27,7 +27,7 @@ function Row({ run, open, onToggle }) {
         <span className={`pill ${pillOf(RUN_PILL, run.status)}`}>{pick(RUN_STATUS, run.status)}</span>
         {run.stopReason && <small className="d-block text-secondary mt-1">{sentence(run.stopReason)}</small>}
       </td>
-      <td>{dateTimeLabel(run.createdAt) || UNKNOWN}</td>
+      <td>{dateTimeLabel(run.createdAt) || UNKNOWN}{run.requestedByName && <small className="d-block text-secondary">by {run.requestedByName}</small>}</td>
       <td>{run.finishedAt ? dateTimeLabel(run.finishedAt) || UNKNOWN : isActive(run) ? 'Not yet' : UNKNOWN}</td>
       <td>{percent(run.identityConfidenceAtStart)} → {percent(run.identityConfidenceAtEnd)}</td>
       <td>{used(run.queriesUsed, run.maxSourceQueries)}</td>

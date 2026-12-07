@@ -8,16 +8,19 @@ import { KIND_LABELS, ownerLabel } from '../format/company.js';
 import { SERVER_FIELDS, changesOf, rules } from '../format/companyForm.js';
 import ApiErrorAlert from './ApiErrorAlert.jsx';
 import { CompanyFields, Field } from './CompanyFormParts.jsx';
+import UserOptions from './UserOptions.jsx';
+import useUsers from '../hooks/useUsers.js';
 
 const schema = yup.object({
   ...rules,
   entityKind: yup.string().oneOf(Object.keys(KIND_LABELS)).required(),
-  owner: yup.string().oneOf(['keep', 'me', 'none']),
+  owner: yup.string().test('person', 'Choose a person from the list.', (value) => ['keep', 'me', 'none'].includes(value) || /^[1-9]\d{0,14}$/.test(value || '')),
 });
 
 // Edit company, bound to PUT companies/company/update/. Shown inside the company page in place of the facts.
 export default function CompanyEditForm({ company, onSaved, onCancel }) {
   const { user } = useSession();
+  const users = useUsers();
   const [formError, setFormError] = useState(null);
   const { register, handleSubmit, setError, watch, formState: { errors, isSubmitting } } = useForm({
     resolver: yupResolver(schema),
@@ -52,10 +55,10 @@ export default function CompanyEditForm({ company, onSaved, onCancel }) {
       <CompanyFields
         register={register} errors={errors} countryCode={countryCode}
         owner={(
-          <Field id="companyOwner" label="Account owner" className="col-md-4" error={errors.owner} hint="The server has no user list yet, so a company can only be given to you or left without an owner.">
+          <Field id="companyOwner" label="Account owner" className="col-md-4" error={errors.owner} hint={users ? 'Pick any active person, or remove the owner.' : 'The list of people could not be read, so a company can only be given to you or left without an owner.'}>
             <select id="companyOwner" className={`form-select${errors.owner ? ' is-invalid' : ''}`} {...register('owner')}>
               <option value="keep">Keep current owner ({ownerLabel(company)})</option>
-              {company.ownerId !== user?.userId && <option value="me">Assign to me ({myName})</option>}
+              {users ? <UserOptions users={users} exceptId={company.ownerId} /> : company.ownerId !== user?.userId && <option value="me">Assign to me ({myName})</option>}
               {company.ownerId && <option value="none">Remove the owner</option>}
             </select>
           </Field>

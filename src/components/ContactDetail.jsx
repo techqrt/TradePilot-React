@@ -5,7 +5,7 @@ import { fetchCompany } from '../api/companies.js';
 import { fetchContact } from '../api/contacts.js';
 import { canDeleteContact, canEditContact } from '../auth/permissions.js';
 import { useSession } from '../auth/session.js';
-import { UNKNOWN, confidenceLabel, dateLabel, initials } from '../format/company.js';
+import { UNKNOWN, confidenceLabel, dateLabel, initials, personName } from '../format/company.js';
 import { BUYING_ROLE, CHANNEL, DEPARTMENT, INFLUENCE, SENIORITY, humanize, label, safeUrl } from '../format/contact.js';
 import ApiErrorAlert from './ApiErrorAlert.jsx';
 import ContactDeleteConfirm from './ContactDeleteConfirm.jsx';
@@ -193,6 +193,7 @@ export default function ContactDetail() {
               <Detail label="Confidence">{confidenceLabel(contact.confidence)}</Detail>
               <Detail label="Last verified">{dateLabel(contact.lastVerifiedAt)}</Detail>
               <Detail label="Added">{dateLabel(contact.createdAt)}</Detail>
+              <Detail label="Added by">{personName(contact.createdByName, contact.createdById)}</Detail>
               <Detail label="Last updated">{dateLabel(contact.updatedAt)}</Detail>
             </div>
           </div>

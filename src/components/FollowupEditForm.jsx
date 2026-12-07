@@ -5,6 +5,8 @@ import { yupResolver } from '@hookform/resolvers/yup';
 import { updateAction } from '../api/actions.js';
 import { fetchContacts } from '../api/contacts.js';
 import { useSession } from '../auth/session.js';
+import UserOptions from './UserOptions.jsx';
+import useUsers from '../hooks/useUsers.js';
 import { ACTION_CHANNEL, ACTION_OUTCOME, ACTION_PRIORITY, ACTION_STATUS, ACTION_TYPE, pick } from '../format/action.js';
 import { SENTIMENT } from '../format/actionForm.js';
 import { EDIT_SERVER_FIELDS, changesOf, editSchema, needsDue, valuesOf } from '../format/actionEdit.js';
@@ -16,6 +18,7 @@ const options = (map) => Object.entries(map).map(([value, label]) => <option key
 // Edit follow-up, bound to PUT notes-actions/action/update/. The status changes only through "Change status" and the company cannot change.
 export default function FollowupEditForm({ action, onSaved, onCancel }) {
   const { user } = useSession();
+  const users = useUsers();
   const [formError, setFormError] = useState(null);
   const [contacts, setContacts] = useState({ loading: true, error: null, rows: [] });
   const { register, handleSubmit, setError, watch, formState: { errors, isSubmitting } } = useForm({ resolver: yupResolver(editSchema(action.status)), defaultValues: valuesOf(action) });
@@ -101,7 +104,7 @@ export default function FollowupEditForm({ action, onSaved, onCancel }) {
           {keepsAssignee || action.status === 'DRAFT' || action.status === 'CANCELLED' ? (
             <select id="followupEditAssignee" className="form-select" {...register('assignee')}>
               <option value="keep">{keepsAssignee ? `Keep ${action.assignedToName || `User #${action.assignedToId}`}` : 'Unassigned'}</option>
-              {action.assignedToId !== user?.userId && <option value="me">Assign to me ({myName})</option>}
+              {users ? <UserOptions users={users} exceptId={action.assignedToId} /> : action.assignedToId !== user?.userId && <option value="me">Assign to me ({myName})</option>}
               {canUnassign && <option value="none">Remove the assignee</option>}
             </select>
           ) : <input id="followupEditAssignee" className="form-control" value="Unassigned" readOnly disabled />}
