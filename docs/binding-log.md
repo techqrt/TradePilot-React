@@ -1718,3 +1718,9 @@ Also not covered: server-side `403`, `404`, `409` for login (none expected), ina
 - Curl (sales, manager): `contactCount` matched the contacts list and `currentScore` the scoring queue for all 14 companies; `created_by_id` 400 for `abc` and `0`, empty ignored, 999 gives none; `sort_by=createdById` works both ways; sort/`filter_key` on `contactCount` or `currentScore` 400; `company/get` has neither field.
 - UI: `docs/smoke/k22-ui-smoke.cjs` 16/16 as Sales, read-only. Screenshot at 1280px: the table scrolls sideways.
 - Not verified: ADMIN, the main database.
+
+## 2026-12-07 K2.3: Follow-ups list, wider search and due-date order (sample database only)
+- Curl: `search_key` matches title, subject, message (any case), contact name and company name; `action/count` gives the same totals; `sort_by=dueAt` leaves undated last both ways. One throwaway company and follow-up, deleted afterwards.
+- Change: the search placeholder and two code comments. No request or sorting code needed.
+- UI: `docs/smoke/k23-ui-smoke.cjs` 13/13 as Manager (throwaway records, company deleted at the end). Lint and build pass.
+- Not verified: ADMIN, the main database. `followups-list-ui-smoke.cjs` not rerun.

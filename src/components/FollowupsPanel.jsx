@@ -24,7 +24,7 @@ export default function FollowupsPanel() {
   useEffect(() => {
     if (justCreated || justDeleted) navigate(`${location.pathname}${location.search}`, { replace: true, state: null });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  // Newest first by default (the server's own default); the Due header sorts by due date.
+  // Newest first by default (the server's own default); the Due header sorts by due date, undated last both ways.
   const [filters, setFilters] = useState({ search: '', status: '', priority: '', actionType: '', due: '', mine: false, sortBy: 'createdAt', sortOrder: 'desc', page: 1, limit: 10 });
   const [searchText, setSearchText] = useState('');
   const [state, setState] = useState({ loading: true, error: null, result: null });
@@ -87,7 +87,7 @@ export default function FollowupsPanel() {
         <div className="toolbar">
           <div className="filter-search">
             <i className="bi bi-search" />
-            <input aria-label="Search follow-ups" placeholder="Search title or subject" value={searchText} onChange={(event) => setSearchText(event.target.value)} />
+            <input aria-label="Search follow-ups" placeholder="Search text, contact or company" value={searchText} onChange={(event) => setSearchText(event.target.value)} />
           </div>
           <select aria-label="Status" className="form-select form-select-sm" value={filters.status} onChange={(event) => change({ status: event.target.value })}>
             <option value="">All statuses</option>

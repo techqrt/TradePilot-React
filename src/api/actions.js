@@ -7,10 +7,11 @@ import { api } from './client.js';
 //
 // Same paging contract as the other lists: `page_num` (NOT `page`, which is silently ignored), `limit` 1 to 100, a page past the end is a 400.
 // Default order is newest first. Use the DEDICATED filters (status, priority, action_type, channel, outcome, company_id, contact_id,
-// assigned_to=<id>|me, due=overdue|today|this_week, due_from/due_to ISO, from_date/to_date DD-MM-YY, search_key = title and subject only),
+// assigned_to=<id>|me, due=overdue|today|this_week, due_from/due_to ISO, from_date/to_date DD-MM-YY, search_key = title, subject, message,
+// contact name and company name),
 // NOT the generic filter_key/filter_value pair: a half pair is not ignored (filter_key alone returns nothing), an unknown value silently
 // returns nothing, and filter_key=companyId with a non-number is a server 500. `due` looks at open and in-progress actions only.
-// Sorting by dueAt puts actions WITHOUT a due date first when ascending.
+// Sorting by dueAt puts actions WITHOUT a due date last, in both directions.
 export async function fetchActions(
   { page = 1, limit = 10, search = '', status = '', priority = '', actionType = '', due = '', assignedTo = '', sortBy = '', sortOrder = '' } = {},
   { signal } = {},
