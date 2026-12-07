@@ -35,6 +35,7 @@ import FollowupsPanel from './components/FollowupsPanel.jsx';
 import ContactNewForm from './components/ContactNewForm.jsx';
 import ContactsPanel from './components/ContactsPanel.jsx';
 import CreateUserCard from './components/CreateUserCard.jsx';
+import UserManagementCard from './components/UserManagementCard.jsx';
 import DashboardGreeting from './components/DashboardGreeting.jsx';
 import DashboardPanel from './components/DashboardPanel.jsx';
 import LoginForm from './components/LoginForm.jsx';
@@ -216,6 +217,7 @@ const pagePanels = {
   settings: [
     { rootId: 'changePasswordRoot', Component: ChangePasswordCard },
     { rootId: 'createUserRoot', Component: CreateUserCard },
+    { rootId: 'manageUsersRoot', Component: UserManagementCard },
   ],
   companies: [{ rootId: 'companiesRoot', Component: CompaniesPanel }],
   company: [

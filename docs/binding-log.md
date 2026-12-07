@@ -1654,3 +1654,8 @@ Also not covered: server-side `403`, `404`, `409` for login (none expected), ina
 - Backend (curl on :8001): every role gets {userId, name, role} of ACTIVE people sorted by name; ADMIN also email, isActive, lastLogin, dates; `search_key`, `role` (bad value 400), `limit` 1 to 100, past-the-end page 400; `filter_key=isActive` is 400 for a non-admin; no token = 401; contacts carry `createdByName`.
 - UI: `docs/smoke/step2-ui-smoke.cjs` 11/11 on :5175 -> :8001 (owner on Add and Edit company, assignee on Start follow-up, Edit follow-up and Change status, "Added by" on the contact page, fallback when the list request is blocked).
 - Not verified: "Requested by" (no research runs in the sample data); ADMIN as the signed-in user; the main database.
+
+## 2026-12-07 step 3: Settings > Users for ADMIN (sample database only)
+- Backend (curl on :8001): ADMIN list adds email/isActive/lastLogin; `filter_key=isActive` works for ADMIN; update by MANAGER or SALES on someone else = 403 (readable), own name allowed; only `target_user_id` = 400 "Provide at least one field"; bad role 400; own role or own deactivation 409; unknown id 404; `user_id` instead of `target_user_id` 400; query-only parameters no longer apply; role change and deactivation work and the answer has `ownedCompanies`, `openFollowUps`; reset password: MANAGER 403, weak 400 on `new_password`, own account 409, success signs the person out; the new password works and the old does not.
+- UI: `docs/smoke/step3-ui-smoke.cjs` 20/20 (list, own row locked, only changed fields sent, deactivate note and counts, filters, reactivate, weak and good reset, Manager sees nothing).
+- Not verified: the main database; the header after an admin renames themselves; many pages of users.
