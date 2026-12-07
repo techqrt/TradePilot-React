@@ -1688,3 +1688,10 @@ Also not covered: server-side `403`, `404`, `409` for login (none expected), ina
 - curl (sample DB, throwaway company): rules as in CLAUDE.md (value, rationale, product, pitch limits; repeat and unknown dimensions; too few dimensions; 403 for Sales on a company not theirs; 404; 401; query-only 400). Three accidental permanent scores on the throwaway company (hidden with it).
 - UI `docs/smoke/step8-ui-smoke.cjs`: 28/28 (form rules send nothing, server refusal shown, one request on a double click, body checked, server record equals what was typed, locked after saving, company card, queue link, 500 and 409 handling, Sales allowed and refused). Two permanent manual scores saved on throwaway companies, which were deleted; the sample queue is back to 14 / 10 / 4.
 - Not verified: ADMIN, the main database, a real company.
+
+
+## 2026-12-07: step 9, import buyer data (`intake/import/*`) - status: BUILT, sample database only
+
+- curl (sample DB): every refusal listed in CLAUDE.md (file type, encoding, rows, size, columns, mapping rules, row filters, ownership, run once). One run done by accident while probing bad input (a READY row number in `include_duplicate_rows` is accepted): it created two companies, deleted afterwards.
+- UI `docs/smoke/step9-ui-smoke.cjs`: 38/38 (file checks, server refusal, one upload on a double click, suggestion and mapping rules, resume after reload at steps 2, 3 and 4, counts equal the server, reasons per row, ticking duplicates, confirmation, one run on a double click with the exact body, result equals the server, three companies created and none for skipped rows, mapped values on the new company, cancel, a faulted run and "Check", invalid and unknown ids, Sales refused on a manager's upload, pending in the scoring queue). The three imported companies were deleted.
+- Not verified: ADMIN, the main database, an .xlsx file, a file near the limits, a run cut off half way.

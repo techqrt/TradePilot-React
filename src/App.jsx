@@ -38,6 +38,7 @@ import CreateUserCard from './components/CreateUserCard.jsx';
 import UserManagementCard from './components/UserManagementCard.jsx';
 import PipelineBoard from './components/PipelineBoard.jsx';
 import ProspectsPanel from './components/ProspectsPanel.jsx';
+import ImportPanel from './components/ImportPanel.jsx';
 import ManualScoreForm from './components/ManualScoreForm.jsx';
 import ScoringQueuePanel from './components/ScoringQueuePanel.jsx';
 import TanshuSetupPanel from './components/TanshuSetupPanel.jsx';
@@ -226,6 +227,7 @@ const pagePanels = {
   pipeline: [{ rootId: 'pipelineRoot', Component: PipelineBoard }],
   prospects: [{ rootId: 'prospectsRoot', Component: ProspectsPanel }],
   'tanshu-setup': [{ rootId: 'tanshuSetupRoot', Component: TanshuSetupPanel }],
+  'import-data': [{ rootId: 'importRoot', Component: ImportPanel }],
   'opportunity-scoring': [{ rootId: 'scoringQueueRoot', Component: ScoringQueuePanel }],
   'opportunity-score-detail': [{ rootId: 'manualScoreRoot', Component: ManualScoreForm }],
   company: [
