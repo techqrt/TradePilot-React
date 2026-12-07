@@ -1,11 +1,49 @@
 import { useEffect, useState } from 'react';
 import axios from 'axios';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { fetchCompanies } from '../api/companies.js';
+import { fetchCompanies, restoreCompany } from '../api/companies.js';
 import ApiErrorAlert from './ApiErrorAlert.jsx';
 import { KIND_LABELS, UNKNOWN, confidenceLabel, creatorLabel, dateLabel, kindLabel, market, ownerLabel } from '../format/company.js';
 import { SortHeader } from './listParts.jsx';
 import LoadingState from './LoadingState.jsx';
+import { useSession } from '../auth/session.js';
+import { canDeleteCompany } from '../auth/permissions.js';
+
+const many = (count, word) => `${count.toLocaleString()} ${word}${count === 1 ? '' : 's'}`;
+
+// "Company deleted." with what the server hid and, for a MANAGER or ADMIN, an Undo (PUT companies/company/restore/).
+function DeletedNote({ info, onRestored }) {
+  const { user } = useSession();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(null);
+  const [restored, setRestored] = useState(false);
+  const hidden = info.hidden;
+  const counts = hidden && [hidden.hiddenContacts, hidden.hiddenFollowUps, hidden.hiddenDoNotContact].every(Number.isInteger) ? hidden : null;
+  const undo = async () => {
+    if (busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await restoreCompany(info.company.id);
+      setRestored(true);
+      onRestored();
+    } catch (failure) {
+      setError(failure);
+      setBusy(false);
+    }
+  };
+  if (restored) return <div className="alert alert-success small" role="status" id="companiesRestoredNote">Company restored{info.company.name ? `: ${info.company.name}` : ''}, with its contacts and follow-ups.</div>;
+  return (
+    <div className="alert alert-success small" role="status" id="companiesDeletedNote">
+      Company deleted{info.company.name ? `: ${info.company.name}` : ''}.
+      {counts && <span id="companiesDeletedCounts"> Hidden with it: {many(counts.hiddenContacts, 'contact')} ({counts.hiddenDoNotContact} marked Do not contact) and {many(counts.hiddenFollowUps, 'follow-up')}.</span>}
+      {info.company.id && canDeleteCompany(user) && (
+        <button type="button" className="btn btn-sm btn-outline-success ms-2" id="companyUndoDelete" onClick={undo} disabled={busy}>{busy ? 'Restoring…' : 'Undo'}</button>
+      )}
+      {error && <div className="text-danger mt-1" id="companyUndoError">{error.status === 409 || error.status === 403 || error.status === 404 ? error.message : 'Could not undo the delete. Try again in a moment.'}</div>}
+    </div>
+  );
+}
 
 const PAGE_SIZES = [10, 25, 50, 100];
 const SEARCH_DELAY_MS = 300;
@@ -14,7 +52,9 @@ export default function CompaniesPanel() {
   const location = useLocation();
   const navigate = useNavigate();
   // Arriving from a delete on the company page: show "deleted" once, then drop it from the history entry so a reload does not repeat it.
-  const [justDeleted] = useState(() => location.state?.deleted === true);
+  const [justDeleted] = useState(() => (location.state?.deleted === true
+    ? { company: location.state.deletedCompany || {}, hidden: location.state.hidden ?? null }
+    : null));
   useEffect(() => {
     if (justDeleted) navigate(`${location.pathname}${location.search}`, { replace: true, state: null });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -68,7 +108,7 @@ export default function CompaniesPanel() {
 
   return (
     <>
-      {justDeleted && <div className="alert alert-success small" role="status" id="companiesDeletedNote">Company deleted.</div>}
+      {justDeleted && <DeletedNote info={justDeleted} onRestored={() => setReloadKey((key) => key + 1)} />}
       <div className="row g-3 mb-3">
         <div className="col-md-3">
           <div className="card p-3">

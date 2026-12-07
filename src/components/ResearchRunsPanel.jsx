@@ -11,6 +11,8 @@ import { Pager, SortHeader } from './listParts.jsx';
 import RunDetails from './RunDetails.jsx';
 
 const PAGE_SIZES = [10, 25, 50, 100];
+// <input type="date"> gives YYYY-MM-DD; the server wants DD-MM-YY.
+const legacyDate = (iso) => (/^\d{4}-\d{2}-\d{2}$/.test(iso) ? `${iso.slice(8, 10)}-${iso.slice(5, 7)}-${iso.slice(2, 4)}` : '');
 const percent = (value) => (Number.isInteger(value) ? `${value}%` : UNKNOWN);
 
 function Row({ run, open, onToggle }) {
@@ -37,8 +39,9 @@ function Row({ run, open, onToggle }) {
 // (GET research/run/get/) on request. Read-only; a run is started on a company's own page, behind its cost warning. Runs in progress
 // are not followed here: Refresh reads the list (and the open run) again.
 export default function ResearchRunsPanel() {
-  const [filters, setFilters] = useState({ status: '', sortBy: 'createdAt', sortOrder: 'desc', page: 1, limit: 10 });
+  const [filters, setFilters] = useState({ status: '', search: '', from: '', to: '', sortBy: 'createdAt', sortOrder: 'desc', page: 1, limit: 10 });
   const [state, setState] = useState({ loading: true, error: null, result: null });
+  const [searchText, setSearchText] = useState('');
   const [reloadKey, setReloadKey] = useState(0);
   const [openId, setOpenId] = useState(null);
   // Another filter, sort or page may not hold the open run, so its details close.
@@ -46,10 +49,19 @@ export default function ResearchRunsPanel() {
   // Any filter, sort or page-size change goes back to page 1: a page that no longer exists is a 400.
   const change = (patch) => setFilters((current) => ({ ...current, page: 1, ...patch }));
 
+  // Typing waits a moment before it asks the server.
   useEffect(() => {
+    const trimmed = searchText.trim();
+    const timer = setTimeout(() => setFilters((current) => (current.search === trimmed ? current : { ...current, search: trimmed, page: 1 })), 300);
+    return () => clearTimeout(timer);
+  }, [searchText]);
+
+  const badRange = Boolean(filters.from && filters.to && filters.from > filters.to);
+  useEffect(() => {
+    if (badRange) return undefined;
     const controller = new AbortController();
     setState((current) => ({ ...current, loading: true, error: null }));
-    fetchRuns(filters, { signal: controller.signal })
+    fetchRuns({ ...filters, fromDate: legacyDate(filters.from), toDate: legacyDate(filters.to) }, { signal: controller.signal })
       .then((result) => setState({ loading: false, error: null, result }))
       .catch((error) => {
         if (axios.isCancel(error)) return; // replaced by a newer request
@@ -57,12 +69,13 @@ export default function ResearchRunsPanel() {
         setState((current) => ({ loading: false, error, result: current.result }));
       });
     return () => controller.abort();
-  }, [filters, reloadKey]);
+  }, [filters, reloadKey, badRange]);
 
   const sort = (field) => change(filters.sortBy === field
     ? { sortOrder: filters.sortOrder === 'asc' ? 'desc' : 'asc' }
     : { sortBy: field, sortOrder: 'asc' });
   const sortProps = { sortBy: filters.sortBy, sortOrder: filters.sortOrder, onSort: sort };
+  const filtered = Boolean(filters.status || filters.search || filters.from || filters.to);
   const { loading, error, result } = state;
   const rows = result?.data || [];
   const shown = !error && rows.some((run) => run.runId === openId) ? openId : null;
@@ -78,7 +91,7 @@ export default function ResearchRunsPanel() {
       <div className="row g-3 mb-3">
         <div className="col-md-3">
           <div className="card p-3">
-            <small className="text-secondary">{filters.status ? 'Matching runs' : 'Research runs'}</small>
+            <small className="text-secondary">{filtered ? 'Matching runs' : 'Research runs'}</small>
             <div className="metric-number" id="researchRunTotal" aria-live="polite">{result && !error ? result.totalCount.toLocaleString() : error ? UNKNOWN : '…'}</div>
           </div>
         </div>
@@ -92,11 +105,15 @@ export default function ResearchRunsPanel() {
             <option value="">All statuses</option>
             {Object.entries(RUN_STATUS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
           </select>
+          <input type="search" aria-label="Search by company name" id="researchRunSearch" className="form-control form-control-sm" style={{ maxWidth: '14rem' }} placeholder="Search company name" value={searchText} onChange={(event) => setSearchText(event.target.value)} />
+          <label className="small text-secondary d-flex align-items-center gap-1">From <input type="date" id="researchRunFrom" className="form-control form-control-sm" value={filters.from} onChange={(event) => change({ from: event.target.value })} /></label>
+          <label className="small text-secondary d-flex align-items-center gap-1">To <input type="date" id="researchRunTo" className="form-control form-control-sm" value={filters.to} onChange={(event) => change({ to: event.target.value })} /></label>
           <select aria-label="Rows per page" id="researchRunLimit" className="form-select form-select-sm" style={{ maxWidth: '7.5rem' }} value={filters.limit} onChange={(event) => change({ limit: Number(event.target.value) })}>
             {PAGE_SIZES.map((size) => <option key={size} value={size}>{size} per page</option>)}
           </select>
           <button type="button" className="btn btn-sm btn-outline-brand" id="researchRunRefresh" disabled={loading} onClick={() => setReloadKey((key) => key + 1)}>Refresh</button>
         </div>
+        {badRange && <div className="px-3 pb-2 small text-danger" id="researchRunBadRange">“From” is after “To”: no runs can match. Change one of the dates.</div>}
         {rows.some(isActive) && <div className="px-3 pb-2 small text-secondary" id="researchRunActive">A run is still going. This list does not update by itself: use Refresh.</div>}
 
         {error && (
@@ -107,7 +124,7 @@ export default function ResearchRunsPanel() {
         )}
         {!error && loading && !result && <div className="p-3"><LoadingState label="Loading research runs…" /></div>}
         {!error && result && rows.length === 0 && !loading && (
-          <p className="small text-secondary p-3 mb-0" id="researchRunEmpty">{filters.status ? 'No runs have that status.' : 'No research has been run yet.'}</p>
+          <p className="small text-secondary p-3 mb-0" id="researchRunEmpty">{filtered ? 'No runs match these filters.' : 'No research has been run yet.'}</p>
         )}
         {!error && rows.length > 0 && (
           <>

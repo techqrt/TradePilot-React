@@ -59,8 +59,17 @@ export async function updateCompany(body) {
 // 403 even for a company they created and own). A SOFT delete on the server, but from here it is final: the company, its profile, its contacts
 // AND its follow-ups disappear from every read, list and count (reads, writes and a second delete then answer 404).
 // Quirk: the server also accepts company_id in a JSON body; always use the documented query parameter.
+// Since 2026-12-07 the answer carries `data` {hiddenContacts, hiddenDoNotContact, hiddenFollowUps}: what the delete hid. Missing = null.
 export async function deleteCompany(companyId) {
-  await api.delete('companies/company/delete/', { params: { company_id: companyId } });
+  const { data } = await api.delete('companies/company/delete/', { params: { company_id: companyId } });
+  return data ?? null;
+}
+
+// PUT companies/company/restore/ { company_id } -> the company again, with its contacts and follow-ups. MANAGER or ADMIN (403); 404 unknown;
+// 409 "This company is not deleted" or when it was merged into another one (a merge cannot be undone).
+export async function restoreCompany(companyId) {
+  const { data } = await api.put('companies/company/restore/', { company_id: Number(companyId) });
+  return data;
 }
 
 // Sections that show something derived from the company (the profile's Sales Owner) listen for this and read again.

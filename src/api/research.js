@@ -16,9 +16,13 @@ export async function fetchLatestRun(companyId, { signal } = {}) {
 // The same list across ALL companies (no company_id), for the AI Research screen. Only status filtering, sorting (createdAt, status,
 // queriesUsed, runId; NOT companyName) and paging work: the server accepts search_key, from_date and to_date here and IGNORES them,
 // so they are never offered. Runs of deleted companies are left out. page_num (not `page`); a page past the end is a 400.
-export async function fetchRuns({ page = 1, limit = 10, status = '', sortBy = '', sortOrder = '' } = {}, { signal } = {}) {
+// search_key (company name), from_date and to_date (DD-MM-YY) work since 2026-12-07.
+export async function fetchRuns({ page = 1, limit = 10, status = '', sortBy = '', sortOrder = '', search = '', fromDate = '', toDate = '' } = {}, { signal } = {}) {
   const params = { page_num: page, limit };
   if (status) params.status = status;
+  if (search) params.search_key = search;
+  if (fromDate) params.from_date = fromDate;
+  if (toDate) params.to_date = toDate;
   if (sortBy) {
     params.sort_by = sortBy;
     if (sortOrder) params.sort_order = sortOrder;

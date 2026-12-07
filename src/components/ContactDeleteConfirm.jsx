@@ -5,19 +5,21 @@ import { fetchActionCount } from '../api/actions.js';
 import { deleteContact } from '../api/contacts.js';
 import ApiErrorAlert from './ApiErrorAlert.jsx';
 
-const UNFINISHED = ['DRAFT', 'OPEN', 'IN_PROGRESS'];
+const BLOCKING = ['OPEN', 'IN_PROGRESS'];
 
-// Tells the user what the delete leaves behind: the server keeps linked follow-ups exactly as they were.
-function LinkedFollowups({ unfinished }) {
-  if (unfinished === null) return <p className="small text-secondary mb-3" id="contactDeleteFollowups">Checking for linked follow-ups…</p>;
-  if (unfinished === 0) return <p className="small text-secondary mb-3" id="contactDeleteFollowups">No unfinished follow-ups are linked to this contact.</p>;
-  if (unfinished === 'failed') {
-    return <div className="alert alert-warning small mb-3" id="contactDeleteFollowups">Could not check for linked follow-ups. Deleting the contact does not cancel or delete any that exist.</div>;
+// Since 2026-12-07 the server refuses (409) to delete a contact that has open or in-progress follow-ups; drafts do not block and stay as they are.
+function LinkedFollowups({ blocking, drafts }) {
+  if (blocking === null) return <p className="small text-secondary mb-3" id="contactDeleteFollowups">Checking for linked follow-ups…</p>;
+  if (blocking === 'failed') {
+    return <div className="alert alert-warning small mb-3" id="contactDeleteFollowups">Could not check for linked follow-ups. If any are open or in progress the server will refuse the delete and say so.</div>;
   }
-  const one = unfinished === 1;
+  if (blocking === 0) {
+    return <p className="small text-secondary mb-3" id="contactDeleteFollowups">No open or in-progress follow-ups are linked to this contact.{drafts > 0 ? ` ${drafts} draft${drafts === 1 ? ' is' : 's are'} linked and will stay on the Follow-ups list.` : ''}</p>;
+  }
+  const one = blocking === 1;
   return (
-    <div className="alert alert-warning small mb-3" id="contactDeleteFollowups">
-      <b>{unfinished} unfinished follow-up{one ? ' is' : 's are'} linked to this contact</b> (draft, open or in progress). Deleting the contact does not cancel or delete {one ? 'it' : 'them'}: {one ? 'it keeps' : 'they keep'} this name and {one ? 'stays' : 'stay'} on the <Link to="/followups">Follow-ups</Link> list. If {one ? 'it' : 'they'} should stop, cancel {one ? 'it' : 'them'} first.
+    <div className="alert alert-danger small mb-3" id="contactDeleteFollowups">
+      <b>{blocking} open or in-progress follow-up{one ? ' is' : 's are'} linked to this contact.</b> The contact cannot be deleted until {one ? 'it is' : 'they are'} finished, cancelled or given to someone else. Open the <Link to="/followups">Follow-ups</Link> list to do that.
     </div>
   );
 }
@@ -27,19 +29,21 @@ function LinkedFollowups({ unfinished }) {
 export default function ContactDeleteConfirm({ contact, onDeleted, onCancel }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
-  // null = still checking, a number = unfinished follow-ups linked to this contact, 'failed' = could not check
-  const [unfinished, setUnfinished] = useState(null);
+  // null = still checking, a number = open or in-progress follow-ups linked to this contact, 'failed' = could not check
+  const [blocking, setBlocking] = useState(null);
+  const [drafts, setDrafts] = useState(0);
   const gone = error?.status === 404;
 
   useEffect(() => {
     const controller = new AbortController();
-    setUnfinished(null);
+    setBlocking(null);
     fetchActionCount({ contactId: contact.contactId }, { signal: controller.signal })
       .then((count) => {
-        const total = UNFINISHED.reduce((sum, status) => sum + count?.byStatus?.[status], 0);
-        setUnfinished(Number.isInteger(total) ? total : 'failed');
+        const total = BLOCKING.reduce((sum, status) => sum + count?.byStatus?.[status], 0);
+        setDrafts(Number.isInteger(count?.byStatus?.DRAFT) ? count.byStatus.DRAFT : 0);
+        setBlocking(Number.isInteger(total) ? total : 'failed');
       })
-      .catch((failure) => { if (!axios.isCancel(failure)) setUnfinished('failed'); });
+      .catch((failure) => { if (!axios.isCancel(failure)) setBlocking('failed'); });
     return () => controller.abort();
   }, [contact.contactId]);
 
@@ -64,12 +68,12 @@ export default function ContactDeleteConfirm({ contact, onDeleted, onCancel }) {
       {contact.doNotContact === true && (
         <div className="alert alert-danger small mb-3" id="contactDeleteDnc"><b>Marked Do not contact.</b> Deleting the record also removes that warning: the same person could be added again without it, even with the same email.</div>
       )}
-      <LinkedFollowups unfinished={unfinished} />
+      <LinkedFollowups blocking={blocking} drafts={drafts} />
       {error && !gone && <ApiErrorAlert error={error} />}
       {gone && <div className="alert alert-warning small mb-3" role="alert" id="contactDeleteGone">This contact is already gone: it was deleted or deactivated by someone else. <Link to="/contacts">Back to contacts</Link></div>}
       <div className="form-actions">
         <button type="button" className="btn btn-light" onClick={onCancel} disabled={busy}>Keep it</button>
-        <button type="button" className="btn btn-danger" id="contactDeleteYes" onClick={remove} disabled={busy || gone || unfinished === null}>{busy ? 'Deleting…' : 'Yes, delete'}</button>
+        <button type="button" className="btn btn-danger" id="contactDeleteYes" onClick={remove} disabled={busy || gone || blocking === null || (Number.isInteger(blocking) && blocking > 0)}>{busy ? 'Deleting…' : 'Yes, delete'}</button>
       </div>
     </div>
   );

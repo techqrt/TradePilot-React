@@ -143,7 +143,7 @@ export default function CompanyHeader() {
           key={company.companyId}
           company={company}
           onCancel={() => setDeleting(false)}
-          onDeleted={() => navigate('/companies', { state: { deleted: true } })}
+          onDeleted={(hidden) => navigate('/companies', { state: { deleted: true, deletedCompany: { id: company.companyId, name: company.displayName }, hidden } })}
         />
       )}
       {updated && <div className="alert alert-success small" role="status" id="companyUpdatedNote">Company updated.</div>}

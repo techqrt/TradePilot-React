@@ -1644,3 +1644,8 @@ Also not covered: server-side `403`, `404`, `409` for login (none expected), ina
 **Behaviour change to be aware of:** every route except `/login` now requires a session, and sign-in is not wired yet, so the app cannot be entered until `auth/login/` is bound (next step).
 
 **Proposed commit:** `feat(auth): add API client, session store, route guard and dev proxy`
+
+## 2026-12-07 step 1 of the new-backend plan: contact delete refusal, company restore (Undo), research list filters (sample database only)
+- Backend (curl on :8001, manager and sales): contact delete with an OPEN follow-up = 409 "This contact has open or in-progress follow-ups. Finish, cancel or reassign them first"; with only a DRAFT = 200; company delete = 200 with `data` {hiddenContacts, hiddenDoNotContact, hiddenFollowUps}; `company/restore` by MANAGER = 200 and brings contacts and follow-ups back, by SALES = 403, on a company that is not deleted = 409 "This company is not deleted"; research list `search_key`, `from_date`, `to_date` (DD-MM-YY; ISO = 400) accepted (0 runs on the sample data).
+- UI: `docs/smoke/step1-ui-smoke.cjs` 16/16 on :5175 -> :8001. Throwaways created and deleted by the suite; the main database (:8000) was not touched.
+- Not verified: matching rows for the run filters (no runs in the sample data); ADMIN; merged-company restore (409).
