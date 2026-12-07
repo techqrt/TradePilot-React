@@ -1701,3 +1701,9 @@ Also not covered: server-side `403`, `404`, `409` for login (none expected), ina
 - curl (sample DB, seeded straight into the throwaway database): list filters and sorts, candidates with match reasons, confirm/reject effects and 409s, Sales owner vs non-owner, lookup refusals, aliases, relationships (OUTGOING/INCOMING, unlisted counterparty), merge preview numbers, merge result, no undo, restore refused for merged.
 - UI `docs/smoke/step10-ui-smoke.cjs`: 43/43. Stand-ins (labelled): GLEIF 503 and empty answer, merge blocker.
 - Not verified: ADMIN, the main database, a real GLEIF lookup, a real merge blocker.
+
+## 2026-12-07: step 11, dashboard figures and opportunity form - status: BUILT, sample database only
+
+- curl (sample DB): `companies/dashboard/get/` as admin, manager and sales (same answer), `top` bounds, unauthenticated 401, POST 405; priority order checked.
+- UI `docs/smoke/step11-ui-smoke.cjs`: 27/27 (tiles, stages, priority and recent lists equal the server's; redirects; the form saves four fields once each, partial failure and retry, roles). Stand-ins (labelled): no HIGH level, change figure, null values, dashboard 500, a failed second save.
+- Not verified: ADMIN, the main database.

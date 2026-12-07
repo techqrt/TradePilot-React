@@ -7,6 +7,7 @@ import { fetchContacts } from '../api/contacts.js';
 import { countWaitingSuggestions } from '../api/suggestions.js';
 import { UNKNOWN, dateLabel, kindLabel, market, ownerLabel } from '../format/company.js';
 import ApiErrorAlert from './ApiErrorAlert.jsx';
+import DashboardFigures from './DashboardFigures.jsx';
 import LoadingState from './LoadingState.jsx';
 
 const NEWEST = 5;
@@ -95,6 +96,8 @@ export default function DashboardPanel() {
           Across all companies. Decide them on each company’s page.
         </Count>
       </div>
+
+      <DashboardFigures reloadKey={reloadKey} />
 
       <div className="card p-0 overflow-hidden mb-4" id="dashboardNewest">
         <div className="p-3">

@@ -44,6 +44,7 @@ import ResolutionPanel from './components/ResolutionPanel.jsx';
 import ScoringQueuePanel from './components/ScoringQueuePanel.jsx';
 import TanshuSetupPanel from './components/TanshuSetupPanel.jsx';
 import DashboardGreeting from './components/DashboardGreeting.jsx';
+import OpportunityNewForm from './components/OpportunityNewForm.jsx';
 import DashboardPanel from './components/DashboardPanel.jsx';
 import LoginForm from './components/LoginForm.jsx';
 import RegisterForm from './components/RegisterForm.jsx';
@@ -229,6 +230,7 @@ const pagePanels = {
   prospects: [{ rootId: 'prospectsRoot', Component: ProspectsPanel }],
   'tanshu-setup': [{ rootId: 'tanshuSetupRoot', Component: TanshuSetupPanel }],
   'entity-resolution': [{ rootId: 'resolutionRoot', Component: ResolutionPanel }],
+  'opportunity-new': [{ rootId: 'opportunityNewRoot', Component: OpportunityNewForm }],
   'import-data': [{ rootId: 'importRoot', Component: ImportPanel }],
   'opportunity-scoring': [{ rootId: 'scoringQueueRoot', Component: ScoringQueuePanel }],
   'opportunity-score-detail': [{ rootId: 'manualScoreRoot', Component: ManualScoreForm }],
@@ -286,6 +288,8 @@ function showToast(message) {
 }
 
 
+const REDIRECTED = new Set(['add-prospect', 'prospect-new', 'add-deal']);
+
 function RoutedPage({ name }) {
   if (name === 'login') return <PublicPage markupName="login" rootId="loginFormRoot" Form={LoginForm} />;
   if (name === 'register') return <PublicPage markupName="register" rootId="registerFormRoot" Form={RegisterForm} />;
@@ -295,7 +299,11 @@ function RoutedPage({ name }) {
 export default function App() {
   return <Routes>
     <Route path="/" element={<Navigate to="/dashboard" replace />} />
-    {pageRoutes.map((route) => <Route key={route.name} path={`/${route.name}`} element={<RoutedPage name={route.name} />} />)}
+    {/* Duplicates of Add company and Create opportunity: a prospect IS a company, so they open the connected screens. */}
+    <Route path="/add-prospect" element={<Navigate to="/company-new" replace />} />
+    <Route path="/prospect-new" element={<Navigate to="/company-new" replace />} />
+    <Route path="/add-deal" element={<Navigate to="/opportunity-new" replace />} />
+    {pageRoutes.filter((route) => !REDIRECTED.has(route.name)).map((route) => <Route key={route.name} path={`/${route.name}`} element={<RoutedPage name={route.name} />} />)}
     <Route path="*" element={<Navigate to="/dashboard" replace />} />
   </Routes>;
 }
