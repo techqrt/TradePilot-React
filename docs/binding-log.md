@@ -1669,3 +1669,8 @@ Also not covered: server-side `403`, `404`, `409` for login (none expected), ina
 - Backend (curl on :8001, manager): stage accepts the seven names in any capitalisation (stored as listed), anything else 400 with the allowed list, a number 400 "must be text"; probability 101 and -1 400, 0 and 12.5 accepted; value and first order value: negative, 3 decimals and 1,000,000,000,000 400, 999999999999.99 and 0 accepted; the pipeline row then shows the stage, value, probability and weighted value.
 - UI: `docs/smoke/step5-ui-smoke.cjs` 20/20 (dropdown, save, no pointless save, refused values never sent, Prospects list equals the server, search, stage filters, sorting, Add prospect, sidebar badge).
 - Not verified: ADMIN, the main database, an unrecognised old stage in the dropdown (cannot be created any more).
+
+## 2026-12-07 step 6: Tanshu Setup (sample database only)
+- Backend (curl on :8001): profile read by sales, written by manager (sales 403); blank website and name clear to null; overview null 400; lists capped at 50 items of 255, blanks and repeats dropped; website must be a URL; capability create/update/delete as above; `differentiators` is text (the notes say list); price without currency 400; low above high 400; delete only via the address.
+- UI: `docs/smoke/step6-ui-smoke.cjs` 21/21 (profile form, changed fields only, list cleaning, clears, capability add/edit/delete with the id in the address, search, read-only Sales view, failed read).
+- Not verified: ADMIN, the main database, product recommendations after a research run.

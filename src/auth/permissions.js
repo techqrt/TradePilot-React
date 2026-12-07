@@ -22,6 +22,8 @@ export const ROLE_OPTIONS = Object.keys(ROLE_LABELS);
 // auth/user/create/ is ADMIN only on the server (403 otherwise); this only decides whether to show the form.
 export const canCreateUsers = (role) => role === 'ADMIN';
 // The user list with email and inactive accounts, edit and reset password are ADMIN only on the server too.
+// tanshu/profile/update and tanshu/capability/* writes are MANAGER or ADMIN on the server (403 otherwise); everyone signed in reads.
+export const canEditTanshu = (role) => role === 'ADMIN' || role === 'MANAGER';
 export const canManageUsers = (role) => role === 'ADMIN';
 
 // companies/company/update/ is allowed to the person who created the company, its sales owner, a MANAGER or an ADMIN
