@@ -37,6 +37,7 @@ import ContactsPanel from './components/ContactsPanel.jsx';
 import CreateUserCard from './components/CreateUserCard.jsx';
 import UserManagementCard from './components/UserManagementCard.jsx';
 import PipelineBoard from './components/PipelineBoard.jsx';
+import ProspectsPanel from './components/ProspectsPanel.jsx';
 import DashboardGreeting from './components/DashboardGreeting.jsx';
 import DashboardPanel from './components/DashboardPanel.jsx';
 import LoginForm from './components/LoginForm.jsx';
@@ -222,6 +223,7 @@ const pagePanels = {
   ],
   companies: [{ rootId: 'companiesRoot', Component: CompaniesPanel }],
   pipeline: [{ rootId: 'pipelineRoot', Component: PipelineBoard }],
+  prospects: [{ rootId: 'prospectsRoot', Component: ProspectsPanel }],
   company: [
     { rootId: 'companyHeaderRoot', Component: CompanyHeader },
     { rootId: 'companyScoresRoot', Component: CompanyScoreTiles },

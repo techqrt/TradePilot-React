@@ -1664,3 +1664,8 @@ Also not covered: server-side `403`, `404`, `409` for login (none expected), ina
 - Backend (curl on :8001, sales): summary and list answer for every signed-in role; `stage` accepts only the exact names or NONE/UNRECOGNISED (400 otherwise, message lists them); `owner_id` non-integer 400; `filter_key` 400 with a message naming the right parameters; `sort_by` unknown 400 in this build (the notes said unknown values sort last); limit 101 400; past-the-end page 400; no token 401; summary accepts owner_id, country_code, search_key.
 - UI: `docs/smoke/step4-ui-smoke.cjs` 16/16 (column order, counts equal the summary, same companies and order as the server, card fields, Unknown for a missing chance, totals, Show more, card link, owner and search filters, column and summary errors with retry, no writes, no Demo badge).
 - Not verified: UNRECOGNISED column, ADMIN, the main database.
+
+## 2026-12-07 step 5: Prospects list, stage dropdown and the stricter profile saves (sample database only)
+- Backend (curl on :8001, manager): stage accepts the seven names in any capitalisation (stored as listed), anything else 400 with the allowed list, a number 400 "must be text"; probability 101 and -1 400, 0 and 12.5 accepted; value and first order value: negative, 3 decimals and 1,000,000,000,000 400, 999999999999.99 and 0 accepted; the pipeline row then shows the stage, value, probability and weighted value.
+- UI: `docs/smoke/step5-ui-smoke.cjs` 20/20 (dropdown, save, no pointless save, refused values never sent, Prospects list equals the server, search, stage filters, sorting, Add prospect, sidebar badge).
+- Not verified: ADMIN, the main database, an unrecognised old stage in the dropdown (cannot be created any more).

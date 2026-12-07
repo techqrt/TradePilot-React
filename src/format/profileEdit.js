@@ -1,10 +1,18 @@
 // Editing a sales-owned profile field (profile/field/update). The server checks the type; the extra rules here are the screen's own.
 import { isEmptyValue } from './profile.js';
+import { STAGES } from './pipeline.js';
 
 const SALES_OWNER = 'internal.sales_owner'; // the company's owner: changed with "Edit" on the company, not here
 const PROBABILITY = 'internal.opportunity_probability';
 const TYPES = new Set(['TEXT', 'NUMBER', 'DECIMAL', 'DATE']); // the types the sales-owned fields use today
 export const TEXT_MAX = 255;
+
+// Since 2026-12-07 the server accepts only the seven stages for the stage (any capitalisation, stored as listed), probability 0 to 100, and amounts
+// of 0 or more, below 1,000,000,000,000, with at most 2 decimals. The dictionary lists the stage as plain TEXT, so the stages are kept here.
+const STAGE = 'internal.opportunity_stage';
+const AMOUNTS = new Set(['internal.opportunity_value', 'internal.first_order_value']);
+export const isStageField = (field) => field.fieldKey === STAGE;
+export const stageOf = (text) => STAGES.find((stage) => stage.toLowerCase() === String(text || '').trim().toLowerCase()) || null;
 
 export const isEditableField = (field) => field.ownerType === 'SALES' && field.allowUserEntry === true && field.fieldKey !== SALES_OWNER
   && field.cardinality === 'ONE' && TYPES.has(field.dataType);
@@ -13,7 +21,9 @@ export const isEditableField = (field) => field.ownerType === 'SALES' && field.a
 export const currentText = (field) => (isEmptyValue(field.value) ? '' : String(field.value).replace(/\r\n?/g, '\n'));
 
 export function hintFor(field) {
+  if (field.fieldKey === STAGE) return 'Choose one of the seven stages.';
   if (field.fieldKey === PROBABILITY) return 'A number from 0 to 100.';
+  if (AMOUNTS.has(field.fieldKey)) return 'Digits only, at most 2 decimals, below 1,000,000,000,000, for example 125000.50. No currency is stored with it.';
   if (field.dataType === 'DECIMAL') return 'Digits only, for example 125000.50. No currency is stored with it.';
   if (field.dataType === 'TEXT') return `Up to ${TEXT_MAX} characters.`;
   return '';
@@ -26,6 +36,7 @@ const plain = (text) => text.replace(/^(-?)0+(?=\d)/, '$1').replace(/(\.\d*?)0+$
 export function parseValue(field, text) {
   const trimmed = text.trim();
   if (!trimmed) return { error: 'Enter a value. To empty the field, use “Clear value”.' };
+  if (field.fieldKey === STAGE) return stageOf(trimmed) ? { value: stageOf(trimmed) } : { error: `Choose one of: ${STAGES.join(', ')}.` };
   if (field.dataType === 'NUMBER') {
     if (!/^-?\d+(\.\d+)?$/.test(trimmed) || !Number.isFinite(Number(trimmed))) return { error: 'Enter a number.' };
     const number = Number(trimmed);
@@ -34,6 +45,10 @@ export function parseValue(field, text) {
   }
   if (field.dataType === 'DECIMAL') {
     if (!/^\d+(\.\d+)?$/.test(trimmed) || trimmed.length > 30) return { error: 'Enter an amount using digits and at most one decimal point.' };
+    if (AMOUNTS.has(field.fieldKey)) {
+      if (/\.\d{3,}/.test(trimmed.replace(/0+$/, ''))) return { error: 'Use at most 2 decimals.' };
+      if (Number(trimmed) >= 1e12) return { error: 'Enter an amount below 1,000,000,000,000.' };
+    }
     return { value: plain(trimmed) };
   }
   if (field.dataType === 'DATE') {
@@ -48,6 +63,7 @@ export function isUnchanged(field, text) {
   const current = currentText(field);
   const trimmed = text.trim();
   if (!current) return !trimmed;
+  if (field.fieldKey === STAGE) return stageOf(trimmed) !== null && stageOf(trimmed) === stageOf(current);
   if (field.dataType === 'NUMBER') return trimmed !== '' && Number(trimmed) === Number(current);
   if (field.dataType === 'DECIMAL') return plain(trimmed) === plain(current);
   return trimmed === current.trim();
