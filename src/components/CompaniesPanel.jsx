@@ -3,7 +3,9 @@ import axios from 'axios';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { fetchCompanies, restoreCompany } from '../api/companies.js';
 import ApiErrorAlert from './ApiErrorAlert.jsx';
-import { KIND_LABELS, UNKNOWN, confidenceLabel, creatorLabel, dateLabel, kindLabel, market, ownerLabel } from '../format/company.js';
+import { KIND_LABELS, UNKNOWN, confidenceLabel, contactCountLabel, creatorLabel, currentScoreLabel, dateLabel, kindLabel, market, ownerLabel } from '../format/company.js';
+import { personLabel } from '../format/people.js';
+import useUsers from '../hooks/useUsers.js';
 import { SortHeader } from './listParts.jsx';
 import LoadingState from './LoadingState.jsx';
 import { useSession } from '../auth/session.js';
@@ -60,7 +62,7 @@ export default function CompaniesPanel() {
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   // Newest first by default: the server's own default order is alphabetical, which hides a company you just added
   // in the middle of the list or on a later page.
-  const [filters, setFilters] = useState({ search: '', country: '', kind: '', sortBy: 'createdAt', sortOrder: 'desc', page: 1, limit: 10 });
+  const [filters, setFilters] = useState({ search: '', country: '', kind: '', createdById: '', sortBy: 'createdAt', sortOrder: 'desc', page: 1, limit: 10 });
   const [searchText, setSearchText] = useState('');
   const [state, setState] = useState({ loading: true, error: null, result: null });
   const [reloadKey, setReloadKey] = useState(0);
@@ -77,7 +79,7 @@ export default function CompaniesPanel() {
 
   const countryCode = /^[A-Za-z]{2}$/.test(filters.country) ? filters.country.toUpperCase() : '';
   const queryKey = JSON.stringify({
-    page: filters.page, limit: filters.limit, search: filters.search, countryCode, entityKind: filters.kind,
+    page: filters.page, limit: filters.limit, search: filters.search, countryCode, entityKind: filters.kind, createdById: filters.createdById,
     sortBy: filters.sortBy, sortOrder: filters.sortBy ? filters.sortOrder : '',
   });
 
@@ -98,8 +100,9 @@ export default function CompaniesPanel() {
   const sort = (field) => change(filters.sortBy === field
     ? { sortOrder: filters.sortOrder === 'asc' ? 'desc' : 'asc' }
     : { sortBy: field, sortOrder: 'asc' });
-  const filtered = Boolean(filters.search || countryCode || filters.kind);
-  const clearFilters = () => { setSearchText(''); setFilters((current) => ({ ...current, search: '', country: '', kind: '', page: 1 })); };
+  const people = useUsers();
+  const filtered = Boolean(filters.search || countryCode || filters.kind || filters.createdById);
+  const clearFilters = () => { setSearchText(''); setFilters((current) => ({ ...current, search: '', country: '', kind: '', createdById: '', page: 1 })); };
 
   const { loading, error, result } = state;
   const rows = result?.data || [];
@@ -137,6 +140,12 @@ export default function CompaniesPanel() {
             <option value="">All kinds</option>
             {Object.entries(KIND_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
           </select>
+          {people && (
+            <select aria-label="Created by" className="form-select form-select-sm" value={filters.createdById} onChange={(event) => change({ createdById: event.target.value })}>
+              <option value="">Created by: anyone</option>
+              {people.map((person) => <option key={person.userId} value={String(person.userId)}>{personLabel(person)}</option>)}
+            </select>
+          )}
           <select aria-label="Rows per page" className="form-select form-select-sm" style={{ maxWidth: '7.5rem' }} value={filters.limit} onChange={(event) => change({ limit: Number(event.target.value) })}>
             {PAGE_SIZES.map((size) => <option key={size} value={size}>{size} per page</option>)}
           </select>
@@ -173,9 +182,11 @@ export default function CompaniesPanel() {
                     <SortHeader field="displayName" label="Company" sortBy={filters.sortBy} sortOrder={filters.sortOrder} onSort={sort} />
                     <SortHeader field="entityKind" label="Kind" sortBy={filters.sortBy} sortOrder={filters.sortOrder} onSort={sort} />
                     <SortHeader field="countryCode" label="Market" sortBy={filters.sortBy} sortOrder={filters.sortOrder} onSort={sort} />
+                    <th>Contacts</th>
+                    <th>Current score</th>
                     <th>Identity confidence</th>
                     <th>Owner</th>
-                    <th>Created by</th>
+                    <SortHeader field="createdById" label="Created by" sortBy={filters.sortBy} sortOrder={filters.sortOrder} onSort={sort} />
                     <SortHeader field="createdAt" label="Added" sortBy={filters.sortBy} sortOrder={filters.sortOrder} onSort={sort} />
                     <th />
                   </tr>
@@ -189,6 +200,8 @@ export default function CompaniesPanel() {
                       </td>
                       <td>{kindLabel(company.entityKind)}</td>
                       <td>{market(company.countryCode)}</td>
+                      <td data-contacts>{contactCountLabel(company.contactCount)}</td>
+                      <td data-score>{currentScoreLabel(company.currentScore)}</td>
                       <td>{confidenceLabel(company.identityConfidence)}</td>
                       <td>{ownerLabel(company)}</td>
                       <td>{creatorLabel(company)}</td>

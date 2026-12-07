@@ -1713,3 +1713,8 @@ Also not covered: server-side `403`, `404`, `409` for login (none expected), ina
 - Curl (sales, manager): new fields `companyCountryCode`, `companyOwnerName` (null when the company has none); `seniority`, `department`, `buying_role`, `influence_level`, `preferred_channel`, `data_origin`, `do_not_contact`, `created_by_id` combine with each other, `company_id` and `search_key`; blank ignored; bad values 400 with the allowed list; `sort_by=companyCountryCode` and `filter_key=companyOwnerName` 400. Three throwaway contacts proved the combinations (counts 2, 1, 1, 1, 0, 4, 1, 0).
 - UI: `docs/smoke/k21-ui-smoke.cjs` 21/21 as Sales (throwaway company + contacts, deleted at the end; sample DB back to 14 companies). Two test slips fixed on the way (the "Manager" lookup hit another manager account; a second tab has no session).
 - Not verified: ADMIN, the main database, a real "Apollo" or "Public web" source.
+
+## 2026-12-07 K2.2: Companies list, contact count, current score, "Created by" filter and sort (sample database only)
+- Curl (sales, manager): `contactCount` matched the contacts list and `currentScore` the scoring queue for all 14 companies; `created_by_id` 400 for `abc` and `0`, empty ignored, 999 gives none; `sort_by=createdById` works both ways; sort/`filter_key` on `contactCount` or `currentScore` 400; `company/get` has neither field.
+- UI: `docs/smoke/k22-ui-smoke.cjs` 16/16 as Sales, read-only. Screenshot at 1280px: the table scrolls sideways.
+- Not verified: ADMIN, the main database.

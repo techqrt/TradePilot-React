@@ -25,6 +25,12 @@ export const creatorLabel = (company) => company.createdByName || (company.creat
 // Who a contact was added by / a run was requested by: the name the server sends, else the id, else Unknown.
 export const personName = (name, id) => name || (id ? `User #${id}` : UNKNOWN);
 export const dateLabel = (iso) => (iso ? new Date(iso).toLocaleDateString() : UNKNOWN);
+// List-only figures. A null score means no number to show (never scored, or not enough data); it is never 0.
+export const contactCountLabel = (count) => (Number.isInteger(count) ? count.toLocaleString() : UNKNOWN);
+export const currentScoreLabel = (score) => {
+  if (score === null) return 'No score';
+  return Number.isFinite(score) ? String(score) : UNKNOWN;
+};
 export const confidenceLabel = (value) => (Number.isInteger(value) ? String(value) : UNKNOWN);
 
 export function initials(name) {

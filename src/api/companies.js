@@ -9,15 +9,18 @@ import { forgetShared, shared } from './shared.js';
 // The page parameter is `page_num`. The prompt called it `page`, and the server silently ignores
 // `page` (always returns page 1), so using the wrong name looks like it works. `limit` is 1 to 100.
 // Filters: country_code (two letters), entity_kind (COMPANY|BRAND|BOTH|UNRESOLVED), search_key (name,
-// domain, aliases). Sort: sort_by (a Company field name) + sort_order (asc|desc).
+// domain, aliases), created_by_id (integer of 1 or more). Sort: sort_by (a Company field name, incl. createdById) + sort_order (asc|desc).
+// The LIST only (not company/get) also returns contactCount (active contacts) and currentScore (the score the queue and dashboard
+// show; null when there is none). Neither can be sorted or filtered on (400).
 export async function fetchCompanies(
-  { page = 1, limit = 10, search = '', countryCode = '', entityKind = '', sortBy = '', sortOrder = '' } = {},
+  { page = 1, limit = 10, search = '', countryCode = '', entityKind = '', createdById = '', sortBy = '', sortOrder = '' } = {},
   { signal } = {},
 ) {
   const params = { page_num: page, limit };
   if (search) params.search_key = search;
   if (countryCode) params.country_code = countryCode;
   if (entityKind) params.entity_kind = entityKind;
+  if (createdById) params.created_by_id = createdById;
   if (sortBy) {
     params.sort_by = sortBy;
     if (sortOrder) params.sort_order = sortOrder;
