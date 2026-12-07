@@ -1707,3 +1707,9 @@ Also not covered: server-side `403`, `404`, `409` for login (none expected), ina
 - curl (sample DB): `companies/dashboard/get/` as admin, manager and sales (same answer), `top` bounds, unauthenticated 401, POST 405; priority order checked.
 - UI `docs/smoke/step11-ui-smoke.cjs`: 27/27 (tiles, stages, priority and recent lists equal the server's; redirects; the form saves four fields once each, partial failure and retry, roles). Stand-ins (labelled): no HIGH level, change figure, null values, dashboard 500, a failed second save.
 - Not verified: ADMIN, the main database.
+
+
+## 2026-12-07 K2.1: Contacts list, company country and owner, several filters at once (sample database only)
+- Curl (sales, manager): new fields `companyCountryCode`, `companyOwnerName` (null when the company has none); `seniority`, `department`, `buying_role`, `influence_level`, `preferred_channel`, `data_origin`, `do_not_contact`, `created_by_id` combine with each other, `company_id` and `search_key`; blank ignored; bad values 400 with the allowed list; `sort_by=companyCountryCode` and `filter_key=companyOwnerName` 400. Three throwaway contacts proved the combinations (counts 2, 1, 1, 1, 0, 4, 1, 0).
+- UI: `docs/smoke/k21-ui-smoke.cjs` 21/21 as Sales (throwaway company + contacts, deleted at the end; sample DB back to 14 companies). Two test slips fixed on the way (the "Manager" lookup hit another manager account; a second tab has no session).
+- Not verified: ADMIN, the main database, a real "Apollo" or "Public web" source.

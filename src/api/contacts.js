@@ -3,20 +3,31 @@ import { api } from './client.js';
 // GET companies/contact/get_all/ -> ContactPage { presentPage, totalPage, totalCount, nextPageUrl?, previousPageUrl?, data: Contact[] }
 // Contact: { contactId, companyId, companyName, fullName, jobTitle, seniority, department, buyingRole, influenceLevel,
 //   email, phone, linkedinUrl, preferredChannel, dataOrigin, externalRef, doNotContact, verificationStatus,
-//   confidence, lastVerifiedAt, createdById, createdAt, updatedAt }
+//   confidence, lastVerifiedAt, createdById, createdByName, createdAt, updatedAt, companyCountryCode, companyOwnerName }
 //
 // Same paging contract as the company list: `page_num` (NOT `page`, which is silently ignored), `limit` 1 to 100.
-// The generic filter is ONE pair, filter_key + filter_value (filter_key: companyId, seniority, department,
-// buyingRole, influenceLevel, preferredChannel, dataOrigin, doNotContact). Only send a pair when both halves are set;
-// a lone half is silently ignored by the server, and filter_value for doNotContact must be true|false (anything else
-// is a server 500). `company_id` limits the list to one company (404 if that company is missing or deactivated).
+// FILTERS (since backend K2): seniority, department, buying_role, influence_level, preferred_channel, data_origin,
+// do_not_contact (true|false) and created_by_id are separate optional parameters that combine with each other, with
+// `company_id` and with `search_key`. A blank value is simply not sent; a value that is not allowed is a 400 (the screen
+// only offers allowed values). `companyCountryCode` and `companyOwnerName` are read-only fields (null when the company has none)
+// and cannot be sorted or filtered on. The old single filter_key + filter_value pair still works and is kept only for callers
+// that used it (the company delete count); `company_id` for a missing or deactivated company is a 404.
+export const CONTACT_FILTER_PARAMS = {
+  seniority: 'seniority', department: 'department', buyingRole: 'buying_role', influenceLevel: 'influence_level',
+  preferredChannel: 'preferred_channel', dataOrigin: 'data_origin', doNotContact: 'do_not_contact', createdById: 'created_by_id',
+};
+
 export async function fetchContacts(
-  { page = 1, limit = 10, search = '', filterKey = '', filterValue = '', companyId = '', sortBy = '', sortOrder = '' } = {},
+  { page = 1, limit = 10, search = '', filterKey = '', filterValue = '', companyId = '', sortBy = '', sortOrder = '', filters = {} } = {},
   { signal } = {},
 ) {
   const params = { page_num: page, limit };
   if (search) params.search_key = search;
   if (filterKey && filterValue) { params.filter_key = filterKey; params.filter_value = filterValue; }
+  for (const [name, param] of Object.entries(CONTACT_FILTER_PARAMS)) {
+    const value = filters[name];
+    if (value !== undefined && value !== null && value !== '') params[param] = value;
+  }
   if (companyId) params.company_id = companyId;
   if (sortBy) {
     params.sort_by = sortBy;

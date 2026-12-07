@@ -2,8 +2,10 @@ import { useEffect, useState } from 'react';
 import axios from 'axios';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { fetchContacts } from '../api/contacts.js';
-import { UNKNOWN, confidenceLabel, dateLabel } from '../format/company.js';
-import { BUYING_ROLE, DEPARTMENT, FILTERS, SENIORITY, humanize, label } from '../format/contact.js';
+import useUsers from '../hooks/useUsers.js';
+import { UNKNOWN, confidenceLabel, dateLabel, market } from '../format/company.js';
+import { BUYING_ROLE, DEPARTMENT, FILTERS, NO_CONTACT_FILTERS, SENIORITY, humanize, label } from '../format/contact.js';
+import { personLabel } from '../format/people.js';
 import ApiErrorAlert from './ApiErrorAlert.jsx';
 import { EmailLink, LinkedInLink } from './ContactFields.jsx';
 import LoadingState from './LoadingState.jsx';
@@ -23,7 +25,7 @@ export default function ContactsPanel() {
     if (justDeleted) navigate(`${location.pathname}${location.search}`, { replace: true, state: null });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   // Newest first by default: the server's own default order is not by age, which hides a contact you just added.
-  const [filters, setFilters] = useState({ search: '', filterKey: '', filterValue: '', sortBy: 'createdAt', sortOrder: 'desc', page: 1, limit: 10 });
+  const [filters, setFilters] = useState({ search: '', ...NO_CONTACT_FILTERS, sortBy: 'createdAt', sortOrder: 'desc', page: 1, limit: 10 });
   const [searchText, setSearchText] = useState('');
   const [state, setState] = useState({ loading: true, error: null, result: null });
   const [reloadKey, setReloadKey] = useState(0);
@@ -40,7 +42,7 @@ export default function ContactsPanel() {
 
   const queryKey = JSON.stringify({
     page: filters.page, limit: filters.limit, search: filters.search,
-    filterKey: filters.filterValue ? filters.filterKey : '', filterValue: filters.filterValue,
+    filters: Object.fromEntries(Object.keys(NO_CONTACT_FILTERS).map((name) => [name, filters[name]])),
     sortBy: filters.sortBy, sortOrder: filters.sortBy ? filters.sortOrder : '',
   });
 
@@ -60,9 +62,10 @@ export default function ContactsPanel() {
   const sort = (field) => change(filters.sortBy === field
     ? { sortOrder: filters.sortOrder === 'asc' ? 'desc' : 'asc' }
     : { sortBy: field, sortOrder: 'asc' });
-  const filtered = Boolean(filters.search || (filters.filterKey && filters.filterValue));
-  const clearFilters = () => { setSearchText(''); setFilters((current) => ({ ...current, search: '', filterKey: '', filterValue: '', page: 1 })); };
-  const valueOptions = filters.filterKey ? Object.entries(FILTERS[filters.filterKey].options) : [];
+  const people = useUsers();
+  const activeFilters = Object.keys(NO_CONTACT_FILTERS).filter((name) => filters[name] !== '');
+  const filtered = Boolean(filters.search || activeFilters.length);
+  const clearFilters = () => { setSearchText(''); setFilters((current) => ({ ...current, search: '', ...NO_CONTACT_FILTERS, page: 1 })); };
 
   const { loading, error, result } = state;
   const rows = result?.data || [];
@@ -87,19 +90,24 @@ export default function ContactsPanel() {
             <i className="bi bi-search" />
             <input aria-label="Search contacts" placeholder="Search by name" value={searchText} onChange={(event) => setSearchText(event.target.value)} />
           </div>
-          <select aria-label="Filter by" className="form-select form-select-sm" value={filters.filterKey} onChange={(event) => change({ filterKey: event.target.value, filterValue: '' })}>
-            <option value="">No filter</option>
-            {Object.entries(FILTERS).map(([key, { label: text }]) => <option key={key} value={key}>{text}</option>)}
-          </select>
-          {filters.filterKey && (
-            <select aria-label="Filter value" className="form-select form-select-sm" value={filters.filterValue} onChange={(event) => change({ filterValue: event.target.value })}>
-              <option value="">Choose…</option>
-              {valueOptions.map(([value, text]) => <option key={value} value={value}>{text}</option>)}
-            </select>
-          )}
           <select aria-label="Rows per page" className="form-select form-select-sm" style={{ maxWidth: '7.5rem' }} value={filters.limit} onChange={(event) => change({ limit: Number(event.target.value) })}>
             {PAGE_SIZES.map((size) => <option key={size} value={size}>{size} per page</option>)}
           </select>
+        </div>
+        <div className="toolbar flex-wrap" id="contactsFilters">
+          {Object.entries(FILTERS).map(([key, { label: text, options }]) => (
+            <select key={key} aria-label={text} className="form-select form-select-sm w-auto" value={filters[key]} onChange={(event) => change({ [key]: event.target.value })}>
+              <option value="">{text}: any</option>
+              {Object.entries(options).map(([value, optionText]) => <option key={value} value={value}>{optionText}</option>)}
+            </select>
+          ))}
+          {people && (
+            <select aria-label="Added by" className="form-select form-select-sm w-auto" value={filters.createdById} onChange={(event) => change({ createdById: event.target.value })}>
+              <option value="">Added by: anyone</option>
+              {people.map((person) => <option key={person.userId} value={String(person.userId)}>{personLabel(person)}</option>)}
+            </select>
+          )}
+          {activeFilters.length > 0 && <button type="button" className="btn btn-sm btn-outline-brand" id="contactsClearFilters" onClick={clearFilters}>Clear filters</button>}
         </div>
 
         {error && (
@@ -151,7 +159,11 @@ export default function ContactsPanel() {
                           <small>{contact.jobTitle || UNKNOWN}</small>
                           {contact.linkedinUrl && <small><LinkedInLink value={contact.linkedinUrl} /></small>}
                         </td>
-                        <td>{contact.companyId ? <Link to={`/company?id=${contact.companyId}`}>{contact.companyName || UNKNOWN}</Link> : UNKNOWN}</td>
+                        <td>
+                          {contact.companyId ? <Link to={`/company?id=${contact.companyId}`}>{contact.companyName || UNKNOWN}</Link> : UNKNOWN}
+                          <small data-company-country>{market(contact.companyCountryCode)}</small>
+                          <small data-company-owner>Owner: {contact.companyOwnerName || 'Unassigned'}</small>
+                        </td>
                         <td>{label(BUYING_ROLE, contact.buyingRole)}{detail && <small>{detail}</small>}</td>
                         <td><EmailLink value={contact.email} /></td>
                         <td>{contact.phone || UNKNOWN}</td>

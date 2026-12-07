@@ -11,15 +11,19 @@ export const INFLUENCE = { LOW: 'Low', MEDIUM: 'Medium', HIGH: 'High' };
 export const CHANNEL = { EMAIL: 'Email', CALL: 'Call', LINKEDIN: 'LinkedIn', WHATSAPP: 'WhatsApp', MEETING: 'Meeting' };
 export const DO_NOT_CONTACT = { true: 'Do not contact', false: 'May be contacted' };
 
-// The list API accepts ONE filter_key/filter_value pair, so the screen offers one filter at a time.
+export const DATA_ORIGIN = { USER_ENTERED: 'Entered by a person', APOLLO: 'Apollo', PUBLIC_WEB: 'Public web' };
+
+// The list filters (the server combines them). `param` names are in api/contacts.js. "Added by" is not here: it needs the people list.
 export const FILTERS = {
   seniority: { label: 'Seniority', options: SENIORITY },
-  buyingRole: { label: 'Buying role', options: BUYING_ROLE },
   department: { label: 'Department', options: DEPARTMENT },
+  buyingRole: { label: 'Buying role', options: BUYING_ROLE },
   influenceLevel: { label: 'Influence', options: INFLUENCE },
   preferredChannel: { label: 'Preferred channel', options: CHANNEL },
+  dataOrigin: { label: 'Source', options: DATA_ORIGIN },
   doNotContact: { label: 'Contact permission', options: DO_NOT_CONTACT },
 };
+export const NO_CONTACT_FILTERS = { seniority: '', department: '', buyingRole: '', influenceLevel: '', preferredChannel: '', dataOrigin: '', doNotContact: '', createdById: '' };
 
 export const label = (map, value) => (value && Object.hasOwn(map, value) ? map[value] : UNKNOWN);
 
