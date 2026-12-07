@@ -54,3 +54,6 @@ export const canChangeStatus = (user, action) => Boolean(user?.userId && action
 // evidence/conflict/resolve/ is for a MANAGER or an ADMIN only. Only decides whether to enable "Decide"; the server stays the real
 // control.
 export const canResolveConflict = (user) => Boolean(user?.userId && (user.role === 'ADMIN' || user.role === 'MANAGER'));
+
+// companies/company/merge_preview and merge are for a MANAGER or an ADMIN only. Only decides whether to show the merge section.
+export const canMergeCompanies = (user) => Boolean(user?.userId && (user.role === 'ADMIN' || user.role === 'MANAGER'));

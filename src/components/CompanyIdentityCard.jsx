@@ -36,7 +36,7 @@ export default function CompanyIdentityCard() {
       <SectionState data={profile.data} error={profile.error} retry={profile.retry} loading="Loading…" />
       {profile.data && gaps.length === 0 && <p className="small text-secondary mb-0" id="identityNoGaps">None recorded.</p>}
       <div id="identityGaps">{gaps.map((gap) => <GapLine key={gap.gapId} gap={gap} />)}</div>
-      <p className="research-note mb-0" id="identityLimit">The server offers no parent company, subsidiary or duplicate check yet.</p>
+      <p className="research-note mb-0" id="identityLimit">Registry candidates, other names, relationships and merging a duplicate are on the <Link to={`/entity-resolution?company=${id}`} id="identityReview">Entity Resolution</Link> screen.</p>
     </div>
   );
 }

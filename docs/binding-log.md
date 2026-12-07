@@ -1695,3 +1695,9 @@ Also not covered: server-side `403`, `404`, `409` for login (none expected), ina
 - curl (sample DB): every refusal listed in CLAUDE.md (file type, encoding, rows, size, columns, mapping rules, row filters, ownership, run once). One run done by accident while probing bad input (a READY row number in `include_duplicate_rows` is accepted): it created two companies, deleted afterwards.
 - UI `docs/smoke/step9-ui-smoke.cjs`: 38/38 (file checks, server refusal, one upload on a double click, suggestion and mapping rules, resume after reload at steps 2, 3 and 4, counts equal the server, reasons per row, ticking duplicates, confirmation, one run on a double click with the exact body, result equals the server, three companies created and none for skipped rows, mapped values on the new company, cancel, a faulted run and "Check", invalid and unknown ids, Sales refused on a manager's upload, pending in the scoring queue). The three imported companies were deleted.
 - Not verified: ADMIN, the main database, an .xlsx file, a file near the limits, a run cut off half way.
+
+## 2026-12-07: step 10, entity resolution and merge - status: BUILT, sample database only
+
+- curl (sample DB, seeded straight into the throwaway database): list filters and sorts, candidates with match reasons, confirm/reject effects and 409s, Sales owner vs non-owner, lookup refusals, aliases, relationships (OUTGOING/INCOMING, unlisted counterparty), merge preview numbers, merge result, no undo, restore refused for merged.
+- UI `docs/smoke/step10-ui-smoke.cjs`: 43/43. Stand-ins (labelled): GLEIF 503 and empty answer, merge blocker.
+- Not verified: ADMIN, the main database, a real GLEIF lookup, a real merge blocker.
