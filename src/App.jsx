@@ -38,6 +38,7 @@ import CreateUserCard from './components/CreateUserCard.jsx';
 import UserManagementCard from './components/UserManagementCard.jsx';
 import PipelineBoard from './components/PipelineBoard.jsx';
 import ProspectsPanel from './components/ProspectsPanel.jsx';
+import ScoringQueuePanel from './components/ScoringQueuePanel.jsx';
 import TanshuSetupPanel from './components/TanshuSetupPanel.jsx';
 import DashboardGreeting from './components/DashboardGreeting.jsx';
 import DashboardPanel from './components/DashboardPanel.jsx';
@@ -191,7 +192,6 @@ function AppShell({ children }) {
     const root = shellRef.current;
     if (!root) return undefined;
     const timer = window.setTimeout(() => {
-      if (location.pathname === '/opportunity-scoring') initScoringQueue(root, navigate);
       if (location.pathname === '/opportunity-score-detail') hydrateScoreDetail(root);
     }, 0);
     return () => window.clearTimeout(timer);
@@ -226,6 +226,7 @@ const pagePanels = {
   pipeline: [{ rootId: 'pipelineRoot', Component: PipelineBoard }],
   prospects: [{ rootId: 'prospectsRoot', Component: ProspectsPanel }],
   'tanshu-setup': [{ rootId: 'tanshuSetupRoot', Component: TanshuSetupPanel }],
+  'opportunity-scoring': [{ rootId: 'scoringQueueRoot', Component: ScoringQueuePanel }],
   company: [
     { rootId: 'companyHeaderRoot', Component: CompanyHeader },
     { rootId: 'companyScoresRoot', Component: CompanyScoreTiles },
@@ -278,42 +279,6 @@ function showToast(message) {
   window.clearTimeout(window.__tanshuToastTimer);
   window.__tanshuToastTimer = window.setTimeout(() => toast.classList.remove('show'), 2400);
 }
-
-function initScoringQueue(root, navigate) {
-  const queue = root.querySelector('#scoreQueue');
-  if (!queue || queue.dataset.rendered) return;
-  queue.dataset.rendered = 'true';
-  let rows = [];
-  try { rows = JSON.parse(localStorage.getItem('tanshuOpportunityRecords') || '[]'); } catch { rows = []; }
-  if (!rows.length) rows = Array.from({ length: 250 }, (_, index) => ({ id: `TV-${String(index + 1).padStart(4, '0')}`, company: ['Westfield Home', 'Nikko Living GmbH', 'Haven & Ash', 'Northstar Retail', 'Parklife Design'][index % 5] + (index >= 5 ? ` ${Math.floor(index / 5) + 1}` : ''), country: ['USA', 'Germany', 'United Kingdom', 'Canada', 'Australia'][index % 5], product: ['Home textiles', 'Upholstery fabric', 'Lifestyle products', 'Retail sourcing', 'Decorative fabric'][index % 5], status: 'Pending', scores: [] }));
-  localStorage.setItem('tanshuOpportunityRecords', JSON.stringify(rows));
-  const draw = () => {
-    const search = (root.querySelector('#scoreSearch')?.value || '').toLowerCase();
-    const filter = root.querySelector('#scoreFilter')?.value || 'all';
-    const filtered = rows.filter((row) => `${row.company} ${row.country} ${row.product}`.toLowerCase().includes(search) && (filter === 'all' || String(row.status || 'Pending').toLowerCase() === filter));
-    queue.innerHTML = filtered.slice(0, 50).map((row) => `<tr><td>${row.id}</td><td><a href="/opportunity-score-detail?record=${encodeURIComponent(row.id)}" data-record="${row.id}">${row.company}</a></td><td>${row.country}</td><td>${row.product}</td><td><span class="badge ${row.status === 'Scored' ? 'text-bg-success' : 'text-bg-warning'}">${row.status || 'Pending'}</span></td><td>${Array.isArray(row.scores) && row.scores.length ? Math.round(row.scores.reduce((a,b)=>a+Number(b||0),0)/row.scores.length) : '—'}</td><td><button class="btn btn-sm btn-outline-primary" data-open-score="${row.id}">Score record</button></td></tr>`).join('');
-    root.querySelector('#batchTotal')?.replaceChildren(document.createTextNode(String(rows.length)));
-    root.querySelector('#batchScored')?.replaceChildren(document.createTextNode(String(rows.filter((row) => row.status === 'Scored').length)));
-    root.querySelector('#batchPending')?.replaceChildren(document.createTextNode(String(rows.filter((row) => row.status !== 'Scored').length)));
-    root.querySelector('#queueCount')?.replaceChildren(document.createTextNode(`${filtered.length} records`));
-  };
-  draw();
-  root.querySelector('#scoreSearch')?.addEventListener('input', draw);
-  root.querySelector('#scoreFilter')?.addEventListener('change', draw);
-  root.addEventListener('click', (event) => {
-    const button = event.target.closest('[data-open-score]');
-    const link = event.target.closest('a[data-record]');
-    const id = button?.dataset.openScore || link?.dataset.record;
-    if (id) { event.preventDefault(); navigate(`/opportunity-score-detail?record=${encodeURIComponent(id)}`); }
-    if (event.target.closest('#loadDemoRecords')) { localStorage.setItem('tanshuOpportunityRecords', JSON.stringify(rows)); showToast('Demo records loaded'); draw(); }
-    if (event.target.closest('#exportScores')) {
-      const csv = ['ID,Company,Country,Product,Status,Score', ...rows.map((row) => [row.id,row.company,row.country,row.product,row.status || 'Pending',Array.isArray(row.scores) ? row.scores.join('|') : ''].map((v) => `"${String(v ?? '').replaceAll('"','""')}"`).join(','))].join('\n');
-      const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' })); const a = document.createElement('a'); a.href = url; a.download = 'tanshu-opportunity-scores.csv'; a.click(); URL.revokeObjectURL(url);
-    }
-  });
-}
-
-
 
 function hydrateScoreDetail(root) {
   const form = root.querySelector('#individualScoreForm');

@@ -1,21 +1,25 @@
 import { api } from './client.js';
+import { loadBrief } from './research.js';
 import { forgetShared, shared } from './shared.js';
 
-// GET scoring/score/get_all/?company_id=<n>&limit=1 -> ScorePage { presentPage, totalPage, totalCount, data: Score[] }, newest first.
+// The company's CURRENT score. Not score/get_all limit=1: that is the newest score of either kind, which may not be the current one
+// (the latest manual score wins; a research run adds a system score but never replaces a manual one). The brief names the current score
+// (`score.scoreId`, `scoredByType`, and `systemScore` = the system score beside a manual one), then score/get adds its dimensions.
 // GET scoring/score/get/?score_id=<n> -> Score + { components: [{ dimension, value, insufficientDataReason, rationale, weightUsed,
 //   evidenceClaimIds }] }
 // Score: { scoreId, companyId, companyName, configId, configVersion, researchRunId, overallScore, priorityTier (HIGH|MEDIUM|LOW|null),
-//   explanation, scoredByType (SYSTEM|MANUAL), computedAt, createdAt }
-// A score says how completely and reliably the company's profile is known, NOT how good a commercial fit it is. value null = not
+//   explanation, scoredByType (SYSTEM|MANUAL), scoredByName, recommendedProduct, recommendedNextAction, pitchAngle, computedAt, createdAt }
+// A score says how completely and reliably the company's profile is known (system) or what a person judged (manual). value null = not
 // enough data (never zero); overallScore null = too few dimensions have data. A missing or deactivated company is a 404; every role
 // reads. Never send an empty company_id, or the generic filter_key/filter_value pair (a bad or missing value is a server 500).
 export async function fetchLatestScore(companyId) {
   if (!companyId) throw new Error('a company is required');
-  const { data: page } = await api.get('scoring/score/get_all/', { params: { company_id: companyId, limit: 1 } });
-  const latest = page.data[0];
-  if (!latest) return { total: page.totalCount, score: null };
-  const { data: score } = await api.get('scoring/score/get/', { params: { score_id: latest.scoreId } });
-  return { total: page.totalCount, score };
+  const brief = await loadBrief(companyId);
+  const current = brief?.score;
+  if (!current) return { score: null, systemScore: null };
+  if (!Number.isInteger(current.scoreId)) throw new Error('the current score has no id');
+  const { data: score } = await api.get('scoring/score/get/', { params: { score_id: current.scoreId } });
+  return { score, systemScore: Number.isFinite(current.systemScore) ? current.systemScore : null };
 }
 
 export const loadLatestScore = (companyId) => shared(`score:${companyId}`, () => fetchLatestScore(companyId));
@@ -28,4 +32,44 @@ export async function createScore(companyId) {
   const { data } = await api.post('scoring/score/create/', { company_id: Number(companyId) });
   forgetShared();
   return data;
+}
+
+// GET scoring/queue/get_all/ (any signed-in role): one row per ACTIVE company.
+//   { companyId, displayName, primaryDomain, countryCode, ownerId, ownerName, productCategory(+Status), state (SCORED|PENDING),
+//     currentScoreId, currentScore, currentScoreType (MANUAL|SYSTEM), priorityTier, scoredAt, scoreConfigVersion, scoredByName,
+//     systemScoreId, systemScore, systemScoredAt, recommendedProduct, recommendedNextAction, pitchAngle }
+// PENDING = the current score has no overall number, or there is none. Parameters: state, category (contains), country_code, owner_id,
+// search_key, sort_by (displayName, currentScore, scoredAt; an unknown name is a 400), sort_order, page_num (not page), limit 1 to 100.
+// filter_key is refused. null means unknown, never 0.
+const queueParams = ({ state = '', category = '', ownerId = '', countryCode = '', search = '', sortBy = '', sortOrder = '' }) => {
+  const params = {};
+  if (state) params.state = state;
+  if (category) params.category = category;
+  if (ownerId) params.owner_id = ownerId;
+  if (countryCode) params.country_code = countryCode;
+  if (search) params.search_key = search;
+  if (sortBy) { params.sort_by = sortBy; if (sortOrder) params.sort_order = sortOrder; }
+  return params;
+};
+
+export async function fetchQueue({ page = 1, limit = 10, ...filters } = {}, { signal } = {}) {
+  const { data } = await api.get('scoring/queue/get_all/', { params: { page_num: page, limit, ...queueParams(filters) }, signal });
+  return data;
+}
+
+// GET scoring/queue/summary/get/ -> { records, scored, pending, averageScore (null when nothing is scored) }.
+// Parameters: search_key, category, country_code, owner_id (no state).
+export async function fetchQueueSummary({ category = '', ownerId = '', countryCode = '', search = '' } = {}, { signal } = {}) {
+  const { data } = await api.get('scoring/queue/summary/get/', { params: queueParams({ category, ownerId, countryCode, search }), signal });
+  return data;
+}
+
+// Every row for the filters, one page of 100 at a time, for the CSV export. Fails as a whole (never a partial file).
+export async function fetchWholeQueue(filters, { signal } = {}) {
+  const rows = [];
+  for (let page = 1; ; page += 1) {
+    const result = await fetchQueue({ ...filters, page, limit: 100 }, { signal });
+    rows.push(...result.data);
+    if (page >= result.totalPage || result.data.length === 0) return rows;
+  }
 }

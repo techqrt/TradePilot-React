@@ -27,3 +27,27 @@ export function orderComponents(components) {
   const names = new Set(DIMENSIONS.map(([key]) => key));
   return [...known, ...list.filter((item) => !names.has(item.dimension)).map((item) => ({ ...item, label: item.dimension || UNKNOWN }))];
 }
+
+export const NEXT_ACTIONS = {
+  EMAIL: 'Send an email', CALL: 'Make a call', SEND_SAMPLE: 'Send a sample', SEND_CATALOGUE: 'Send the catalogue',
+  MEETING: 'Arrange a meeting', RESEARCH_GAP: 'Fill a research gap', FOLLOW_UP: 'Follow up',
+};
+export const SCORE_TYPE = { MANUAL: 'Entered by a person', SYSTEM: 'Calculated by the server' };
+
+// What the queue shows for a row's score: the number, or why there is none.
+export const queueScoreText = (row) => (Number.isFinite(row.currentScore) ? String(row.currentScore) : row.currentScoreId ? 'Not enough data' : 'Not scored');
+
+const formulaSafe = (text) => (/^[=+\-@\t\r]/.test(text) ? `'${text}` : text);
+const cell = (value) => `"${formulaSafe(String(value ?? '')).replaceAll('"', '""')}"`;
+
+// The queue as CSV text. A cell that starts like a spreadsheet formula gets a leading quote mark, so opening the file never runs one.
+export function queueCsv(rows) {
+  const head = ['Company', 'Website', 'Country', 'Owner', 'Category', 'Status', 'Score', 'Priority', 'Score type', 'Scored by', 'Scored on', 'System score', 'Recommended product', 'Next action', 'Pitch angle'];
+  const lines = rows.map((row) => [
+    row.displayName, row.primaryDomain, row.countryCode, row.ownerName, row.productCategory, row.state === 'SCORED' ? 'Scored' : 'Pending',
+    Number.isFinite(row.currentScore) ? row.currentScore : '', row.priorityTier || '', row.currentScoreType ? SCORE_TYPE[row.currentScoreType] || row.currentScoreType : '',
+    row.scoredByName, row.scoredAt ? row.scoredAt.slice(0, 10) : '', Number.isFinite(row.systemScore) ? row.systemScore : '',
+    row.recommendedProduct, NEXT_ACTIONS[row.recommendedNextAction] || row.recommendedNextAction, row.pitchAngle,
+  ].map(cell).join(','));
+  return [head.map(cell).join(','), ...lines].join('\r\n');
+}

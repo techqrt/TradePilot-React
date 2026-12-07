@@ -1674,3 +1674,10 @@ Also not covered: server-side `403`, `404`, `409` for login (none expected), ina
 - Backend (curl on :8001): profile read by sales, written by manager (sales 403); blank website and name clear to null; overview null 400; lists capped at 50 items of 255, blanks and repeats dropped; website must be a URL; capability create/update/delete as above; `differentiators` is text (the notes say list); price without currency 400; low above high 400; delete only via the address.
 - UI: `docs/smoke/step6-ui-smoke.cjs` 21/21 (profile form, changed fields only, list cleaning, clears, capability add/edit/delete with the id in the address, search, read-only Sales view, failed read).
 - Not verified: ADMIN, the main database, product recommendations after a research run.
+
+
+## 2026-12-07: step 7, scoring queue and current score (`scoring/queue/get_all/`, `scoring/queue/summary/get/`) - status: BUILT, sample database only
+
+- curl (sample DB, as Sales): summary 14 / 10 scored / 4 pending / 79.6; filters `state`, `category`, `country_code`, `owner_id`, `search_key`, sorts `currentScore` and `scoredAt`; `state=bad`, `sort_by=bogus` (400, not "last"), `filter_key`, `page_num=99`, `limit=101`, `owner_id=x`, `country_code=USA` all 400; no token 401. Newest score is not the current one: a manual score followed by a system score gave score list newest = system (no overall), brief and queue = manual.
+- UI `docs/smoke/step7-ui-smoke.cjs`: 25/25 (figures, order, filters, sorting, CSV of every page, formula cells, failed export, failed summary, company score card for a manual-then-system company, a never-scored company, a pending system score, Sales). Throwaway companies deleted; the sample queue is back to 14 / 10 / 4.
+- Not verified: ADMIN, the main database, a large queue.
