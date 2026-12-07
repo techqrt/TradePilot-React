@@ -1724,3 +1724,9 @@ Also not covered: server-side `403`, `404`, `409` for login (none expected), ina
 - Change: the search placeholder and two code comments. No request or sorting code needed.
 - UI: `docs/smoke/k23-ui-smoke.cjs` 13/13 as Manager (throwaway records, company deleted at the end). Lint and build pass.
 - Not verified: ADMIN, the main database. `followups-list-ui-smoke.cjs` not rerun.
+
+## 2026-12-07 K2.4: contact history, "updated" mark and reply count (sample database only)
+- Curl: notes have `updatedAt` and `replyCount` (null for follow-ups); a new item's `updatedAt` is already a few microseconds after `occurredAt`; an edit moves it; a reply or its deletion changes only `replyCount`; a company merge moves `updatedAt` on a note nobody edited. Throwaway companies, deleted (the merged-away one cannot be).
+- UI: `docs/smoke/k24-ui-smoke.cjs` 10/10 (Manager signed in, Sales writes the replies; throwaway company deleted at the end). Lint and build pass.
+- Not verified: ADMIN, the main database. `timeline-ui` and `note-*-ui` suites not rerun.
+- For the backend developer: `docs/frontend-changes-k2.md` should not say "later than"; and merge marks moved notes as updated.

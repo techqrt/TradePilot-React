@@ -5,7 +5,7 @@ import { fetchContactTimeline } from '../api/timeline.js';
 import { useSession } from '../auth/session.js';
 import { ACTION_CHANNEL, ACTION_OUTCOME, ACTION_PRIORITY, ACTION_STATUS, ACTION_TYPE, STATUS_PILL, dateTimeLabel, humanizeOrigin, pick, pillOf } from '../format/action.js';
 import { UNKNOWN } from '../format/company.js';
-import { NOTE_TYPE, SUGGESTION_PILL, SUGGESTION_STATE, TIMELINE_KINDS } from '../format/timeline.js';
+import { NOTE_TYPE, SUGGESTION_PILL, SUGGESTION_STATE, TIMELINE_KINDS, changedAt, replyLabel } from '../format/timeline.js';
 import ApiErrorAlert from './ApiErrorAlert.jsx';
 import ContactNoteForm from './ContactNoteForm.jsx';
 import LoadingState from './LoadingState.jsx';
@@ -23,6 +23,8 @@ const followupLink = (id) => `/followup-detail?id=${id}`;
 
 // The buttons are given only for the signed-in user's own notes; `editor` replaces the text while it is open, `confirm` sits under it.
 function NoteItem({ item, editButton, deleteButton, editor, confirm, updated }) {
+  const changed = changedAt(item);
+  const replies = replyLabel(item.replyCount);
   return (
     <>
       <div className="d-flex flex-wrap align-items-center gap-2">
@@ -33,7 +35,11 @@ function NoteItem({ item, editButton, deleteButton, editor, confirm, updated }) 
       </div>
       {editor || <LongText content={item.content} what="note" textClass="timeline-text" buttonClass="timeline-more" />}
       {confirm}
-      <small>{joined([when(item.occurredAt), `by ${item.actorName || UNKNOWN}`])}</small>
+      <small>
+        {joined([when(item.occurredAt), `by ${item.actorName || UNKNOWN}`])}
+        {changed && <span className="note-changed"> · updated {when(changed)}</span>}
+        {replies && <span className="note-replies"> · {replies}</span>}
+      </small>
       {updated && !editor && <div className="small text-success fw-bold note-updated" role="status">Note updated.</div>}
     </>
   );
@@ -134,7 +140,7 @@ export default function ContactTimeline({ contactId, companyId }) {
   const onUpdated = (note) => {
     setState((current) => (current.result ? {
       ...current,
-      result: { ...current.result, data: current.result.data.map((row) => (row.kind === 'NOTE' && row.id === note.noteId ? { ...row, noteType: note.noteType, content: note.content, verificationStatus: note.verificationStatus } : row)) },
+      result: { ...current.result, data: current.result.data.map((row) => (row.kind === 'NOTE' && row.id === note.noteId ? { ...row, noteType: note.noteType, content: note.content, verificationStatus: note.verificationStatus, updatedAt: note.updatedAt, replyCount: note.replyCount } : row)) },
     } : current));
     setEditing(null);
     setUpdatedId(note.noteId);

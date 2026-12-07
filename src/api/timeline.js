@@ -2,7 +2,7 @@ import { api } from './client.js';
 
 // GET notes-actions/timeline/get_all/?contact_id=<n> -> TimelinePage { presentPage, totalPage, totalCount, nextPageUrl?, previousPageUrl?,
 //   data: TimelineItem[] }
-// TimelineItem: { kind: NOTE|ACTION|SUGGESTION_DECISION, id, occurredAt, title, companyId, contactId, contactName, actorId, actorName,
+// TimelineItem: { kind: NOTE|ACTION|SUGGESTION_DECISION, id, occurredAt, updatedAt, replyCount (notes only: active replies), title, companyId, contactId, contactName, actorId, actorName,
 //   notes: noteType, content, verificationStatus, parentNoteId (title is the note type's code);
 //   follow-ups: actionType, channel, status, priority, outcome, dueAt, isOverdue, assignedToName;
 //   suggestion decisions: suggestionType, state, decisionReason, acceptedActionId }. Fields of the other kinds are null.
