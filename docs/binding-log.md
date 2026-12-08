@@ -1730,3 +1730,27 @@ Also not covered: server-side `403`, `404`, `409` for login (none expected), ina
 - UI: `docs/smoke/k24-ui-smoke.cjs` 10/10 (Manager signed in, Sales writes the replies; throwaway company deleted at the end). Lint and build pass.
 - Not verified: ADMIN, the main database. `timeline-ui` and `note-*-ui` suites not rerun.
 - For the backend developer: `docs/frontend-changes-k2.md` should not say "later than"; and merge marks moved notes as updated.
+
+## 2026-12-07 K2.5: notes brought up to date; older suites that expect old behaviour
+Found by READING the scripts against today's screens. None of them was run or changed, so there may be more.
+
+| Suite (`docs/smoke/`) | What it still expects | Changed by |
+|---|---|---|
+| `contacts-list-ui-smoke.cjs`, `contacts-list-real-smoke.cjs` | one "Filter by" box sending `filter_key` | K2.1 |
+| `companies-list-real-smoke.cjs` | six table columns | creator column, K2.2 |
+| `company-creator-ui-smoke.cjs` | eight columns, "Created by" not sortable | K2.2 |
+| `contact-delete-ui-smoke.cjs`, `contact-delete-curl.sh` | a contact with an open follow-up can be deleted | step 1 |
+| `company-delete-ui-smoke.cjs` | "cannot be brought back" | step 1 (restore) |
+| `research-list-ui-smoke.cjs` | no search or date boxes | step 1 |
+| `company-create-ui-smoke.cjs`, `company-edit-ui-smoke.cjs` | read-only owner box, "Assign to me" only | step 2 |
+| `followup-create-ui-smoke.cjs`, `followup-status-ui-smoke.cjs` | read-only or two-choice assignee | step 2 |
+| `followups-badge-ui-smoke.cjs` | Prospects badge "128" | step 5 |
+| `profile-edit-ui-smoke.cjs` | stage typed as free text ("Sample sent") | step 5 |
+| `company-score-ui-smoke.cjs` | card reads `score/get_all`, shows the number of scores | step 7 |
+| `evidence-review-ui-smoke.cjs` (check 19) | scoring screen badged "Demo data" | step 7 |
+| `dashboard-ui-smoke.cjs` | seven sample panels | step 11 |
+
+- No old expectation found by reading (not run): `companies-list-ui`, `followups-list-ui`, `followup-edit-ui`, `profile-clear-ui`, `company-detail-ui`, `score-real-ui`, `timeline-ui`, `note-*-ui`. Earlier notes named some of these as stale; treat both claims as unverified until run. `score-real-ui` compares with the LATEST score, which differs from the current one once a manual score exists.
+- Curl scripts mostly print and do not assert; where they "observe" old behaviour (probability 101, research search ignored) the output now differs.
+- Most older suites also depend on records in the main database (companies 14, 26, 27, #50), so they will not run on the sample database as they are.
+- Found in the app, not changed: `src/page-content/evidence-review.html` still says "Opportunity scoring (still sample data)".
