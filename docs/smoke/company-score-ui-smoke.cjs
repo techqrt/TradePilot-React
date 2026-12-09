@@ -1,3 +1,5 @@
+// SUPERSEDED 2026-12-09: the screen this suite checked changed (see docs/binding-log.md, K2.5). It no longer passes and was not rewritten.
+// Use step7-ui-smoke.cjs and step8-ui-smoke.cjs (current score, queue, manual score) instead. Kept only as a record of what was checked before.
 // UI smoke test for the company page's "Profile score" card (GET scoring/score/get_all/ and /get/). READ-ONLY: it signs in as MANAGER
 // and SALES, creates, changes and deletes nothing, and aborts any request to the scoring addresses that is not a read.
 //  REAL = against the actual backend. READ_ID (default 50) and OTHER_ID (105) are real companies.

@@ -69,7 +69,7 @@ const zero = { DRAFT: 0, OPEN: 0, IN_PROGRESS: 0, DONE: 0, CANCELLED: 0 };
       await page.click('.sidebar a[href="companies.html"]'); await page.waitForURL('**/companies'); await sleep(900);
       check('2  REAL: going to another page asks again (the number refreshes on every page change)', log.counts.length === before + 1, `requests ${before} -> ${log.counts.length}`);
       const prospects = await page.$eval('.sidebar a[href="prospects.html"]', (a) => a.innerText.replace(/\s+/g, ' ').trim());
-      check('2  REAL: the Prospects badge "128" is untouched (no endpoint for it; a known sample)', /128/.test(prospects), prospects);
+      check('2  REAL: the made-up Prospects badge "128" is gone (removed in step 5)', !/128/.test(prospects), prospects);
     }
     if (who === 'SALES') {
       await page.screenshot({ path: `${E.TP_SCRATCH || '/tmp'}/followups-badge-sales.png`, clip: { x: 0, y: 0, width: 280, height: 620 } });

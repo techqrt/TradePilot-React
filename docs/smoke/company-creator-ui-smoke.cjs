@@ -55,7 +55,7 @@ const openCompany = async (page, id) => {
 const headers = (page) => page.$$eval('#companiesTable thead th', (els) => els.map((e) => e.textContent.replace(/[▲▼↕]/g, '').trim()));
 const rows = (page) => page.$$eval('#companiesTable tbody tr', (els) => els.map((tr) => {
   const cells = [...tr.querySelectorAll('td')];
-  return { id: Number(new URL(tr.querySelector('a').href).searchParams.get('id')), owner: cells[4].textContent, creator: cells[5].textContent, cells: cells.length };
+  return { id: Number(new URL(tr.querySelector('a').href).searchParams.get('id')), owner: cells[6].textContent, creator: cells[7].textContent, cells: cells.length };
 }));
 const facts = (page) => page.$$eval('#companyHeaderRoot .row .card', (els) => els.map((e) => {
   const box = e.getBoundingClientRect();
@@ -86,12 +86,12 @@ const LABELS = ['Identity confidence', 'Identity resolved', 'Owner', 'Created by
   await openList(page);
   check('1  REAL: the list request is unchanged (one GET, page_num=1&limit=10, newest first, no extra settings)', log.list.length === 1 && JSON.stringify(log.list[0]) === JSON.stringify({ page_num: '1', limit: '10', sort_by: 'createdAt', sort_order: 'desc' }), JSON.stringify(log.list));
   const head = await headers(page);
-  check('1  REAL: "Created by" is a column right after "Owner"', head.indexOf('Created by') === head.indexOf('Owner') + 1 && head.length === 8, head.join(' | '));
-  check('1  REAL: "Created by" offers no sorting (the server cannot sort by it)', (await page.locator('#companiesTable thead th:has-text("Created by") button').count()) === 0);
+  check('1  REAL: "Created by" is a column right after "Owner"', head.indexOf('Created by') === head.indexOf('Owner') + 1 && head.length === 10, head.join(' | '));
+  check('1  REAL: "Created by" sorts (by account number, since K2.2)', (await page.locator('#companiesTable thead th:has-text("Created by") button').count()) === 1);
   await page.selectOption('[aria-label="Rows per page"]', '100');
   await page.waitForFunction((n) => document.querySelectorAll('#companiesTable tbody tr').length === n, truth.length, { timeout: 10000 });
   const shown = await rows(page);
-  const wrong = shown.filter((r) => { const c = truth.find((x) => x.companyId === r.id); return !c || r.creator !== c.createdByName || r.owner !== (c.ownerName || 'Unassigned') || r.cells !== 8; });
+  const wrong = shown.filter((r) => { const c = truth.find((x) => x.companyId === r.id); return !c || r.creator !== c.createdByName || r.owner !== (c.ownerName || 'Unassigned') || r.cells !== 10; });
   check(`2  REAL: all ${truth.length} rows show the creator and owner the server sends for that company`, shown.length === truth.length && wrong.length === 0, JSON.stringify(wrong.slice(0, 3)));
   check('2  REAL: no row reads "Unknown" or "User #" as creator', shown.every((r) => !/Unknown|User #/.test(r.creator)), [...new Set(shown.map((r) => r.creator))].join(', '));
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/creator-list.png` });

@@ -1,3 +1,5 @@
+// SUPERSEDED 2026-12-09: the screen this suite checked changed (see docs/binding-log.md, K2.5). It no longer passes and was not rewritten.
+// Use k21-ui-smoke.cjs (the eight combinable filters, K2.1) instead. Kept only as a record of what was checked before.
 // UI smoke test for the Contacts list (GET companies/contact/get_all/). READ-ONLY: it never writes.
 //  REAL = against the actual backend (no contacts existed when this was written: empty state, exact requests, roles).
 //  SIM  = an in-script stand-in backend with fabricated contacts, to exercise rendering, status badges, paging, sorting

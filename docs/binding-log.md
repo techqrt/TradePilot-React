@@ -1754,3 +1754,19 @@ Found by READING the scripts against today's screens. None of them was run or ch
 - Most older suites also depend on records in the main database (companies 14, 26, 27, #50), so they will not run on the sample database as they are.
 - Found in the app, not changed: `src/page-content/evidence-review.html` still says "Opportunity scoring (still sample data)".
 - **Fixed 2026-12-08:** the link now reads "Opportunity scoring", and check 19 of `evidence-review-ui-smoke.cjs` expects the live screen (removed from the table above). Checked on the sample database with a throwaway browser script: link text, it opens `/opportunity-scoring`, no "Demo data" badge, the queue table is there. The full suite was not run (it needs main-database records). Lint and build pass.
+
+### 2026-12-09: older suites run against the main database (read-only ones only)
+
+Eleven read-only suites were run as MANAGER and SALES against port 8000 (web server on 5176, own login limit respected). Result:
+
+| Suite | Before | Action | After |
+|---|---|---|---|
+| `companies-list-ui`, `followups-list-ui`, `evidence-review-ui` (incl. the fixed check 19), `company-detail-ui`, `score-real-ui` | 21/21, 44/44, 34/34, 20/20, 13/13 | none needed | still pass |
+| `company-creator-ui` | 26/33 | table now has ten columns (creator is column 8 and sortable) | 33/33 |
+| `research-list-ui` | 29/32 | search + two date boxes exist; empty text is "No runs match these filters."; the requested time cell has a "by <name>" line | 32/32 |
+| `followups-badge-ui` | 23/24 | the "128" Prospects badge is gone | 24/24 |
+| `contacts-list-ui` | stopped (the "Filter by" box is gone) | marked SUPERSEDED by `k21-ui-smoke.cjs` | n/a |
+| `company-score-ui` | 28/34, stopped | marked SUPERSEDED by `step7`/`step8-ui-smoke.cjs` | n/a |
+| `dashboard-ui` | 25/31 | marked SUPERSEDED by `step11-ui-smoke.cjs` | n/a |
+
+**Still not run, still expecting old behaviour** (they write data, so they only make sense on the sample database): `contacts-list-real`, `companies-list-real`, `contact-delete-ui` and `-curl`, `company-delete-ui`, `company-create-ui`, `company-edit-ui`, `followup-create-ui`, `followup-status-ui`, `profile-edit-ui`. The behaviour they check is covered by the step 1 to 11 and K2 suites on the sample database.

@@ -1,3 +1,5 @@
+// SUPERSEDED 2026-12-09: the screen this suite checked changed (see docs/binding-log.md, K2.5). It no longer passes and was not rewritten.
+// Use step11-ui-smoke.cjs (server figures, no sample panels) instead. Kept only as a record of what was checked before.
 // UI smoke test for the Dashboard (/dashboard): the server counts and newest companies, and the sample panels marked as samples.
 // READ-ONLY: it signs in as MANAGER and SALES and changes nothing. SIM = a labelled stand-in for the reads: UI logic only, NOT the
 // server. ADMIN is not used.

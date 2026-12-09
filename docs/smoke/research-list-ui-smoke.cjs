@@ -61,13 +61,14 @@ const readable = (value) => { const t = /^[A-Z][A-Z0-9_]*$/.test(value) ? value.
   check('1  REAL: the sidebar "AI Research" link opens the screen with one list request: newest first, 10 per page, no company, search or date, with a bearer token', new URL(page.url()).pathname === '/research' && log.lists.length === 1 && same(log.lists[0].params, FIRST) && /^Bearer /.test(log.lists[0].auth || ''), JSON.stringify(log.lists.map((l) => l.params)));
   const html = await page.locator('section.page').innerHTML(); const shown = await text(page, 'section.page');
   check('2  REAL: no "Demo data" badge and none of the sample content', !/Demo data/.test(shown) && !/Westfield|Run AI research|Sales Thesis|Supplier Map|AI research queued|<textarea/i.test(html));
-  check('2  REAL: it offers no search or date boxes (the server ignores them) and no button that starts a run', (await n(page, '#researchRuns input')) === 0 && (await page.locator('section.page button', { hasText: /start|run ai/i }).count()) === 0);
+  check('2  REAL: it offers a company search and two date boxes (step 1) and no button that starts a run', (await n(page, '#researchRuns input')) === 3 && (await page.locator('section.page button', { hasText: /start|run ai/i }).count()) === 0);
   const first = await list({});
   check('3  REAL: the total and the rows are the server\'s, in its order', (await text(page, '#researchRunTotal')) === first.totalCount.toLocaleString() && same(await ids(page), first.data.map((r) => r.runId)), `${first.totalCount}`);
   const wrong = [];
   for (const run of first.data) {
     const cells = await page.$$eval(`tr[data-run="${run.runId}"] td`, (l) => l.map((td) => td.innerText.trim()));
     cells[0] = cells[0].split('\n')[0]; // the Details button sits under the run number
+    cells[3] = cells[3].split('\n')[0]; // "by <name>" sits under the requested time (step 2)
     const link = await page.getAttribute(`tr[data-run="${run.runId}"] a`, 'href');
     const pct = (v) => (Number.isInteger(v) ? `${v}%` : 'Unknown');
     const want = [`#${run.runId}`, run.companyName, null, await when(page, run.createdAt), run.finishedAt ? await when(page, run.finishedAt) : cells[4], `${pct(run.identityConfidenceAtStart)} → ${pct(run.identityConfidenceAtEnd)}`, `${run.queriesUsed} of ${run.maxSourceQueries}`];
@@ -85,7 +86,7 @@ const readable = (value) => { const t = /^[A-Z][A-Z0-9_]*$/.test(value) ? value.
   for (const code of Object.keys(STATUS)) {
     log.lists.length = 0; await page.selectOption('#researchRunStatus', code); await settled(page);
     const want = await list({ status: code });
-    const ok = log.lists.length === 1 && same(sorted(log.lists[0].params), sorted({ ...FIRST, status: code })) && (await text(page, '#researchRunTotal')) === want.totalCount.toLocaleString() && (want.totalCount ? same(await ids(page), want.data.map((r) => r.runId)) : (await text(page, '#researchRunEmpty')) === 'No runs have that status.');
+    const ok = log.lists.length === 1 && same(sorted(log.lists[0].params), sorted({ ...FIRST, status: code })) && (await text(page, '#researchRunTotal')) === want.totalCount.toLocaleString() && (want.totalCount ? same(await ids(page), want.data.map((r) => r.runId)) : (await text(page, '#researchRunEmpty')) === 'No runs match these filters.');
     statuses.push([code, want.totalCount, ok, ok ? '' : JSON.stringify({ sent: log.lists.map((l) => l.params), total: await text(page, '#researchRunTotal'), rows: await ids(page), empty: await text(page, '#researchRunEmpty').catch(() => null) })]);
   }
   check('4  REAL: each status sends that filter and shows exactly its runs, or says none have it', statuses.every((s) => s[2]) && statuses.some((s) => s[1] > 0) && statuses.some((s) => s[1] === 0), statuses.map((s) => `${s[0]}:${s[1]}${s[2] ? '' : ` WRONG ${s[3]}`}`).join(' '));
