@@ -1858,3 +1858,10 @@ Not verified: the main database, ADMIN, phone width.
 New `src/api/criteria.js`, `src/format/criteria.js`, `CriteriaPanel.jsx`, `CriteriaForm.jsx`; picker in `ResearchStartConfirm.jsx`; run facts in `RunBody.jsx`. Curl 25/25 (create/defaults/duplicate name any case/validation/403/404/update/delete/list filters). UI `docs/smoke/criteria-ui-smoke.cjs` 20/20: form from the server's options, on-screen refusals send nothing, one request on a double click, only changed fields on edit, duplicate name beside the box, search and depth filter, Sales cannot change the manager's sets but can make and change their own, delete with a confirmation, the run picker sends `criteria_id` as a number (SIM stand-in 409: no run was started). Read-only look on the main database as the three roles: no error, no write.
 
 Not verified: a real run with a set (costs money), the main database's writes, ADMIN success on the sample, phone width.
+
+
+## 2026-12-09 Import note re-checked (`docs/frontend-changes-import.md`; sample database only)
+
+Already bound in Step 9. `step9-ui-smoke.cjs` 38/38 again; curl probe 7/7 (100 columns accepted, 101 refused, row imported, no research run created, second run 409). Upload help text now mentions the 100-column limit.
+
+Not verified: an import on the main database (paid research auto-start for created companies), progress display on a 1,000-row file.

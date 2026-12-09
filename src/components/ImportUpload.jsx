@@ -51,7 +51,7 @@ export default function ImportUpload({ onUploaded }) {
         <div className="empty-state">
           <i className="bi bi-cloud-arrow-up fs-2" />
           <h5 className="mt-3">Choose a CSV or XLSX file</h5>
-          <p>Up to 10 MB and {MAX_ROWS.toLocaleString()} rows. The first row must hold the column names. CSV files must be UTF-8; only the first sheet of an Excel file is read.</p>
+          <p>Up to 10 MB, {MAX_ROWS.toLocaleString()} rows and 100 columns. The first row must hold the column names. CSV files must be UTF-8; only the first sheet of an Excel file is read.</p>
           <input className="form-control mx-auto" style={{ maxWidth: '380px' }} type="file" id="importFile" accept=".csv,.xlsx" disabled={busy} onChange={choose} aria-label="File to import" />
           {problem && <div className="text-danger small mt-2" id="importFileProblem" role="alert">{problem}</div>}
           {fileMessage && <div className="text-danger small mt-2" id="importFileRefused" role="alert">{fileMessage}</div>}
