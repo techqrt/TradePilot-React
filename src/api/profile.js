@@ -6,7 +6,7 @@ import { shared } from './shared.js';
 //   dictionaryStatus, value, verificationStatus, confidence, lastVerifiedAt, hasConflict, conflictSetId, claimCount,
 //   hasRestrictedEvidence, openGaps: Gap[] }   Gap: { gapId, reason, description }
 //
-// One response holds every live dictionary field (146 on 2026-11-26), so there is no paging. A field nobody has researched
+// One response holds every live dictionary field (146 on 2026-11-26, 157 on 2026-12-09 after the 20 engagement facts left it; the count is never hard-coded), so there is no paging. A field nobody has researched
 // has value null and verificationStatus null (unknown). "Sales Owner" is the company owner's name. A value resting only
 // on RESTRICTED sources is withheld (hasRestrictedEvidence true, value null), for every role. company_id must be a positive
 // integer (400); a missing or deactivated company is a 404; every role can read.

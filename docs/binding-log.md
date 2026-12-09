@@ -1778,3 +1778,10 @@ Eleven read-only suites were run as MANAGER and SALES against port 8000 (web ser
 **Screens:** `format/action.js` (`closedByLabel`, `closedVerb`); follow-up detail shows "Finished by" / "Cancelled by" in the Schedule card (nothing while open, draft or in progress; "Unknown" when the server has no name; "User #n" if only the id); the contact history adds "finished by <name>" / "cancelled by <name>" to an action line, after "added by <creator>". The page updates at once after a status change (the answer carries the fields). No list column was added.
 
 **UI test (`docs/smoke/closedby-ui-smoke.cjs`, 10/10):** finished by manager, cancelled by Sales, open shows nothing, an older follow-up reads "Unknown", closing on screen shows the name without a reload, reopening removes it, the history lines, a logged activity. Lint and build pass. Not verified: ADMIN, the main database in the browser, a hostile name (the same text rendering as the other names).
+
+## 2026-12-09: L1 regression check (`docs/frontend-changes-l1.md`; read-only on the main database)
+
+- **Profile without the engagement facts:** `profile/get` answers 157 fields in 14 modules on both backends (main #50, sample #16); the 20 `internal.*` engagement keys are gone and the 11 sales fields stay. The app never listed or counted them (the earlier "derived fields are shown as empty" wording only existed in notes). Main database, as MANAGER and SALES, nothing written: `company-profile-ui` 39/39, `company-sections-ui` with `READ_ONLY=yes` 32/32, `company-brief-ui` 38/38 (the brief suite signs in as ADMIN too), plus the 45-screen browse earlier today.
+- **Key contacts:** ranked by buying role, then seniority, then influence, then name; seen on #14 (economic buyer, final approvers, procurement buyers VP before Director) and #26. Do-not-contact people are left out (#27 lists 1 of 5).
+- **Score text:** applies to new scores only; existing scores still carry raw keys (the card prints the server's text as it is). Nothing to change in the app.
+- **Not run:** `engagement-ui-smoke.cjs` (hard-coded to port 8000 and it creates companies). No app behaviour changed; one comment updated.
