@@ -1785,3 +1785,13 @@ Eleven read-only suites were run as MANAGER and SALES against port 8000 (web ser
 - **Key contacts:** ranked by buying role, then seniority, then influence, then name; seen on #14 (economic buyer, final approvers, procurement buyers VP before Director) and #26. Do-not-contact people are left out (#27 lists 1 of 5).
 - **Score text:** applies to new scores only; existing scores still carry raw keys (the card prints the server's text as it is). Nothing to change in the app.
 - **Not run:** `engagement-ui-smoke.cjs` (hard-coded to port 8000 and it creates companies). No app behaviour changed; one comment updated.
+
+## 2026-12-09: the header search box (`GET companies/search/get/`; backend note `docs/frontend-changes-search.md`)
+
+**Backend (curl, `search-curl.py` in the scratchpad, 29/29 on the sample database and 29/29 on the main database, GET only):** both groups always present with `totalCount` and `items`; default 5 rows a group, `limit` 1 to 10 (0 and 11 are 400); term under 2 characters after trimming, empty, missing, or 101 characters is 400; nothing found is 200 with empty groups; no token 401; Sales reads the same; letter case ignored; `%%`, `__`, quotes, markup, accented and Chinese text are safe (200, nothing matched); a contact is found by the start of its email and by job title; a Do-not-contact contact is found; company totals equal the Companies list for the same term.
+
+**Screen:** the header box asks from 2 characters, after 300 ms, one request per pause (typing a whole word sent one); up to five companies (name, domain, country) and five contacts (name, job title, company, email); "See all N companies/contacts" opens the list with the term already in its box (`/companies?search=`, `/contacts?search=`; the lists read it on arrival and again when reached anew); stale answers are dropped (aborted request plus a term check); server error = fixed message and "Try again"; closes on Escape (focus returns to the box without reopening it), outside click and any page change; Ctrl/Cmd+K focuses it; arrow keys move through results; names are text only.
+
+**UI test (`docs/smoke/search-ui-smoke.cjs`, sample database, 24/24)**: after one genuine flaw fixed (Escape closed the results and then the refocus reopened them). Main database, read-only, as ADMIN and SALES (writes blocked): "smoke" shows 5 of 13 companies and a contact, "See all 13 companies" opens the list with the term in its box, "tanshu" finds TanshuVaidik.
+
+Not verified: alias matches in the browser, ADMIN in the sample suite, phone width (box hidden under 768px, unchanged).

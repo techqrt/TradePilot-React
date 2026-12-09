@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import axios from 'axios';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { searchFromUrl } from '../api/search.js';
 import { fetchCompanies, restoreCompany } from '../api/companies.js';
 import ApiErrorAlert from './ApiErrorAlert.jsx';
 import { KIND_LABELS, UNKNOWN, confidenceLabel, contactCountLabel, creatorLabel, currentScoreLabel, dateLabel, kindLabel, market, ownerLabel } from '../format/company.js';
@@ -62,8 +63,11 @@ export default function CompaniesPanel() {
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   // Newest first by default: the server's own default order is alphabetical, which hides a company you just added
   // in the middle of the list or on a later page.
-  const [filters, setFilters] = useState({ search: '', country: '', kind: '', createdById: '', sortBy: 'createdAt', sortOrder: 'desc', page: 1, limit: 10 });
-  const [searchText, setSearchText] = useState('');
+  const urlSearch = searchFromUrl(location.search);
+  const [filters, setFilters] = useState({ search: urlSearch, country: '', kind: '', createdById: '', sortBy: 'createdAt', sortOrder: 'desc', page: 1, limit: 10 });
+  const [searchText, setSearchText] = useState(urlSearch);
+  // Reached again from the header search's "see all": show that term (the same term typed again after clearing the box too).
+  useEffect(() => { setSearchText(urlSearch); }, [location.key, urlSearch]);
   const [state, setState] = useState({ loading: true, error: null, result: null });
   const [reloadKey, setReloadKey] = useState(0);
 
