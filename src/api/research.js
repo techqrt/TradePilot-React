@@ -40,8 +40,10 @@ export async function fetchRun(runId, { signal } = {}) {
 // starts an AI research pass that runs in the background (poll fetchRun). Allowed: the company's creator, its sales owner, a MANAGER or
 // an ADMIN (403). 409 when the company already has an active run, when research cannot start (the message says why) or a daily limit is
 // reached. The reason (at most 1,000 characters) lets the run continue although the identity check is below 95.
-export async function startRun({ companyId, overrideReason = '' }) {
+// criteria_id (optional) = a saved set from research/criteria/: the run keeps its own copy. 404 when the set is gone.
+export async function startRun({ companyId, overrideReason = '', criteriaId = '' }) {
   const body = { company_id: Number(companyId) };
+  if (criteriaId) body.criteria_id = Number(criteriaId);
   if (overrideReason) body.identity_override_reason = overrideReason;
   const { data } = await api.post('research/run/create/', body);
   return data;

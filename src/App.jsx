@@ -33,6 +33,7 @@ import FollowupNewForm from './components/FollowupNewForm.jsx';
 import FollowupsBadge from './components/FollowupsBadge.jsx';
 import HeaderSearch from './components/HeaderSearch.jsx';
 import SourcesPanel, { SourcesOverview } from './components/SourcesPanel.jsx';
+import CriteriaPanel from './components/CriteriaPanel.jsx';
 import FollowupsPanel from './components/FollowupsPanel.jsx';
 import ContactNewForm from './components/ContactNewForm.jsx';
 import ContactsPanel from './components/ContactsPanel.jsx';
@@ -232,6 +233,7 @@ const pagePanels = {
   ],
   companies: [{ rootId: 'companiesRoot', Component: CompaniesPanel }],
   sources: [{ rootId: 'sourcesRoot', Component: SourcesPanel }],
+  'research-criteria': [{ rootId: 'criteriaRoot', Component: CriteriaPanel }],
   'source-enrichment': [{ rootId: 'sourceEnrichmentRoot', Component: SourcesOverview }],
   pipeline: [{ rootId: 'pipelineRoot', Component: PipelineBoard }],
   prospects: [{ rootId: 'prospectsRoot', Component: ProspectsPanel }],

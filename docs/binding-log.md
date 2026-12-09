@@ -1851,3 +1851,10 @@ Not verified: a real add, gap decision or reopen on main (permanent in effect), 
 New `src/api/stale.js`, `src/components/StaleNotice.jsx`; the five edit forms send the record's `updatedAt` unchanged and treat a 409 "changed since you loaded it" as stale (notice, typed text kept, Save disabled, reload then redo). Curl 30/30 (stale, current, millisecond-cut, text, no zone, null, id only, omitted). UI `docs/smoke/eua-ui-smoke.cjs` 26/26: a second writer changes the record after the page loaded it; one request on a double click; nothing saved; after reload the change saves with the new `updatedAt`; a duplicate-email 409 is not shown as stale.
 
 Not verified: the main database, ADMIN, phone width.
+
+
+## 2026-12-09 Saved research criteria (`research/criteria/*`, `criteria_id` on `research/run/create`; sample database only)
+
+New `src/api/criteria.js`, `src/format/criteria.js`, `CriteriaPanel.jsx`, `CriteriaForm.jsx`; picker in `ResearchStartConfirm.jsx`; run facts in `RunBody.jsx`. Curl 25/25 (create/defaults/duplicate name any case/validation/403/404/update/delete/list filters). UI `docs/smoke/criteria-ui-smoke.cjs` 20/20: form from the server's options, on-screen refusals send nothing, one request on a double click, only changed fields on edit, duplicate name beside the box, search and depth filter, Sales cannot change the manager's sets but can make and change their own, delete with a confirmation, the run picker sends `criteria_id` as a number (SIM stand-in 409: no run was started). Read-only look on the main database as the three roles: no error, no write.
+
+Not verified: a real run with a set (costs money), the main database's writes, ADMIN success on the sample, phone width.

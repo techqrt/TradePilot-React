@@ -63,3 +63,6 @@ export const canVerifyClaim = (user) => Boolean(user?.userId && (user.role === '
 export const canVerifyContact = (user) => Boolean(user?.userId && (user.role === 'ADMIN' || user.role === 'MANAGER'));
 
 export const canMergeCompanies = (user) => Boolean(user?.userId && (user.role === 'ADMIN' || user.role === 'MANAGER'));
+
+// research/criteria/update and delete: the creator, a MANAGER or an ADMIN (403 otherwise); everyone signed in reads and uses a set.
+export const canChangeCriteria = (user, set) => Boolean(user?.userId && set && (user.role === 'ADMIN' || user.role === 'MANAGER' || set.createdById === user.userId));

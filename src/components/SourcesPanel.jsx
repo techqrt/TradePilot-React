@@ -114,7 +114,7 @@ export default function SourcesPanel({ compact = false }) {
             </>
           )}
           <p className="small text-secondary mt-3 mb-0" id="sourceRunNote">
-            Choosing which sources a run uses is not available here yet. A run is started from a company&apos;s page (<Link to="/companies">Companies</Link>); the <Link to="/research">AI Research</Link> screen lists every run.
+            Which sources a run uses is chosen in a saved set on the <Link to="/research-criteria">Research Criteria</Link> screen, then picked when a run is started from a company&apos;s page (<Link to="/companies">Companies</Link>); the <Link to="/research">AI Research</Link> screen lists every run.
           </p>
         </>
       )}

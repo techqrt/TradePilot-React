@@ -42,6 +42,7 @@ export default function RunBody({ run }) {
           <dl className="mb-0">
             <Fact name="requested" label="Requested">{when(run.createdAt)}</Fact>
             <Fact name="requestedBy" label="Requested by">{personName(run.requestedByName, run.requestedById)}</Fact>
+            {run.criteriaName !== undefined && run.criteriaName !== null && <Fact name="criteria" label="Research choices">{run.criteriaName}{Array.isArray(run.criteriaQuestions) ? ` (${run.criteriaQuestions.length} questions, ${String(run.criteriaDepth || '').toLowerCase().replace('_', ' ')} depth)` : ''}</Fact>}
             <Fact name="started" label="Started">{when(run.startedAt)}</Fact>
             <Fact name="finished" label="Finished">{run.finishedAt ? when(run.finishedAt) : isActive(run) ? 'Not yet' : UNKNOWN}</Fact>
             <Fact name="identity" label="Identity confidence">{percent(run.identityConfidenceAtStart)} → {percent(run.identityConfidenceAtEnd)}</Fact>
