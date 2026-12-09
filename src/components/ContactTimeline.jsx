@@ -3,7 +3,7 @@ import axios from 'axios';
 import { Link } from 'react-router-dom';
 import { fetchContactTimeline } from '../api/timeline.js';
 import { useSession } from '../auth/session.js';
-import { ACTION_CHANNEL, ACTION_OUTCOME, ACTION_PRIORITY, ACTION_STATUS, ACTION_TYPE, STATUS_PILL, dateTimeLabel, humanizeOrigin, pick, pillOf } from '../format/action.js';
+import { ACTION_CHANNEL, ACTION_OUTCOME, ACTION_PRIORITY, ACTION_STATUS, ACTION_TYPE, STATUS_PILL, closedByLabel, closedVerb, dateTimeLabel, humanizeOrigin, pick, pillOf } from '../format/action.js';
 import { UNKNOWN } from '../format/company.js';
 import { NOTE_TYPE, SUGGESTION_PILL, SUGGESTION_STATE, TIMELINE_KINDS, changedAt, replyLabel } from '../format/timeline.js';
 import ApiErrorAlert from './ApiErrorAlert.jsx';
@@ -67,7 +67,7 @@ function ActionItem({ item }) {
           item.assignedToName && `Assigned to ${item.assignedToName}`,
         ])}
       </div>
-      <small>{joined([`${item.status === 'DONE' ? 'Finished' : 'Added'} ${when(item.occurredAt)}`, `${item.status === 'DONE' ? 'added by' : 'by'} ${item.actorName || UNKNOWN}`])}</small>
+      <small>{joined([`${item.status === 'DONE' ? 'Finished' : 'Added'} ${when(item.occurredAt)}`, `${item.status === 'DONE' ? 'added by' : 'by'} ${item.actorName || UNKNOWN}`, closedByLabel(item) !== null && `${closedVerb(item.status).toLowerCase()} by ${closedByLabel(item)}`])}</small>
     </>
   );
 }

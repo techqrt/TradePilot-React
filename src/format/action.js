@@ -18,6 +18,14 @@ export const DUE_FILTER = { overdue: 'Overdue', today: 'Due today', this_week: '
 export const STATUS_PILL = { DRAFT: 'pill-grey', OPEN: 'pill-blue', IN_PROGRESS: 'pill-yellow', DONE: 'pill-green', CANCELLED: 'pill-grey' };
 export const PRIORITY_PILL = { HIGH: 'pill-red', MEDIUM: 'pill-yellow', LOW: 'pill-grey' };
 
+// Who finished or cancelled a follow-up (closedById/closedByName). The server leaves both empty for follow-ups closed before it
+// recorded this, so a closed one with no name reads "Unknown" (never the creator or the assignee). null = not closed.
+export const closedByLabel = (action) => {
+  if (action.status !== 'DONE' && action.status !== 'CANCELLED') return null;
+  return action.closedByName || (Number.isInteger(action.closedById) ? `User #${action.closedById}` : UNKNOWN);
+};
+export const closedVerb = (status) => (status === 'DONE' ? 'Finished' : status === 'CANCELLED' ? 'Cancelled' : '');
+
 export const pick = (map, value) => (value && Object.hasOwn(map, value) ? map[value] : UNKNOWN);
 export const pillOf = (map, value) => (value && Object.hasOwn(map, value) ? map[value] : 'pill-grey');
 

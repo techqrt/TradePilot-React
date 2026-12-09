@@ -6,7 +6,7 @@ import { canChangeStatus } from '../auth/permissions.js';
 import { useSession } from '../auth/session.js';
 import {
   ACTION_CHANNEL, ACTION_OUTCOME, ACTION_PRIORITY, ACTION_SENTIMENT, ACTION_STATUS, ACTION_TYPE, PRIORITY_PILL, STATUS_PILL,
-  assigneeLabel, dateTimeLabel, humanizeOrigin, moneyLabel, pick, pillOf,
+  assigneeLabel, closedByLabel, closedVerb, dateTimeLabel, humanizeOrigin, moneyLabel, pick, pillOf,
 } from '../format/action.js';
 import { UNKNOWN, dateLabel } from '../format/company.js';
 import ApiErrorAlert from './ApiErrorAlert.jsx';
@@ -150,6 +150,7 @@ export default function FollowupDetail() {
             <div className="detail-list">
               <Detail label="Due">{due || 'No due date'}</Detail>
               <Detail label="Completed">{done || (a.status === 'DONE' ? UNKNOWN : 'Not done')}</Detail>
+              {closedByLabel(a) !== null && <Detail label={`${closedVerb(a.status)} by`}>{closedByLabel(a)}</Detail>}
               <Detail label="Assigned to">{assigneeLabel(a)}</Detail>
               <Detail label="Priority">{pick(ACTION_PRIORITY, a.priority)}</Detail>
             </div>
