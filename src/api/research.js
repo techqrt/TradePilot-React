@@ -90,3 +90,12 @@ export async function fetchCoverage(companyId) {
 }
 
 export const loadCoverage = (companyId) => shared(`coverage:${companyId}`, () => fetchCoverage(companyId));
+
+// PUT research/gap/close/ { gap_id, status (RESOLVED | WONT_RESOLVE | OPEN), note } -> the gap, now with decidedById, decidedByName, decidedAt and
+// decisionNote (empty while research itself closed it). Company creator, sales owner, MANAGER, ADMIN (403 otherwise). note is required (1 to 5,000).
+// 409: the gap already has that status, or reopening while an open gap for the same field and reason exists. Research never raises a WONT_RESOLVE gap
+// again. After a reopen the last decider and note stay on the row. The address with no body is a 400. Closing does not give the field a value.
+export async function closeGap({ gapId, status, note }) {
+  const { data } = await api.put('research/gap/close/', { gap_id: gapId, status, note });
+  return data;
+}

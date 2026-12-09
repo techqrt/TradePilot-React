@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { announceClaimVerified, loadClaims, loadConflicts } from '../api/evidence.js';
+import { useMayEditCompany } from '../auth/useMayEditCompany.js';
 import { canVerifyClaim } from '../auth/permissions.js';
 import { useSession } from '../auth/session.js';
 import { canOfferConfirm } from '../format/claimVerify.js';
@@ -13,6 +14,7 @@ import { readable } from '../format/research.js';
 import { useCompanyId, useCompanySection } from '../hooks/useCompanySection.js';
 import { ClaimSource, ClaimValue } from './ClaimParts.jsx';
 import ClaimVerifyForm from './ClaimVerifyForm.jsx';
+import EvidenceAddForm from './EvidenceAddForm.jsx';
 import CompanyConflicts from './CompanyConflicts.jsx';
 import LongText from './LongText.jsx';
 import SectionState from './SectionState.jsx';
@@ -63,6 +65,8 @@ export default function CompanyEvidenceCard() {
   const { user } = useSession();
   const [confirming, setConfirming] = useState({ id, claimId: null });
   const [confirmed, setConfirmed] = useState(null);
+  const [adding, setAdding] = useState({ id, open: false, added: null });
+  const mayAdd = useMayEditCompany(id) === 'yes';
   const [view, setView] = useState({ id, ...FIRST });
   const { field, source, replaced, page } = view.id === id ? view : FIRST;
   const change = (patch) => setView({ id, field, source, replaced, page: 1, ...patch });
@@ -75,11 +79,13 @@ export default function CompanyEvidenceCard() {
 
   if (!id) return null;
   const openClaim = confirming.id === id ? confirming.claimId : null;
+  const addState = adding.id === id ? adding : { id, open: false, added: null };
+  const closeAdd = () => setAdding({ id, open: false, added: addState.added });
   const may = canVerifyClaim(user);
   const confirmOf = (claim) => {
     if (!may || !canOfferConfirm(claim)) return null;
     return {
-      open: openClaim === claim.claimId, held: openClaim !== null,
+      open: openClaim === claim.claimId, held: openClaim !== null || addState.open,
       start: () => { setConfirmed(null); setConfirming({ id, claimId: claim.claimId }); },
       close: () => setConfirming({ id, claimId: null }),
       reload: () => { setConfirming({ id, claimId: null }); announceClaimVerified(); },
@@ -100,6 +106,14 @@ export default function CompanyEvidenceCard() {
       <div className="panel-title">Evidence, confidence &amp; compliance</div>
       <p className="text-secondary small mb-0">Where each profile value came from. Evidence from restricted sources is not listed.</p>
       {pathname === '/company' && all && <Link className="small d-inline-block mt-1" id="evidenceReviewLink" to={`/evidence-review?id=${id}`}>Open the evidence review</Link>}
+      {mayAdd && all && (
+        <div className="mt-2">
+          {!addState.open && <button type="button" className="btn btn-sm btn-outline-brand" id="evidenceAddButton" disabled={openClaim !== null} onClick={() => { setConfirmed(null); setAdding({ id, open: true, added: null }); }}>Add a value</button>}
+          {addState.open && profile.data && <EvidenceAddForm companyId={id} profile={profile.data} onCancel={closeAdd} onReload={() => { closeAdd(); announceClaimVerified(); }} onDone={(made, info) => { setAdding({ id, open: false, added: { ...made, opensConflict: info.opensConflict } }); announceClaimVerified(); }} />}
+          {addState.open && !profile.data && <p className="small text-secondary mb-0">Loading the fields…</p>}
+        </div>
+      )}
+      {addState.added && <div className="alert alert-success small mt-2 mb-0" role="status" id="evidenceAdded">Added: {addState.added.fieldLabel || addState.added.fieldKey} (entry #{addState.added.claimId}), recorded as yours and not yet verified.{addState.added.opensConflict ? ' If it differs from what research found, the field is now in conflict until a manager decides.' : ''}</div>}
       <SectionState data={all} error={claims.error} retry={claims.retry} loading="Loading evidence…" />
       {confirmed && confirmed.companyId === Number(id) && <div className="alert alert-success small mt-2 mb-0" role="status" id="claimConfirmed">Confirmed: {confirmed.fieldLabel || confirmed.fieldKey} is now verified (entry #{confirmed.claimId}).</div>}
       {all && all.length === 0 && <p className="small text-secondary mt-3 mb-0" id="evidenceEmpty">No evidence has been recorded for this company.</p>}

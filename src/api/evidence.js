@@ -40,6 +40,27 @@ export async function verifyClaim({ claimId, note }) {
   return data;
 }
 
+// POST evidence/claim/create/ { company_id, field_key, value, note? } -> 201 with the new claim (USER_PROVIDED, source USER_ENTRY, entered by the
+// person; status and confidence in the body are ignored, so they are never sent). On a single-value field a value that disagrees with research
+// OPENS A CONFLICT (the profile then shows no value until a manager decides), on a list field the items are added (removing one is not possible),
+// and the field's research gaps are NOT closed. Company creator, sales owner, MANAGER, ADMIN (403 otherwise). 409: a sales field (use
+// profile/field/update/), a computed or system field, or a value naming an erased person; 404 unknown field or company; 400 wrong type for the field,
+// empty text, text over 255, note over 5,000 characters. A blank note is accepted. Parameters in the address with no body are a 400.
+export async function addEvidence({ companyId, fieldKey, value, note }) {
+  const body = { company_id: Number(companyId), field_key: fieldKey, value }; // the page holds the id as text
+  if (note) body.note = note;
+  const { data } = await api.post('evidence/claim/create/', body);
+  return data;
+}
+
+// PUT evidence/conflict/reopen/ { conflict_id, note } -> the conflict, status OPEN, with earlierDecisions (outcome, selectedClaimId, resolutionNote,
+// resolvedById, resolvedAt, reopenedById, reopenNote, reopenedAt; left out when values= is used). MANAGER or ADMIN (Sales 403). 409: still open, a
+// newer conflict exists for the field, or the evidence no longer disagrees. note is required (1 to 5,000). The address with no body is a 400.
+export async function reopenConflict({ conflictId, note }) {
+  const { data } = await api.put('evidence/conflict/reopen/', { conflict_id: conflictId, note });
+  return data;
+}
+
 // A value typed or emptied in the profile adds a claim, so the evidence sections read again.
 export const EVIDENCE_CHANGED = 'tp:evidence-changed';
 export const announceEvidenceChanged = () => { forgetShared(); window.dispatchEvent(new Event(EVIDENCE_CHANGED)); };
@@ -50,3 +71,6 @@ export const announceConflictDecided = () => { announceEvidenceChanged(); window
 
 // A confirmed claim changes the profile's status for the field as well as the evidence list.
 export const announceClaimVerified = announceConflictDecided;
+
+// A gap that is closed or reopened changes the profile's open gaps and the brief's counts as well.
+export const announceGapDecided = announceConflictDecided;
