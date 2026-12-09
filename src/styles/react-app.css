@@ -150,3 +150,9 @@ body { font-size: 1rem; }
 .header-search-name { font-weight: 600; font-size: .88rem; }
 .header-search-item:hover, .header-search-item:focus, .header-search-all:hover, .header-search-all:focus { background: #f1f3f5; outline: 0; }
 .header-search-all { font-size: .8rem; color: var(--brand, #0d6efd); }
+
+/* Sources screens (components/SourcesPanel.jsx) */
+.source-facts { margin: 0 0 14px; display: grid; gap: 4px; }
+.source-facts > div { display: flex; justify-content: space-between; gap: 12px; }
+.source-facts dt { font-weight: 600; color: #536677; }
+.source-facts dd { margin: 0; text-align: right; overflow-wrap: anywhere; }

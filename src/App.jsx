@@ -32,6 +32,7 @@ import FollowupDetail from './components/FollowupDetail.jsx';
 import FollowupNewForm from './components/FollowupNewForm.jsx';
 import FollowupsBadge from './components/FollowupsBadge.jsx';
 import HeaderSearch from './components/HeaderSearch.jsx';
+import SourcesPanel, { SourcesOverview } from './components/SourcesPanel.jsx';
 import FollowupsPanel from './components/FollowupsPanel.jsx';
 import ContactNewForm from './components/ContactNewForm.jsx';
 import ContactsPanel from './components/ContactsPanel.jsx';
@@ -230,6 +231,8 @@ const pagePanels = {
     { rootId: 'manageUsersRoot', Component: UserManagementCard },
   ],
   companies: [{ rootId: 'companiesRoot', Component: CompaniesPanel }],
+  sources: [{ rootId: 'sourcesRoot', Component: SourcesPanel }],
+  'source-enrichment': [{ rootId: 'sourceEnrichmentRoot', Component: SourcesOverview }],
   pipeline: [{ rootId: 'pipelineRoot', Component: PipelineBoard }],
   prospects: [{ rootId: 'prospectsRoot', Component: ProspectsPanel }],
   'tanshu-setup': [{ rootId: 'tanshuSetupRoot', Component: TanshuSetupPanel }],
