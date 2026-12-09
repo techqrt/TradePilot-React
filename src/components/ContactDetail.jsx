@@ -168,6 +168,7 @@ export default function ContactDetail() {
         <ContactEditForm
           contact={contact}
           onCancel={() => setEditing(false)}
+          onReload={() => setReloadKey((key) => key + 1)}
           onSaved={(saved) => { setVerifyNote(contact.verificationStatus === 'VERIFIED' && saved.verificationStatus !== 'VERIFIED' ? 'The email or phone changed, so the verification was removed. Verify again once the company\'s evidence names the new one.' : ''); setState({ loading: false, error: null, contact: saved }); setEditing(false); setUpdated(true); }}
         />
       )}

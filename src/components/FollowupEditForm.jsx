@@ -3,6 +3,7 @@ import axios from 'axios';
 import { useForm } from 'react-hook-form';
 import { yupResolver } from '@hookform/resolvers/yup';
 import { updateAction } from '../api/actions.js';
+import { isStale, withExpected } from '../api/stale.js';
 import { fetchContacts } from '../api/contacts.js';
 import { useSession } from '../auth/session.js';
 import UserOptions from './UserOptions.jsx';
@@ -11,15 +12,17 @@ import { ACTION_CHANNEL, ACTION_OUTCOME, ACTION_PRIORITY, ACTION_STATUS, ACTION_
 import { SENTIMENT } from '../format/actionForm.js';
 import { EDIT_SERVER_FIELDS, changesOf, editSchema, needsDue, valuesOf } from '../format/actionEdit.js';
 import ApiErrorAlert from './ApiErrorAlert.jsx';
+import StaleNotice from './StaleNotice.jsx';
 import { Field } from './CompanyFormParts.jsx';
 
 const options = (map) => Object.entries(map).map(([value, label]) => <option key={value} value={value}>{label}</option>);
 
 // Edit follow-up, bound to PUT notes-actions/action/update/. The status changes only through "Change status" and the company cannot change.
-export default function FollowupEditForm({ action, onSaved, onCancel }) {
+export default function FollowupEditForm({ action, onSaved, onCancel, onReload }) {
   const { user } = useSession();
   const users = useUsers();
   const [formError, setFormError] = useState(null);
+  const [stale, setStale] = useState(false);
   const [contacts, setContacts] = useState({ loading: true, error: null, rows: [] });
   const { register, handleSubmit, setError, watch, formState: { errors, isSubmitting } } = useForm({ resolver: yupResolver(editSchema(action.status)), defaultValues: valuesOf(action) });
   const values = watch();
@@ -54,8 +57,9 @@ export default function FollowupEditForm({ action, onSaved, onCancel }) {
     const changes = changesOf(submitted, action, user.userId);
     if (Object.keys(changes).length === 0) return;
     try {
-      onSaved(await updateAction({ action_id: action.actionId, ...changes }));
+      onSaved(await updateAction(withExpected({ action_id: action.actionId, ...changes }, action)));
     } catch (error) {
+      if (isStale(error)) { setStale(true); return; }
       const shown = Object.entries(error.fieldErrors || {}).filter(([field]) => EDIT_SERVER_FIELDS[field]);
       shown.forEach(([field, messages]) => setError(EDIT_SERVER_FIELDS[field], { type: 'server', message: messages.join(' ') }));
       // An error on a field that is not on screen would be invisible, so then the server's text goes into the form itself.
@@ -154,10 +158,11 @@ export default function FollowupEditForm({ action, onSaved, onCancel }) {
       )}
       {leavingQuotation && <div className="alert alert-warning small mt-3" role="note" id="followupEditQuoteWarning">A quotation belongs only to the type "Send quotation", so changing the type removes the stored quotation.</div>}
 
+      {stale && <StaleNotice onReload={onReload} />}
       <ApiErrorAlert error={formError} />
       <div className="form-actions">
         <button type="button" className="btn btn-light" onClick={onCancel} disabled={isSubmitting}>Cancel</button>
-        <button className="btn btn-brand text-white" type="submit" disabled={isSubmitting || blocked || !changed} title={changed ? undefined : 'Nothing has been changed yet'}>{isSubmitting ? 'Saving…' : 'Save changes'}</button>
+        <button className="btn btn-brand text-white" type="submit" disabled={isSubmitting || blocked || !changed || stale} title={changed ? undefined : 'Nothing has been changed yet'}>{isSubmitting ? 'Saving…' : 'Save changes'}</button>
       </div>
     </form>
   );

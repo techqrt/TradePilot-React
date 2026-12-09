@@ -133,6 +133,7 @@ export default function FollowupDetail() {
         <FollowupEditForm
           action={a}
           onCancel={() => setEditing(false)}
+          onReload={() => setReloadKey((key) => key + 1)}
           onSaved={(saved) => { setState({ loading: false, error: null, action: saved }); setEditing(false); setUpdated(true); announceFollowupsChanged(); }}
         />
       )}
@@ -140,6 +141,7 @@ export default function FollowupDetail() {
         <FollowupStatusForm
           action={a}
           onCancel={() => setChanging(false)}
+          onReload={() => setReloadKey((key) => key + 1)}
           onSaved={(saved) => { setState({ loading: false, error: null, action: saved }); setChanging(false); setChanged(true); announceFollowupsChanged(); }}
         />
       )}

@@ -157,6 +157,7 @@ export default function CompanyHeader() {
         <CompanyEditForm
           company={company}
           onCancel={() => setEditing(false)}
+          onReload={() => setReloadKey((key) => key + 1)}
           onSaved={(saved) => { setState({ loading: false, error: null, company: saved }); setEditing(false); setUpdated(true); announceCompanyChanged(); }}
         />
       )}

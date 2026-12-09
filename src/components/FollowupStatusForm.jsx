@@ -2,23 +2,26 @@ import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { yupResolver } from '@hookform/resolvers/yup';
 import { updateActionStatus } from '../api/actions.js';
+import { isStale, withExpected } from '../api/stale.js';
 import { fetchContact } from '../api/contacts.js';
 import { useSession } from '../auth/session.js';
 import { ACTION_OUTCOME, ACTION_STATUS, pick } from '../format/action.js';
 import { SENTIMENT } from '../format/actionForm.js';
 import { MOVE_LABEL, STATUS_SERVER_FIELDS, TRANSITIONS, isReopen, statusBody, statusSchema, toLocalInput } from '../format/actionStatus.js';
 import ApiErrorAlert from './ApiErrorAlert.jsx';
+import StaleNotice from './StaleNotice.jsx';
 import { Field } from './CompanyFormParts.jsx';
 import UserOptions from './UserOptions.jsx';
 import useUsers from '../hooks/useUsers.js';
 
 // Change status, bound to PUT notes-actions/action/update_status/. Offers only the moves the server allows from the current status.
 // Shown on the follow-up detail in place of the cards; the server's answer replaces the follow-up on the page.
-export default function FollowupStatusForm({ action, onSaved, onCancel }) {
+export default function FollowupStatusForm({ action, onSaved, onCancel, onReload }) {
   const { user } = useSession();
   const users = useUsers();
   const moves = TRANSITIONS[action.status] || [];
   const [formError, setFormError] = useState(null);
+  const [stale, setStale] = useState(false);
   const [contactDnc, setContactDnc] = useState(false);
   const [contactGone, setContactGone] = useState(false);
   const { register, handleSubmit, setError, watch, formState: { errors, isSubmitting } } = useForm({
@@ -46,8 +49,9 @@ export default function FollowupStatusForm({ action, onSaved, onCancel }) {
     setFormError(null);
     if (blocked) return;
     try {
-      onSaved(await updateActionStatus(statusBody(values, action, user.userId)));
+      onSaved(await updateActionStatus(withExpected(statusBody(values, action, user.userId), action)));
     } catch (error) {
+      if (isStale(error)) { setStale(true); return; }
       const shown = Object.entries(error.fieldErrors || {}).filter(([field]) => STATUS_SERVER_FIELDS[field]);
       shown.forEach(([field, messages]) => setError(STATUS_SERVER_FIELDS[field], { type: 'server', message: messages.join(' ') }));
       // An error on a field that is not on screen for this move would be invisible, so then the server's text goes into the form itself.
@@ -129,10 +133,11 @@ export default function FollowupStatusForm({ action, onSaved, onCancel }) {
         </Field>
       )}
 
+      {stale && <StaleNotice onReload={onReload} />}
       <ApiErrorAlert error={formError} />
       <div className="form-actions">
         <button type="button" className="btn btn-light" onClick={onCancel} disabled={isSubmitting}>Cancel</button>
-        <button className="btn btn-brand text-white" type="submit" disabled={isSubmitting || blocked || !moves.length || !target}>{isSubmitting ? 'Saving…' : 'Save status'}</button>
+        <button className="btn btn-brand text-white" type="submit" disabled={isSubmitting || blocked || !moves.length || !target || stale}>{isSubmitting ? 'Saving…' : 'Save status'}</button>
       </div>
     </form>
   );

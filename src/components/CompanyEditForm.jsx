@@ -3,10 +3,12 @@ import { useForm } from 'react-hook-form';
 import { yupResolver } from '@hookform/resolvers/yup';
 import * as yup from 'yup';
 import { updateCompany } from '../api/companies.js';
+import { isStale, withExpected } from '../api/stale.js';
 import { useSession } from '../auth/session.js';
 import { KIND_LABELS, ownerLabel } from '../format/company.js';
 import { SERVER_FIELDS, changesOf, rules } from '../format/companyForm.js';
 import ApiErrorAlert from './ApiErrorAlert.jsx';
+import StaleNotice from './StaleNotice.jsx';
 import { CompanyFields, Field } from './CompanyFormParts.jsx';
 import UserOptions from './UserOptions.jsx';
 import useUsers from '../hooks/useUsers.js';
@@ -18,10 +20,11 @@ const schema = yup.object({
 });
 
 // Edit company, bound to PUT companies/company/update/. Shown inside the company page in place of the facts.
-export default function CompanyEditForm({ company, onSaved, onCancel }) {
+export default function CompanyEditForm({ company, onSaved, onCancel, onReload }) {
   const { user } = useSession();
   const users = useUsers();
   const [formError, setFormError] = useState(null);
+  const [stale, setStale] = useState(false);
   const { register, handleSubmit, setError, watch, formState: { errors, isSubmitting } } = useForm({
     resolver: yupResolver(schema),
     defaultValues: {
@@ -41,8 +44,9 @@ export default function CompanyEditForm({ company, onSaved, onCancel }) {
     const changes = changesOf(submitted, company, user);
     if (Object.keys(changes).length === 0) return;
     try {
-      onSaved(await updateCompany({ company_id: company.companyId, ...changes }));
+      onSaved(await updateCompany(withExpected({ company_id: company.companyId, ...changes }, company)));
     } catch (error) {
+      if (isStale(error)) { setStale(true); return; }
       const shown = Object.entries(error.fieldErrors || {}).filter(([field]) => SERVER_FIELDS[field]);
       shown.forEach(([field, messages]) => setError(SERVER_FIELDS[field], { type: 'server', message: messages.join(' ') }));
       if (shown.length === 0) setFormError(error);
@@ -64,10 +68,11 @@ export default function CompanyEditForm({ company, onSaved, onCancel }) {
           </Field>
         )}
       />
+      {stale && <StaleNotice onReload={onReload} />}
       <ApiErrorAlert error={formError} />
       <div className="form-actions">
         <button type="button" className="btn btn-light" onClick={onCancel} disabled={isSubmitting}>Cancel</button>
-        <button className="btn btn-brand text-white" type="submit" disabled={isSubmitting || !changed} title={changed ? undefined : 'Nothing has been changed yet'}>
+        <button className="btn btn-brand text-white" type="submit" disabled={isSubmitting || !changed || stale} title={changed ? undefined : 'Nothing has been changed yet'}>
           {isSubmitting ? 'Saving…' : 'Save changes'}
         </button>
       </div>
