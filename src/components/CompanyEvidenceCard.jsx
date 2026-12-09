@@ -1,6 +1,9 @@
 import { useMemo, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { loadClaims, loadConflicts } from '../api/evidence.js';
+import { announceClaimVerified, loadClaims, loadConflicts } from '../api/evidence.js';
+import { canVerifyClaim } from '../auth/permissions.js';
+import { useSession } from '../auth/session.js';
+import { canOfferConfirm } from '../format/claimVerify.js';
 import { loadProfile } from '../api/profile.js';
 import { UNKNOWN, confidenceLabel, dateLabel } from '../format/company.js';
 import { SOURCE_TYPE, isReplaced, pagesUsed } from '../format/evidence.js';
@@ -9,6 +12,7 @@ import { dayLabel } from '../format/profile.js';
 import { readable } from '../format/research.js';
 import { useCompanyId, useCompanySection } from '../hooks/useCompanySection.js';
 import { ClaimSource, ClaimValue } from './ClaimParts.jsx';
+import ClaimVerifyForm from './ClaimVerifyForm.jsx';
 import CompanyConflicts from './CompanyConflicts.jsx';
 import LongText from './LongText.jsx';
 import SectionState from './SectionState.jsx';
@@ -17,7 +21,7 @@ import StatusBadge from './StatusBadge.jsx';
 const PAGE = 8;
 const FIRST = { field: '', source: '', replaced: false, page: 1 };
 
-function Claim({ claim, openConflict, chosen }) {
+function Claim({ claim, openConflict, chosen, confirm }) {
   const facts = [
     claim.sourcePublisher, Object.hasOwn(SOURCE_TYPE, claim.sourceType) ? SOURCE_TYPE[claim.sourceType] : UNKNOWN,
     claim.retrievedAt && `Read ${dateLabel(claim.retrievedAt)}`, claim.sourceDate && `Published ${dayLabel(claim.sourceDate)}`,
@@ -41,6 +45,9 @@ function Claim({ claim, openConflict, chosen }) {
       <ClaimSource claim={claim} />
       <small>{facts.join(' · ')}</small>
       <small>{origin.join(' · ')}</small>
+      {confirm && (confirm.open
+        ? <ClaimVerifyForm claim={claim} onDone={confirm.done} onCancel={confirm.close} onReload={confirm.reload} />
+        : <div><button type="button" className="btn btn-sm btn-outline-brand mt-1 claim-confirm" disabled={confirm.held} onClick={confirm.start}>Confirm this value</button></div>)}
     </li>
   );
 }
@@ -53,6 +60,9 @@ export default function CompanyEvidenceCard() {
   const claims = useCompanySection(id, loadClaims);
   const profile = useCompanySection(id, loadProfile);
   const conflicts = useCompanySection(id, loadConflicts);
+  const { user } = useSession();
+  const [confirming, setConfirming] = useState({ id, claimId: null });
+  const [confirmed, setConfirmed] = useState(null);
   const [view, setView] = useState({ id, ...FIRST });
   const { field, source, replaced, page } = view.id === id ? view : FIRST;
   const change = (patch) => setView({ id, field, source, replaced, page: 1, ...patch });
@@ -64,6 +74,18 @@ export default function CompanyEvidenceCard() {
   const types = useMemo(() => [...new Set((all || []).map((claim) => claim.sourceType))], [all]);
 
   if (!id) return null;
+  const openClaim = confirming.id === id ? confirming.claimId : null;
+  const may = canVerifyClaim(user);
+  const confirmOf = (claim) => {
+    if (!may || !canOfferConfirm(claim)) return null;
+    return {
+      open: openClaim === claim.claimId, held: openClaim !== null,
+      start: () => { setConfirmed(null); setConfirming({ id, claimId: claim.claimId }); },
+      close: () => setConfirming({ id, claimId: null }),
+      reload: () => { setConfirming({ id, claimId: null }); announceClaimVerified(); },
+      done: (made) => { setConfirming({ id, claimId: null }); setConfirmed(made); announceClaimVerified(); },
+    };
+  };
 
   const shown = (all || [])
     .filter((claim) => (replaced || !isReplaced(claim)) && (!field || claim.fieldKey === field) && (!source || claim.sourceType === source))
@@ -79,6 +101,7 @@ export default function CompanyEvidenceCard() {
       <p className="text-secondary small mb-0">Where each profile value came from. Evidence from restricted sources is not listed.</p>
       {pathname === '/company' && all && <Link className="small d-inline-block mt-1" id="evidenceReviewLink" to={`/evidence-review?id=${id}`}>Open the evidence review</Link>}
       <SectionState data={all} error={claims.error} retry={claims.retry} loading="Loading evidence…" />
+      {confirmed && confirmed.companyId === Number(id) && <div className="alert alert-success small mt-2 mb-0" role="status" id="claimConfirmed">Confirmed: {confirmed.fieldLabel || confirmed.fieldKey} is now verified (entry #{confirmed.claimId}).</div>}
       {all && all.length === 0 && <p className="small text-secondary mt-3 mb-0" id="evidenceEmpty">No evidence has been recorded for this company.</p>}
       {all && all.length > 0 && (
         <>
@@ -105,7 +128,7 @@ export default function CompanyEvidenceCard() {
             </div>
           </div>
           {rows.length === 0 && <p className="small text-secondary mb-0" id="evidenceNoMatch">No evidence matches.</p>}
-          <ul className="list-unstyled mb-0" id="evidenceList">{rows.map((claim) => <Claim key={claim.claimId} claim={claim} openConflict={Boolean(fields.get(claim.fieldKey)?.hasConflict)} chosen={chosen.has(claim.claimId)} />)}</ul>
+          <ul className="list-unstyled mb-0" id="evidenceList">{rows.map((claim) => <Claim key={claim.claimId} claim={claim} openConflict={Boolean(fields.get(claim.fieldKey)?.hasConflict)} confirm={confirmOf(claim)} chosen={chosen.has(claim.claimId)} />)}</ul>
           {rows.length > 0 && (
             <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 pt-3 small">
               <span className="text-secondary" id="evidenceRange">Showing {(current - 1) * PAGE + 1}–{(current - 1) * PAGE + rows.length} of {shown.length.toLocaleString()}</span>

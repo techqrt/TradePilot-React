@@ -56,4 +56,7 @@ export const canChangeStatus = (user, action) => Boolean(user?.userId && action
 export const canResolveConflict = (user) => Boolean(user?.userId && (user.role === 'ADMIN' || user.role === 'MANAGER'));
 
 // companies/company/merge_preview and merge are for a MANAGER or an ADMIN only. Only decides whether to show the merge section.
+// Confirming a researched claim (evidence/claim/verify/): MANAGER or ADMIN; SALES gets a 403.
+export const canVerifyClaim = (user) => Boolean(user?.userId && (user.role === 'ADMIN' || user.role === 'MANAGER'));
+
 export const canMergeCompanies = (user) => Boolean(user?.userId && (user.role === 'ADMIN' || user.role === 'MANAGER'));
