@@ -1747,10 +1747,10 @@ Found by READING the scripts against today's screens. None of them was run or ch
 | `followups-badge-ui-smoke.cjs` | Prospects badge "128" | step 5 |
 | `profile-edit-ui-smoke.cjs` | stage typed as free text ("Sample sent") | step 5 |
 | `company-score-ui-smoke.cjs` | card reads `score/get_all`, shows the number of scores | step 7 |
-| `evidence-review-ui-smoke.cjs` (check 19) | scoring screen badged "Demo data" | step 7 |
 | `dashboard-ui-smoke.cjs` | seven sample panels | step 11 |
 
 - No old expectation found by reading (not run): `companies-list-ui`, `followups-list-ui`, `followup-edit-ui`, `profile-clear-ui`, `company-detail-ui`, `score-real-ui`, `timeline-ui`, `note-*-ui`. Earlier notes named some of these as stale; treat both claims as unverified until run. `score-real-ui` compares with the LATEST score, which differs from the current one once a manual score exists.
 - Curl scripts mostly print and do not assert; where they "observe" old behaviour (probability 101, research search ignored) the output now differs.
 - Most older suites also depend on records in the main database (companies 14, 26, 27, #50), so they will not run on the sample database as they are.
 - Found in the app, not changed: `src/page-content/evidence-review.html` still says "Opportunity scoring (still sample data)".
+- **Fixed 2026-12-08:** the link now reads "Opportunity scoring", and check 19 of `evidence-review-ui-smoke.cjs` expects the live screen (removed from the table above). Checked on the sample database with a throwaway browser script: link text, it opens `/opportunity-scoring`, no "Demo data" badge, the queue table is there. The full suite was not run (it needs main-database records). Lint and build pass.

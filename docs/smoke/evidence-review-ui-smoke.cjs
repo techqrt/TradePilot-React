@@ -124,7 +124,7 @@ const newest = (rows) => [...rows].sort((a, b) => b.claimId - a.claimId).map((c)
   await go(page, '/workflow'); await page.click('a[href="evidence-review.html"]'); await page.waitForSelector('#reviewChooser');
   check('18 REAL: the workflow step opens this screen', new URL(page.url()).pathname === '/evidence-review');
   await page.click('a[href="opportunity-scoring.html"]'); await page.waitForTimeout(700);
-  check('19 REAL: the scoring link says it is sample data, and that screen is badged so', new URL(page.url()).pathname === '/opportunity-scoring' && /Demo data/.test(await pageText(page)));
+  check('19 REAL: the scoring link opens the live scoring screen, with no "Demo data" badge', new URL(page.url()).pathname === '/opportunity-scoring' && !/Demo data/.test(await pageText(page)));
 
   // ================= SIM =================
   const ok = (body) => ({ status: 200, contentType: 'application/json', body: JSON.stringify({ status: true, message: 'ok', data: body }) });
