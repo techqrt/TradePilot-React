@@ -3,7 +3,7 @@ import axios from 'axios';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { fetchCompany } from '../api/companies.js';
 import { fetchContact } from '../api/contacts.js';
-import { canDeleteContact, canEditContact } from '../auth/permissions.js';
+import { canDeleteContact, canEditContact, canVerifyContact } from '../auth/permissions.js';
 import { useSession } from '../auth/session.js';
 import { UNKNOWN, confidenceLabel, dateLabel, initials, personName } from '../format/company.js';
 import { BUYING_ROLE, CHANNEL, DEPARTMENT, INFLUENCE, SENIORITY, humanize, label, safeUrl } from '../format/contact.js';
@@ -13,6 +13,7 @@ import ContactEditForm from './ContactEditForm.jsx';
 import ContactTimeline from './ContactTimeline.jsx';
 import { EmailLink, LinkedInLink } from './ContactFields.jsx';
 import LoadingState from './LoadingState.jsx';
+import ContactVerifyConfirm from './ContactVerifyConfirm.jsx';
 import StatusBadge from './StatusBadge.jsx';
 
 // contact_id must be a positive integer. The digit cap keeps it exact as a JavaScript number.
@@ -40,6 +41,8 @@ export default function ContactDetail() {
   const [editing, setEditing] = useState(false);
   const [updated, setUpdated] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [verifying, setVerifying] = useState(false);
+  const [verifyNote, setVerifyNote] = useState('');
   // undefined = not looked up yet, null = unknown (lookup failed), number = the sales owner of the contact's company
   const [companyOwner, setCompanyOwner] = useState({ companyId: null, ownerId: undefined });
 
@@ -48,6 +51,8 @@ export default function ContactDetail() {
     const controller = new AbortController();
     setState({ loading: true, error: null, contact: null });
     setEditing(false);
+    setVerifying(false);
+    setVerifyNote('');
     setUpdated(false);
     setDeleting(false);
     fetchContact(id,{ signal: controller.signal })
@@ -111,6 +116,9 @@ export default function ContactDetail() {
   const editTitle = !user?.userId ? 'Loading your profile…' : ownerPending ? 'Checking whether you may edit this contact…' : mayEdit ? 'Edit this contact' : 'Only the person who added this contact, the owner of its company, a manager or an admin can edit it.';
   const doNotContact = contact.doNotContact === true;
   const mayDelete = canDeleteContact(user, contact);
+  const hasHandle = Boolean(String(contact.email || '').trim() || String(contact.phone || '').trim());
+  const mayVerify = canVerifyContact(user) && hasHandle;
+  const verifyTitle = !hasHandle ? 'This contact has no email or phone to verify.' : 'Mark as verified, using the company\'s verified evidence';
   const deleteTitle = !user?.userId ? 'Loading your profile…' : mayDelete ? 'Delete this contact' : 'Only the person who added this contact, a manager or an admin can delete it.';
   return (
     <>
@@ -136,6 +144,7 @@ export default function ContactDetail() {
             ? <button type="button" className="btn btn-brand text-white" disabled title="This person is marked Do not contact">Start follow-up</button>
             : <Link className="btn btn-brand text-white" to={`/followup-new?contact_id=${contact.contactId}&company_id=${contact.companyId}`}>Start follow-up</Link>}
           <button type="button" className="btn btn-outline-brand" id="contactEditButton" disabled={!mayEdit || editing || deleting} title={editTitle} onClick={() => { setUpdated(false); setEditing(true); }}>Edit</button>
+          {canVerifyContact(user) && <button type="button" className="btn btn-outline-brand" id="contactVerifyButton" disabled={!mayVerify || editing || deleting || verifying} title={verifyTitle} onClick={() => { setUpdated(false); setVerifyNote(''); setVerifying(true); }}>{contact.verificationStatus === 'VERIFIED' ? 'Renew verification' : 'Mark as verified'}</button>}
           <button type="button" className="btn btn-outline-danger" id="contactDeleteButton" disabled={!mayDelete || editing || deleting} title={deleteTitle} onClick={() => { setUpdated(false); setDeleting(true); }}>Delete</button>
         </div>
       </div>
@@ -146,6 +155,8 @@ export default function ContactDetail() {
           onDeleted={() => navigate('/contacts', { state: { deleted: true } })}
         />
       )}
+      {verifying && <ContactVerifyConfirm contact={contact} onCancel={() => setVerifying(false)} onDone={(made) => { setState({ loading: false, error: null, contact: made }); setVerifying(false); setVerifyNote('Contact verified: the company\'s verified evidence names this email or phone.'); }} />}
+      {verifyNote && <div className="alert alert-success small mt-3 mb-0" role="status" id="contactVerifiedNote">{verifyNote}</div>}
       {updated && <div className="alert alert-success small mt-3 mb-0" role="status" id="contactUpdatedNote">Contact updated.</div>}
       {justCreated && <div className="alert alert-success small mt-3 mb-0" role="status" id="contactCreatedNote">Contact added.</div>}
       {doNotContact && (
@@ -157,7 +168,7 @@ export default function ContactDetail() {
         <ContactEditForm
           contact={contact}
           onCancel={() => setEditing(false)}
-          onSaved={(saved) => { setState({ loading: false, error: null, contact: saved }); setEditing(false); setUpdated(true); }}
+          onSaved={(saved) => { setVerifyNote(contact.verificationStatus === 'VERIFIED' && saved.verificationStatus !== 'VERIFIED' ? 'The email or phone changed, so the verification was removed. Verify again once the company\'s evidence names the new one.' : ''); setState({ loading: false, error: null, contact: saved }); setEditing(false); setUpdated(true); }}
         />
       )}
       {!editing && (

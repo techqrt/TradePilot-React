@@ -59,4 +59,7 @@ export const canResolveConflict = (user) => Boolean(user?.userId && (user.role =
 // Confirming a researched claim (evidence/claim/verify/): MANAGER or ADMIN; SALES gets a 403.
 export const canVerifyClaim = (user) => Boolean(user?.userId && (user.role === 'ADMIN' || user.role === 'MANAGER'));
 
+// Marking a contact verified (companies/contact/verify/): MANAGER or ADMIN; SALES gets a 403.
+export const canVerifyContact = (user) => Boolean(user?.userId && (user.role === 'ADMIN' || user.role === 'MANAGER'));
+
 export const canMergeCompanies = (user) => Boolean(user?.userId && (user.role === 'ADMIN' || user.role === 'MANAGER'));

@@ -76,3 +76,14 @@ export async function updateContact(body) {
 export async function deleteContact(contactId) {
   await api.delete('companies/contact/delete/', { params: { contact_id: contactId } });
 }
+
+// PUT companies/contact/verify/ { contact_id } -> the Contact (verificationStatus VERIFIED, lastVerifiedAt now). MANAGER or ADMIN only (SALES 403).
+// Evidence decides, never the person's word: it works only when the company's profile already holds a VERIFIED value equal to the contact's email
+// (case ignored) or phone (digits only, so a different dialling prefix is a different number); otherwise 409 with a message that says to confirm the
+// claim first (show it as it is). A contact with no email or phone is a 409 too. Asking again renews lastVerifiedAt. 404 unknown or deleted;
+// a missing, 0 or non-integer id is 400. The id is sent in the body only (the address with no body is a 400).
+// Editing a verified contact's email or phone (companies/contact/update/) sets it back to USER_PROVIDED and clears lastVerifiedAt; other edits keep it.
+export async function verifyContact(contactId) {
+  const { data } = await api.put('companies/contact/verify/', { contact_id: contactId });
+  return data;
+}
