@@ -1993,3 +1993,43 @@ Lint and build pass.
 **Not verified:**
 - Phone width.
 - Re-reading after a change elsewhere on the page (a reload is needed).
+
+## 2026-12-10 Notes on a company without a contact (company timeline: Add note, Edit, Delete; list B)
+
+**Backend, curl (scratchpad `cnote-curl.py`, 9/9, sample database):**
+- Without `contact_id`, or with `contact_id: null`, the server answers 201 and stores a note about the company (`contactId` null).
+- A note about the company's own contact works.
+- A contact of another company is a 409 "The contact must belong to the same company as the note"; a deleted contact is a 400 "No active contact has this id".
+- Only the author may edit or delete (a manager gets 403), and editing a company-only note keeps it without a contact.
+- `note/update` with `contact_id` MOVES a note to that contact. The screen never offers this.
+
+**Screen:**
+- The company timeline has the same Add note, Edit and Delete as the contact page; Edit and Delete appear only on the signed-in user's own notes.
+- Add note there has an "About" choice: "The company (no particular contact)" first, then the company's contacts by name, with Do-not-contact people marked. The list holds at most 100, read once when Add note is first opened.
+- If the contacts cannot be read, the form says the note will be about the company.
+- `createNote` leaves `contact_id` out for a company note and sends both ids as numbers.
+
+**UI test (`docs/smoke/company-notes-ui-smoke.cjs`, 14/14):**
+- Another person's note has no buttons. The About list, read once.
+- A double click saves ONE company note (no `contact_id`, `company_id` a number), shown "About the company (no contact)".
+- A second note does not read the contacts again. A note about Anna sends her id.
+- Edit sends `note_id`, the text and `expected_updated_at`, never a contact, and the note keeps its "About".
+- Delete, behind the confirmation.
+- A stand-in contacts failure saves a company note.
+- The contact page has no About choice and still sends its contact.
+- The server holds exactly the expected notes, none about the Do-not-contact person.
+
+The first run caught the company id going out as text (`"175"`): fixed. `company-timeline-ui-smoke.cjs` check 5 was updated (it expected no Add note) and passes 15/15; `k24-ui-smoke.cjs` 10/10.
+
+**Main database, read-only, #26, ADMIN, MANAGER, SALES:** Add note shows 11 choices (the company and 10 active contacts), and Cancel closes it. Nothing was saved, and there was no 4xx or 5xx.
+
+**Changed:**
+- New: `docs/smoke/company-notes-ui-smoke.cjs`
+- `src/components/ContactTimeline.jsx`, `src/components/ContactNoteForm.jsx`, `src/api/notes.js`
+- `docs/smoke/company-timeline-ui-smoke.cjs`
+
+Lint and build pass.
+
+**Not verified:**
+- Phone width.
+- A company with more than 100 contacts.

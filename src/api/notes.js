@@ -8,7 +8,9 @@ import { api } from './client.js';
 // Every role may write on any active company, a Do-not-contact contact included. Identical notes are accepted, so never send twice.
 // Quirk: the server also creates a note from query parameters with no body; always send a JSON body (a note must not travel in a URL).
 export async function createNote({ companyId, contactId, content, noteType, conflicting = false }) {
-  const body = { company_id: companyId, contact_id: contactId, content, note_type: noteType };
+  // No contact = a note about the company itself (contact_id left out; the server stores none).
+  const body = { company_id: Number(companyId), content, note_type: noteType }; // the company page holds its id as text
+  if (contactId) body.contact_id = Number(contactId);
   if (conflicting) body.verification_status = 'CONFLICTING';
   const { data } = await api.post('notes-actions/note/create/', body);
   return data;

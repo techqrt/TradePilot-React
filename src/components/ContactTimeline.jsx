@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import axios from 'axios';
 import { Link } from 'react-router-dom';
+import { fetchContacts } from '../api/contacts.js';
 import { fetchCompanyTimeline, fetchContactTimeline } from '../api/timeline.js';
 import { useSession } from '../auth/session.js';
 import { ACTION_CHANNEL, ACTION_OUTCOME, ACTION_PRIORITY, ACTION_STATUS, ACTION_TYPE, STATUS_PILL, closedByLabel, closedVerb, dateTimeLabel, humanizeOrigin, pick, pillOf } from '../format/action.js';
@@ -110,9 +111,12 @@ function Item({ item, showContact, ...noteProps }) {
 // The history card, bound to GET notes-actions/timeline/get_all/. On the contact page (scope "contact"): that contact's history, with
 // "Add note" (note/create) and "Edit" and "Delete" on the signed-in user's own notes (note/update, note/delete; the server allows only the
 // author). On the company page (scope "company", `CompanyTimeline`): every contact's items and the company's own, each saying which
-// contact it is about; read-only for now. Give it a key per contact or company, so another one starts again with no filter on page 1.
+// contact it is about, with the same Add note (about the company, or one of its contacts chosen under "About"), Edit and Delete.
+// Give it a key per contact or company, so another one starts again with no filter on page 1.
 export default function ContactTimeline({ contactId, companyId, scope = 'contact' }) {
   const company = scope === 'company';
+  // The company's contacts for "About" in Add note (company history only): undefined = not asked, null = loading, false = failed.
+  const [people, setPeople] = useState(undefined);
   const [query, setQuery] = useState(FIRST);
   const [state, setState] = useState({ loading: true, error: null, result: null });
   const [reloadKey, setReloadKey] = useState(0);
@@ -145,6 +149,18 @@ export default function ContactTimeline({ contactId, companyId, scope = 'contact
     return () => controller.abort();
   }, [company, companyId, contactId, kind, sortOrder, page, reloadKey]);
 
+  // The first 100 contacts of the company, by name, read once when Add note is first opened on the company's history. Not aborted: the
+  // card is keyed per company, and a ref (kept through StrictMode's second effect run) makes it one request.
+  const askedPeople = useRef(false);
+  useEffect(() => {
+    if (!company || !writing || askedPeople.current) return;
+    askedPeople.current = true;
+    setPeople(null);
+    fetchContacts({ companyId, limit: 100, sortBy: 'fullName', sortOrder: 'asc' })
+      .then((page) => setPeople(Array.isArray(page?.data) ? page.data : false))
+      .catch(() => setPeople(false));
+  }, [company, writing, companyId]);
+
   const { loading, error, result } = state;
   const rows = result?.data || [];
   // Any change of filter or order starts again from the first page.
@@ -163,7 +179,7 @@ export default function ContactTimeline({ contactId, companyId, scope = 'contact
   // The history is read again: the page and filters stay, and a page that no longer exists falls back to the first.
   const onDeleted = () => { reload(); setDeleted(true); };
   const noteProps = (item) => {
-    if (company || item.kind !== 'NOTE' || !user?.userId || item.actorId !== user.userId) return {};
+    if (item.kind !== 'NOTE' || !user?.userId || item.actorId !== user.userId) return {};
     return {
       updated: updatedId === item.id,
       editButton: <button type="button" className="btn btn-link btn-sm p-0 note-edit" data-edit-note={item.id} aria-label="Edit this note" disabled={writing || held || loading} onClick={() => { clearNotices(); setEditing(item.id); }}>Edit</button>,
@@ -183,7 +199,7 @@ export default function ContactTimeline({ contactId, companyId, scope = 'contact
           <p className="text-secondary small mb-0">{company ? 'Notes, follow-ups and suggestion decisions for this company and all its contacts, including people who were removed.' : 'Notes, follow-ups and suggestion decisions for this contact.'}</p>
         </div>
         <div className="d-flex flex-wrap gap-2">
-          {!company && error?.status !== 404 && <button type="button" className="btn btn-sm btn-outline-brand" id="timelineAddNote" disabled={writing || held} onClick={() => { clearNotices(); setWriting(true); }}>Add note</button>}
+          {error?.status !== 404 && <button type="button" className="btn btn-sm btn-outline-brand" id="timelineAddNote" disabled={writing || held} onClick={() => { clearNotices(); setWriting(true); }}>Add note</button>}
           <select className="form-select form-select-sm w-auto" id="timelineKind" aria-label="Show" disabled={held} value={kind} onChange={(event) => change({ kind: event.target.value })}>
             <option value="">All activity</option>
             {Object.entries(TIMELINE_KINDS).map(([value, name]) => <option key={value} value={value}>{name}</option>)}
@@ -195,7 +211,7 @@ export default function ContactTimeline({ contactId, companyId, scope = 'contact
         </div>
       </div>
 
-      {writing && <ContactNoteForm companyId={companyId} contactId={contactId} onSaved={onSaved} onCancel={() => setWriting(false)} />}
+      {writing && <ContactNoteForm companyId={companyId} contactId={company ? undefined : contactId} contacts={company ? people : undefined} onSaved={onSaved} onCancel={() => setWriting(false)} />}
       {added && <div className="alert alert-success small mt-3 mb-0" role="status" id="noteAddedNote">Note added.</div>}
       {deleted && <div className="alert alert-success small mt-3 mb-0" role="status" id="noteDeletedNote">Note deleted.</div>}
 

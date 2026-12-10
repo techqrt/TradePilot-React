@@ -9,9 +9,13 @@ import { NOTE_TYPE } from '../format/timeline.js';
 import ApiErrorAlert from './ApiErrorAlert.jsx';
 import StaleNotice from './StaleNotice.jsx';
 
-// The note form in the contact's history card: "Add note" (POST notes-actions/note/create/), or, when `note` is given, editing that
-// history entry (PUT notes-actions/note/update/). A note is an internal record: nothing is sent to the contact.
-export default function ContactNoteForm({ companyId, contactId, note = null, onSaved, onCancel, onReload }) {
+// The note form in a history card: "Add note" (POST notes-actions/note/create/), or, when `note` is given, editing that history entry
+// (PUT notes-actions/note/update/; the contact a note is about is never changed here). A note is an internal record: nothing is sent to
+// anyone. On the company's history (`contacts` given: the company's contacts, null while loading, false if they could not be read) a new
+// note is about the company unless one of its contacts is chosen under "About".
+export default function ContactNoteForm({ companyId, contactId, contacts, note = null, onSaved, onCancel, onReload }) {
+  const choosing = !note && contacts !== undefined;
+  const [about, setAbout] = useState('');
   const [formError, setFormError] = useState(null);
   const [stale, setStale] = useState(false);
   const unknownType = note && note.noteType && !Object.hasOwn(NOTE_TYPE, note.noteType) ? note.noteType : null;
@@ -35,7 +39,7 @@ export default function ContactNoteForm({ companyId, contactId, note = null, onS
         if (Object.keys(changes).length === 0) return;
         onSaved(await updateNote(withExpected({ note_id: note.id, ...changes }, note)));
       } else {
-        onSaved(await createNote({ companyId, contactId, content: values.content.trim(), noteType: values.noteType, conflicting: values.conflicting }));
+        onSaved(await createNote({ companyId, contactId: choosing ? about : contactId, content: values.content.trim(), noteType: values.noteType, conflicting: values.conflicting }));
       }
     } catch (error) {
       if (isStale(error)) { setStale(true); return; }
@@ -55,6 +59,17 @@ export default function ContactNoteForm({ companyId, contactId, note = null, onS
   return (
     <form className="note-form border rounded p-3 mt-3" id="noteForm" noValidate onSubmit={submit}>
       <div className="row g-2">
+        {choosing && (
+          <div className="col-md-8">
+            <label className="form-label" htmlFor="noteAbout">About</label>
+            <select className="form-select form-select-sm" id="noteAbout" value={about} disabled={isSubmitting || !Array.isArray(contacts)} onChange={(event) => setAbout(event.target.value)}>
+              <option value="">The company (no particular contact)</option>
+              {Array.isArray(contacts) && contacts.map((person) => <option key={person.contactId} value={person.contactId}>{person.fullName || `Contact #${person.contactId}`}{person.doNotContact === true ? ' (Do not contact)' : ''}</option>)}
+            </select>
+            {contacts === null && <div className="form-text">Loading the company’s contacts…</div>}
+            {contacts === false && <div className="form-text" id="noteAboutFailed">The contacts could not be read, so this note will be about the company.</div>}
+          </div>
+        )}
         <div className="col-md-4">
           <label className="form-label" htmlFor="noteType">Type</label>
           <select className={`form-select form-select-sm${errors.noteType ? ' is-invalid' : ''}`} id="noteType" disabled={isSubmitting} {...register('noteType')}>
@@ -86,7 +101,7 @@ export default function ContactNoteForm({ companyId, contactId, note = null, onS
       </p>
       {gone && (
         <div className="alert alert-warning small mb-2" role="alert" id="noteGone">
-          {note ? 'This note was not found, so the change was not saved. It may have been deleted.' : 'This contact was not found, so the note was not saved. It may have been deleted.'} Copy your text before leaving the page.
+          {note ? 'This note was not found, so the change was not saved. It may have been deleted.' : choosing ? 'The company or the chosen contact was not found, so the note was not saved. It may have been deleted.' : 'This contact was not found, so the note was not saved. It may have been deleted.'} Copy your text before leaving the page.
           {note && <button type="button" className="btn btn-sm btn-outline-brand d-block mt-2" id="noteReload" onClick={onReload}>Reload the timeline</button>}
         </div>
       )}

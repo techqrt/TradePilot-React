@@ -66,7 +66,7 @@ const call = async (method, p, body, token = manager) => {
     const ids = await page.$$eval('#companyTimeline #timelineList [data-item-id]', (els) => els.map((el) => `${el.dataset.kind}-${el.dataset.itemId}`));
     check('3 the first ten items in the server\'s order', JSON.stringify(ids) === JSON.stringify(truth.data.slice(0, 10).map((x) => `${x.kind}-${x.id}`)), ids.join(','));
     check('4 title and description name the company and its contacts', /Company timeline/.test(await page.locator('#companyTimeline').innerText()) && /all its contacts/.test(await page.locator('#companyTimeline').innerText()));
-    check('5 no Add note and no Edit or Delete on the company history (read-only for now)', await page.locator('#companyTimeline #timelineAddNote, #companyTimeline [data-edit-note], #companyTimeline [data-delete-note]').count() === 0);
+    check('5 the company history offers Add note and Edit/Delete on the signed-in user\'s own notes (since 2026-12-10; company-notes-ui-smoke tests them)', await page.locator('#companyTimeline #timelineAddNote').count() === 1 && await page.locator("#companyTimeline [data-edit-note]").count() > 0);
     await page.selectOption('#companyTimeline #timelineOrder', 'asc');
     await page.waitForFunction((id) => document.querySelector('#companyTimeline #timelineList [data-item-id]')?.dataset.itemId === String(id), companyNote);
     const about = async (id) => (await page.locator(`#companyTimeline [data-kind="NOTE"][data-item-id="${id}"] .timeline-about`).innerText()).trim();
