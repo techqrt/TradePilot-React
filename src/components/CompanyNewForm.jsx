@@ -71,6 +71,8 @@ export default function CompanyNewForm() {
           </Field>
         )}
       />
+      {/* The server may be set to research every new company (RESEARCH_AUTO_ON_CREATE); the app cannot tell, so it says "may". Imports never do. */}
+      <p className="small text-secondary mb-0 mt-2" id="companyNewResearchNote">Depending on how the server is set up, saving may start a research run on this company by itself, which costs money. If it does, the run shows on the company page under Research runs, where it can be stopped.</p>
       <ApiErrorAlert error={formError} />
       {formError?.status === 0 && (
         <div className="small text-secondary mt-2" id="companyNewUnsure">If you are not sure it was saved, look in the Companies list before trying again, so the company is not added twice.</div>

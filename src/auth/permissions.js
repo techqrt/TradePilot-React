@@ -31,6 +31,11 @@ export const canManageUsers = (role) => role === 'ADMIN';
 export const canEditCompany = (user, company) => Boolean(user?.userId && company
   && (user.role === 'ADMIN' || user.role === 'MANAGER' || company.createdById === user.userId || company.ownerId === user.userId));
 
+// research/run/cancel/ is allowed to the person who asked for the run, the company's sales owner, a MANAGER or an ADMIN (403 otherwise).
+// Unlike starting a run, having CREATED the company is not enough (verified 2026-12-10). `companyOwnerId` undefined = not looked up yet.
+export const canCancelRun = (user, run, companyOwnerId) => Boolean(user?.userId && run
+  && (user.role === 'ADMIN' || user.role === 'MANAGER' || run.requestedById === user.userId || (companyOwnerId != null && companyOwnerId === user.userId)));
+
 // companies/company/delete/ is for a MANAGER or an ADMIN only (creating or owning the company is not enough). Only decides whether to
 // enable "Delete"; the server stays the real control.
 export const canDeleteCompany = (user) => Boolean(user?.userId && (user.role === 'ADMIN' || user.role === 'MANAGER'));

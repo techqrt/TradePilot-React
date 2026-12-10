@@ -1865,3 +1865,57 @@ Not verified: a real run with a set (costs money), the main database's writes, A
 Already bound in Step 9. `step9-ui-smoke.cjs` 38/38 again; curl probe 7/7 (100 columns accepted, 101 refused, row imported, no research run created, second run 409). Upload help text now mentions the 100-column limit.
 
 Not verified: an import on the main database (paid research auto-start for created companies), progress display on a 1,000-row file.
+
+## 2026-12-10 Stop a research run (`research/run/cancel/`) plus three small items
+
+**Status: `PUT research/run/cancel/` BOUND** (sample database only; MANAGER and SALES; ADMIN not verified).
+
+**Test data:** the sample server has research switched off, so no run can be started through the API. `docs/smoke/cancel-seed.py` writes runs straight into `sample.sqlite3` (it refuses any other database). No worker runs on the sample server, so a seeded run never moves and costs nothing. Every seeded run was cancelled at the end; the sample database holds no active run.
+
+**Backend, curl (scratchpad `cancel-curl.py`, 21/21):**
+- Body `{run_id}`. A missing, zero, text, decimal or null id is 400; the id only in the address (no body) is also 400 (no quirk); the text "1" is accepted.
+- 200 "Research run cancelled" returns the whole run as `run/get` gives it (steps, cost, criteria fields): status `CANCELLED`, stop reason "cancelled by a person", `finishedAt` set.
+- 409 "This research run has already ended" for a second cancel or a finished run; 404 "Research run not found"; GET and POST 405; no token 401.
+- Allowed: the person who asked for the run, the company's sales owner, a MANAGER, an ADMIN. **A Sales user who only CREATED the company gets 403** ("Only the person who created this record, the sales owner of its company, a manager or an admin can change it": the message names the creator, the rule does not), and the run stays unchanged.
+- Backend code (`ResearchRuns.finish`): steps not yet started become SKIPPED; a CANCELLED run gets **no score and no evidence-threshold gaps**. Evidence already stored stays.
+
+**Screens:**
+- `RunStop.jsx`: "Stop research" (red outline) on any PLANNED or RUNNING run, on the company page's Research runs card and in the AI Research run details.
+- The confirmation says what stopping means: steps not started are skipped, findings stay, searches already made are still paid for, no score, it cannot be resumed. It has "Yes, stop it" and "Keep it running".
+- A ref guard means a double click sends one request.
+- After a stop: the run is shown from the answer, "Research stopped." appears, the profile and evidence cards re-read, and the AI Research list re-reads.
+- A 409 or 404 re-reads quietly, without a red error. A 5xx or no answer shows the general error, "The run may already have stopped", and "Try again" (a second request is harmless).
+- Permission: manager, admin and requester at once; anyone else only after one company read shows they own it. If that read fails, the button stays enabled and the server answers.
+- The start warning (`#researchWarning`) now says a finished run saves a profile score when a scoring setup is active, and that a run can be stopped.
+- Add company (`#companyNewResearchNote`) says saving MAY start a paid research run, depending on the server, and that it can be stopped on the company page. The app cannot read the server switch (`RESEARCH_AUTO_ON_CREATE`). Imports never start research (contract and `trigger.py`), so the Import screen is unchanged.
+- `App.jsx` `REDIRECTS`: the unlinked duplicates `add-company`, `add-contact` and `start-followup` open `company-new`, `contact-new` and `followup-new`, keeping the part after "?". Nothing in the app linked to them.
+
+**UI test (`docs/smoke/stop-ui-smoke.cjs`, 18/18, run twice):**
+- Manager, company page:
+  - button, confirmation text, and "Keep it running" sends nothing
+  - a double click sends ONE PUT with only `{run_id}`, and the card shows Cancelled with no button or spinner
+  - the server holds CANCELLED
+  - the new start warning (every `run/create` is aborted in the browser; 0 sent)
+  - a run cancelled elsewhere first (409) shows Cancelled without an error
+  - a finished run has no button
+- AI Research: stop from the details; the details and the list row read Cancelled.
+- The Add company note, and the three redirects with their address parts. `add-contact?company_id=` arrives with the company chosen.
+- Sales:
+  - on a company it created but does not own, the button is disabled with the reason
+  - on its own company, a stand-in 500 shows the general error without server text, then "Try again" stops it
+
+**Test trap found:** leaving a page while its session swap (single-use refresh token) is still in flight throws the new token away, and the next page gets a 401 and is signed out. Suites must wait for each page to finish loading before the next `goto`.
+
+**Changed:**
+- New: `src/components/RunStop.jsx`, `docs/smoke/cancel-seed.py`, `docs/smoke/stop-ui-smoke.cjs`
+- `src/api/research.js` (`cancelRun`), `src/auth/permissions.js` (`canCancelRun`)
+- `src/components/{CompanyResearchCard,RunDetails,ResearchRunsPanel,ResearchStartConfirm,CompanyNewForm}.jsx`, `src/App.jsx`
+- `docs/smoke/research-ui-smoke.cjs` check 2 (not rerun: it needs main-database records)
+
+Lint and build pass.
+
+**Not verified:**
+- ADMIN.
+- The main database: all its runs have ended, so the button cannot appear there without a real, paid run.
+- A real run stopped mid-step: a step already running may still store what it finds.
+- Phone width.

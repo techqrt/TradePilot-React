@@ -297,7 +297,17 @@ function showToast(message) {
 }
 
 
-const REDIRECTED = new Set(['add-prospect', 'prospect-new', 'add-deal']);
+// Old duplicate screens that open their connected twin instead; anything after "?" (e.g. ?company_id=) goes along.
+const REDIRECTS = {
+  'add-prospect': '/company-new', 'prospect-new': '/company-new', 'add-company': '/company-new', // a prospect IS a company
+  'add-deal': '/opportunity-new', 'add-contact': '/contact-new', 'start-followup': '/followup-new',
+};
+const REDIRECTED = new Set(Object.keys(REDIRECTS));
+
+function Redirect({ to }) {
+  const { search } = useLocation();
+  return <Navigate to={`${to}${search}`} replace />;
+}
 
 function RoutedPage({ name }) {
   if (name === 'login') return <PublicPage markupName="login" rootId="loginFormRoot" Form={LoginForm} />;
@@ -308,10 +318,7 @@ function RoutedPage({ name }) {
 export default function App() {
   return <Routes>
     <Route path="/" element={<Navigate to="/dashboard" replace />} />
-    {/* Duplicates of Add company and Create opportunity: a prospect IS a company, so they open the connected screens. */}
-    <Route path="/add-prospect" element={<Navigate to="/company-new" replace />} />
-    <Route path="/prospect-new" element={<Navigate to="/company-new" replace />} />
-    <Route path="/add-deal" element={<Navigate to="/opportunity-new" replace />} />
+    {Object.entries(REDIRECTS).map(([name, to]) => <Route key={name} path={`/${name}`} element={<Redirect to={to} />} />)}
     {pageRoutes.filter((route) => !REDIRECTED.has(route.name)).map((route) => <Route key={route.name} path={`/${route.name}`} element={<RoutedPage name={route.name} />} />)}
     <Route path="*" element={<Navigate to="/dashboard" replace />} />
   </Routes>;

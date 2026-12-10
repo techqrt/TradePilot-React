@@ -97,7 +97,7 @@ export default function ResearchRunsPanel() {
         </div>
       </div>
 
-      {shown !== null && <RunDetails key={shown} runId={shown} reloadKey={reloadKey} onClose={close} />}
+      {shown !== null && <RunDetails key={shown} runId={shown} reloadKey={reloadKey} onClose={close} onChanged={() => setReloadKey((key) => key + 1)} />}
 
       <div className="card p-0 overflow-hidden" id="researchRuns">
         <div className="toolbar">

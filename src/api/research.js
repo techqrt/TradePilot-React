@@ -49,6 +49,15 @@ export async function startRun({ companyId, overrideReason = '', criteriaId = ''
   return data;
 }
 
+// PUT research/run/cancel/ { run_id } -> the run as run/get gives it (status CANCELLED, stopReason "cancelled by a person", finishedAt,
+// steps not yet started SKIPPED). Allowed: the person who asked for the run, the company's sales owner, a MANAGER or an ADMIN (403; the
+// company's creator alone is NOT enough). 409 "This research run has already ended"; 404 unknown. The address with no body is a 400.
+// Evidence already stored stays; a cancelled run saves no score and raises no threshold gaps (only a run that ends by itself does).
+export async function cancelRun(runId) {
+  const { data } = await api.put('research/run/cancel/', { run_id: Number(runId) });
+  return data;
+}
+
 // GET research/gap/get_all/?company_id=<n> -> what research still does not know and why, newest first. Gap: { gapId, companyId,
 //   fieldDefinitionId, fieldKey, fieldLabel (all three null = about the company itself), description, reason (UNKNOWN | AMBIGUOUS |
 //   RESTRICTED | CONFLICTING | UNAVAILABLE | BELOW_THRESHOLD | NEEDS_VERIFICATION), recommendedResearch, status (OPEN | RESOLVED |

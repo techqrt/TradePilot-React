@@ -7,12 +7,15 @@ import { RUN_PILL, RUN_STATUS, isActive } from '../format/research.js';
 import ApiErrorAlert from './ApiErrorAlert.jsx';
 import LoadingState from './LoadingState.jsx';
 import RunBody from './RunBody.jsx';
+import RunStop from './RunStop.jsx';
 
-// One run's steps and cost, opened from the AI Research list (GET research/run/get/). Read-only. It sits above the table, not inside
-// it, so a phone does not have to scroll sideways to read it. It is read when opened and again when the list is refreshed.
-export default function RunDetails({ runId, reloadKey, onClose }) {
+// One run's steps and cost, opened from the AI Research list (GET research/run/get/), with "Stop research" while it is active
+// (PUT research/run/cancel/, `RunStop`). It sits above the table, not inside it, so a phone does not have to scroll sideways to read
+// it. It is read when opened and again when the list is refreshed; stopping a run refreshes the list (`onChanged`).
+export default function RunDetails({ runId, reloadKey, onClose, onChanged }) {
   const [state, setState] = useState({ loading: true, error: null, run: null });
   const [retry, setRetry] = useState(0);
+  const [stopped, setStopped] = useState(false);
   const heading = useRef(null);
 
   useEffect(() => {
@@ -52,6 +55,8 @@ export default function RunDetails({ runId, reloadKey, onClose }) {
         </div>
       )}
       {run && isActive(run) && <p className="small text-secondary mt-2 mb-0" id="researchRunStill">This run is still going. It does not update by itself: use Refresh.</p>}
+      {run && <RunStop run={run} onStopped={(next) => { setStopped(true); setState({ loading: false, error: null, run: next }); onChanged?.(); }} onEnded={() => onChanged?.()} />}
+      {stopped && run?.status === 'CANCELLED' && <p className="small text-success mt-2 mb-0" id="researchStopped" role="status">Research stopped. What it found before stopping stays saved.</p>}
       {run && <RunBody run={run} />}
     </div>
   );

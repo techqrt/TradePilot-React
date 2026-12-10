@@ -74,7 +74,7 @@ const page1 = (rows, total = rows.length) => ok({ presentPage: 1, totalPage: Mat
     check('1  REAL: a company with no run asks once for its latest run (company_id, limit 1), no run detail, and says none has been run', JSON.stringify(log.list) === JSON.stringify([{ company_id: String(empty), limit: '1' }]) && log.one.length === 0 && (await page.locator('#researchNone').innerText()) === 'No research has been run for this company.' && (await startButton(page).isEnabled()), JSON.stringify(log.list));
     await startButton(page).click();
     const warning = await page.locator('#researchWarning').innerText();
-    check('2  REAL: "Start research" only asks: it warns about cost, outside services and no stopping; the identity box is off; nothing sent', /costs money/.test(warning) && /outside AI and search services/.test(warning) && /cannot be stopped/.test(warning) && !(await page.isChecked('#researchOverride')) && (await page.locator('#researchReason').count()) === 0 && log.writes.length === 0 && (await startButton(page).isDisabled()));
+    check('2  REAL: "Start research" only asks: it warns about cost, outside services, the score and stopping; the identity box is off; nothing sent', /costs money/.test(warning) && /outside AI and search services/.test(warning) && /saves a new profile score/.test(warning) && /can stop the run/.test(warning) && !(await page.isChecked('#researchOverride')) && (await page.locator('#researchReason').count()) === 0 && log.writes.length === 0 && (await startButton(page).isDisabled()));
     await page.check('#researchOverride'); await page.click('#researchYes');
     const none = await page.locator('#researchProblem').innerText();
     await page.fill('#researchReason', 'r'.repeat(1001)); await page.click('#researchYes');

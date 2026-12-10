@@ -52,7 +52,7 @@ export default function ResearchStartConfirm({ companyId, onStarted, onCancel, o
   return (
     <form className="border border-primary-subtle rounded p-3 mt-3 research-confirm" id="researchConfirm" onSubmit={submit} noValidate>
       <div className="small fw-bold">Start a research run?</div>
-      <p className="small text-secondary mb-2" id="researchWarning">It costs money: the server uses paid outside AI and search services and sends them this company’s details. What it finds is saved on the company. A run cannot be stopped from this app.</p>
+      <p className="small text-secondary mb-2" id="researchWarning">It costs money: the server uses paid outside AI and search services and sends them this company’s details. What it finds is saved on the company. When the run finishes, it also saves a new profile score for the company if a scoring setup is active (a score cannot be removed). You can stop the run while it is going; searches it has already made are still paid for.</p>
       {Array.isArray(sets) && sets.length > 0 && (
         <div className="mb-2">
           <label className="form-label small mb-1" htmlFor="researchCriteria">Research choices</label>

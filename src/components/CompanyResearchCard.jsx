@@ -10,12 +10,13 @@ import ApiErrorAlert from './ApiErrorAlert.jsx';
 import LoadingState from './LoadingState.jsx';
 import ResearchStartConfirm from './ResearchStartConfirm.jsx';
 import RunBody from './RunBody.jsx';
+import RunStop from './RunStop.jsx';
 
 const VALID_ID = /^[1-9]\d{0,14}$/;
 const POLL_MS = 5000;
 const POLL_LIMIT = 180; // about 15 minutes; after that the user refreshes by hand
 
-function Run({ run }) {
+function Run({ run, onStopped, onEnded }) {
   return (
     <div id="researchRun" data-run-id={run.runId}>
       <div className="d-flex flex-wrap align-items-center gap-2 mt-3">
@@ -23,13 +24,15 @@ function Run({ run }) {
         <span className={`pill ${pillOf(RUN_PILL, run.status)}`} id="researchStatus">{pick(RUN_STATUS, run.status)}</span>
         {isActive(run) && <span className="spinner-border spinner-border-sm text-primary" role="status" aria-label="Research in progress" />}
       </div>
+      <RunStop run={run} onStopped={onStopped} onEnded={onEnded} />
       <RunBody run={run} />
     </div>
   );
 }
 
 // The company page's research card, bound to GET research/run/get_all/ and get/ (the latest run, followed while it is active) and
-// POST research/run/create/ ("Start research", behind a confirmation because it costs money). Cancelling a run is not offered.
+// POST research/run/create/ ("Start research", behind a confirmation because it costs money) and PUT research/run/cancel/ ("Stop research"
+// on an active run, behind a confirmation; `RunStop`).
 export default function CompanyResearchCard() {
   const [params] = useSearchParams();
   const raw = params.get('id');
@@ -39,9 +42,10 @@ export default function CompanyResearchCard() {
   const [asking, setAsking] = useState(false);
   // How following the active run is going: 'ok', 'trouble' (the last check failed) or 'given-up'.
   const [follow, setFollow] = useState('ok');
+  const [stopped, setStopped] = useState(false); // "Research stopped." after this person stopped the run here
   const mayStart = useMayEditCompany(id);
 
-  useEffect(() => { setAsking(false); }, [id]);
+  useEffect(() => { setAsking(false); setStopped(false); }, [id]);
 
   useEffect(() => {
     if (!id) return undefined;
@@ -88,8 +92,10 @@ export default function CompanyResearchCard() {
   }, [id, following, reloadKey]);
 
   if (!id) return null;
-  const refresh = () => { setAsking(false); setReloadKey((key) => key + 1); };
-  const started = (next) => { setAsking(false); setFollow('ok'); setState({ id, error: null, loaded: true, run: next, total: total + 1 }); };
+  const refresh = () => { setAsking(false); setStopped(false); setReloadKey((key) => key + 1); };
+  const started = (next) => { setAsking(false); setStopped(false); setFollow('ok'); setState({ id, error: null, loaded: true, run: next, total: total + 1 }); };
+  // The answer is the cancelled run: show it at once; the profile and evidence cards read again (what it found stays saved).
+  const stoppedRun = (next) => { setStopped(true); setState((was) => (was.id === id ? { ...was, run: next } : was)); announceResearchFinished(); };
   const startTitle = mayStart === 'checking' ? 'Checking whether you may start research…'
     : mayStart === 'no' ? 'Only the person who created this company, its owner, a manager or an admin can start research.'
       : isActive(run) ? 'A research run is already active for this company' : 'Start a research run';
@@ -116,7 +122,8 @@ export default function CompanyResearchCard() {
       {!error && loaded && !run && <p className="small text-secondary mt-3 mb-0" id="researchNone">No research has been run for this company.</p>}
       {following && follow === 'trouble' && <p className="small text-warning-emphasis mt-2 mb-0" id="researchTrouble">Could not check the run just now. Trying again.</p>}
       {following && follow === 'given-up' && <p className="small text-secondary mt-2 mb-0" id="researchGivenUp">The run is still active. Use Refresh to check on it.</p>}
-      {run && <Run run={run} />}
+      {stopped && run?.status === 'CANCELLED' && <p className="small text-success mt-3 mb-0" id="researchStopped" role="status">Research stopped. What it found before stopping stays saved.</p>}
+      {run && <Run run={run} onStopped={stoppedRun} onEnded={refresh} />}
       {run && total > 1 && <p className="research-note mt-2 mb-0" id="researchTotal">{total.toLocaleString()} runs in total; only the latest is shown.</p>}
     </div>
   );
