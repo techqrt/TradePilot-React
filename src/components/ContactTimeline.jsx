@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import axios from 'axios';
 import { Link } from 'react-router-dom';
-import { fetchContactTimeline } from '../api/timeline.js';
+import { fetchCompanyTimeline, fetchContactTimeline } from '../api/timeline.js';
 import { useSession } from '../auth/session.js';
 import { ACTION_CHANNEL, ACTION_OUTCOME, ACTION_PRIORITY, ACTION_STATUS, ACTION_TYPE, STATUS_PILL, closedByLabel, closedVerb, dateTimeLabel, humanizeOrigin, pick, pillOf } from '../format/action.js';
 import { UNKNOWN } from '../format/company.js';
@@ -88,19 +88,31 @@ function DecisionItem({ item }) {
 
 const ITEMS = { NOTE: NoteItem, ACTION: ActionItem, SUGGESTION_DECISION: DecisionItem };
 
-function Item({ item, ...noteProps }) {
+// On the company's history each item says which contact it is about (a deleted contact keeps its name; its page then says not found).
+function About({ item }) {
+  return (
+    <div className="timeline-about small text-secondary" data-about={item.contactId ?? 'company'}>
+      {item.contactId ? <>About <Link to={`/contact-detail?id=${item.contactId}`}>{item.contactName || `Contact #${item.contactId}`}</Link></> : 'About the company (no contact)'}
+    </div>
+  );
+}
+
+function Item({ item, showContact, ...noteProps }) {
   const Body = Object.hasOwn(ITEMS, item.kind) ? ITEMS[item.kind] : null;
   return (
     <li className="timeline-item" data-kind={item.kind} data-item-id={item.id}>
+      {showContact && <About item={item} />}
       {Body ? <Body item={item} {...(item.kind === 'NOTE' ? noteProps : {})} /> : <><b>Unknown activity</b><small>{when(item.occurredAt)}</small></>}
     </li>
   );
 }
 
-// The contact page's history card, bound to GET notes-actions/timeline/get_all/, "Add note" (note/create), and "Edit" and "Delete" on
-// the signed-in user's own notes (note/update, note/delete; the server allows only the author). Give it a key per contact, so another
-// contact starts again with no filter on page 1.
-export default function ContactTimeline({ contactId, companyId }) {
+// The history card, bound to GET notes-actions/timeline/get_all/. On the contact page (scope "contact"): that contact's history, with
+// "Add note" (note/create) and "Edit" and "Delete" on the signed-in user's own notes (note/update, note/delete; the server allows only the
+// author). On the company page (scope "company", `CompanyTimeline`): every contact's items and the company's own, each saying which
+// contact it is about; read-only for now. Give it a key per contact or company, so another one starts again with no filter on page 1.
+export default function ContactTimeline({ contactId, companyId, scope = 'contact' }) {
+  const company = scope === 'company';
   const [query, setQuery] = useState(FIRST);
   const [state, setState] = useState({ loading: true, error: null, result: null });
   const [reloadKey, setReloadKey] = useState(0);
@@ -120,7 +132,9 @@ export default function ContactTimeline({ contactId, companyId }) {
   useEffect(() => {
     const controller = new AbortController();
     setState((current) => ({ loading: true, error: null, result: current.result }));
-    fetchContactTimeline({ contactId, kind, sortOrder, page, limit: LIMIT }, { signal: controller.signal })
+    const read = company ? fetchCompanyTimeline({ companyId, kind, sortOrder, page, limit: LIMIT }, { signal: controller.signal })
+      : fetchContactTimeline({ contactId, kind, sortOrder, page, limit: LIMIT }, { signal: controller.signal });
+    read
       .then((result) => setState({ loading: false, error: null, result }))
       .catch((error) => {
         if (axios.isCancel(error)) return;
@@ -129,7 +143,7 @@ export default function ContactTimeline({ contactId, companyId }) {
         setState({ loading: false, error, result: null });
       });
     return () => controller.abort();
-  }, [contactId, kind, sortOrder, page, reloadKey]);
+  }, [company, companyId, contactId, kind, sortOrder, page, reloadKey]);
 
   const { loading, error, result } = state;
   const rows = result?.data || [];
@@ -149,7 +163,7 @@ export default function ContactTimeline({ contactId, companyId }) {
   // The history is read again: the page and filters stay, and a page that no longer exists falls back to the first.
   const onDeleted = () => { reload(); setDeleted(true); };
   const noteProps = (item) => {
-    if (item.kind !== 'NOTE' || !user?.userId || item.actorId !== user.userId) return {};
+    if (company || item.kind !== 'NOTE' || !user?.userId || item.actorId !== user.userId) return {};
     return {
       updated: updatedId === item.id,
       editButton: <button type="button" className="btn btn-link btn-sm p-0 note-edit" data-edit-note={item.id} aria-label="Edit this note" disabled={writing || held || loading} onClick={() => { clearNotices(); setEditing(item.id); }}>Edit</button>,
@@ -162,14 +176,14 @@ export default function ContactTimeline({ contactId, companyId }) {
   const onSaved = () => { setWriting(false); clearNotices(); setAdded(true); setQuery(FIRST); setReloadKey((key) => key + 1); };
 
   return (
-    <div className="card p-3 mb-3 contact-timeline" id="contactTimeline">
+    <div className="card p-3 mb-3 contact-timeline" id={company ? 'companyTimeline' : 'contactTimeline'}>
       <div className="d-flex flex-wrap justify-content-between align-items-center gap-2">
         <div>
-          <div className="panel-title">Engagement timeline</div>
-          <p className="text-secondary small mb-0">Notes, follow-ups and suggestion decisions for this contact.</p>
+          <div className="panel-title">{company ? 'Company timeline' : 'Engagement timeline'}</div>
+          <p className="text-secondary small mb-0">{company ? 'Notes, follow-ups and suggestion decisions for this company and all its contacts, including people who were removed.' : 'Notes, follow-ups and suggestion decisions for this contact.'}</p>
         </div>
         <div className="d-flex flex-wrap gap-2">
-          {error?.status !== 404 && <button type="button" className="btn btn-sm btn-outline-brand" id="timelineAddNote" disabled={writing || held} onClick={() => { clearNotices(); setWriting(true); }}>Add note</button>}
+          {!company && error?.status !== 404 && <button type="button" className="btn btn-sm btn-outline-brand" id="timelineAddNote" disabled={writing || held} onClick={() => { clearNotices(); setWriting(true); }}>Add note</button>}
           <select className="form-select form-select-sm w-auto" id="timelineKind" aria-label="Show" disabled={held} value={kind} onChange={(event) => change({ kind: event.target.value })}>
             <option value="">All activity</option>
             {Object.entries(TIMELINE_KINDS).map(([value, name]) => <option key={value} value={value}>{name}</option>)}
@@ -185,7 +199,7 @@ export default function ContactTimeline({ contactId, companyId }) {
       {added && <div className="alert alert-success small mt-3 mb-0" role="status" id="noteAddedNote">Note added.</div>}
       {deleted && <div className="alert alert-success small mt-3 mb-0" role="status" id="noteDeletedNote">Note deleted.</div>}
 
-      {error?.status === 404 && <p className="small text-secondary mt-3 mb-0" id="timelineGone">This history is not available: the contact was not found.</p>}
+      {error?.status === 404 && <p className="small text-secondary mt-3 mb-0" id="timelineGone">This history is not available: the {company ? 'company' : 'contact'} was not found.</p>}
       {error && error.status !== 404 && (
         <div className="mt-3">
           <ApiErrorAlert error={error} />
@@ -193,11 +207,11 @@ export default function ContactTimeline({ contactId, companyId }) {
         </div>
       )}
       {!error && !result && <LoadingState label="Loading history…" />}
-      {result && rows.length === 0 && <p className="small text-secondary mt-3 mb-0" id="timelineEmpty">{kind ? 'Nothing of this kind for this contact.' : 'No notes or follow-ups for this contact yet.'}</p>}
+      {result && rows.length === 0 && <p className="small text-secondary mt-3 mb-0" id="timelineEmpty">{kind ? `Nothing of this kind for this ${company ? 'company' : 'contact'}.` : `No notes or follow-ups for this ${company ? 'company' : 'contact'} yet.`}</p>}
       {result && rows.length > 0 && (
         <div aria-busy={loading} style={{ opacity: loading ? 0.55 : 1 }}>
           <ol className="timeline list-unstyled mt-3 mb-0" id="timelineList">
-            {rows.map((item) => <Item key={`${item.kind}-${item.id}`} item={item} {...noteProps(item)} />)}
+            {rows.map((item) => <Item key={`${item.kind}-${item.id}`} item={item} showContact={company} {...noteProps(item)} />)}
           </ol>
           <div className="mx-n3 mb-n3">
             <Pager result={result} rows={rows} limit={LIMIT} loading={loading || held} rangeId="timelineRange" onPrevious={() => turn(-1)} onNext={() => turn(1)} />

@@ -1957,3 +1957,39 @@ Lint and build pass.
 - `docs/smoke/score-real-ui-smoke.cjs` (expects "Not scored" on a manual score; not rerun)
 
 Lint and build pass. **Not verified:** phone width.
+
+## 2026-12-10 Company timeline on the company page (`notes-actions/timeline/get_all/?company_id=`, list B)
+
+**Backend, curl (scratchpad `ctl-curl.py`, 13/13, sample database, throwaway company with Anna and Ben):**
+- With `company_id` only, the list holds every contact's items and the company's own (`contactId` and `contactName` null): a note with no contact (made by Sales, accepted) and a follow-up with no contact.
+- After Ben is deleted, his note stays, with his name.
+- Newest first by default; `sort_order=asc` reverses. `kind=NOTE` narrows; lower case is a 400. Sales reads the same.
+- `company_id` with that company's contact gives only that contact's items; a contact of another company is a 400 "This contact does not belong to this company".
+- Neither id is a 400. An unknown or deleted company is a 404. A page past the end is a 400.
+
+**Screen:**
+- `ContactTimeline.jsx` takes `scope="company"` (`CompanyTimeline.jsx` gives it the page's company id) and asks with `company_id` only.
+- Each item starts with "About <contact>" (a link to the contact page) or "About the company (no contact)". The title is "Company timeline", and the description says it covers all contacts, including removed ones.
+- Kind filter, order and paging are the same as on the contact page (10 a page).
+- Read-only for now: no Add note, Edit or Delete on this card.
+- Mounted in `#companyTimelineRoot`, inside `#companySections`, after the engagement summary.
+
+**UI test (`docs/smoke/company-timeline-ui-smoke.cjs`, 15/15):**
+- The request (company_id only, desc, page 1, 10); placement; the server's order; title.
+- No write buttons; oldest first; the no-contact line; the contact link; the removed contact's name.
+- Page 2; the follow-ups filter; a stand-in 500 and "Try again".
+- The contact page still asks with `contact_id` only and keeps Add note, Edit and Delete, without "About" lines.
+
+`k24-ui-smoke.cjs` 10/10.
+
+**Main database, read-only (every non-GET blocked), ADMIN, MANAGER, SALES:** #50 shows 3 items (suggestion decisions and a follow-up), #26 shows 16 follow-ups over two pages, every item with an "About" line, and no 4xx or 5xx.
+
+**Changed:**
+- New: `src/components/CompanyTimeline.jsx`, `docs/smoke/company-timeline-ui-smoke.cjs`
+- `src/components/ContactTimeline.jsx`, `src/api/timeline.js`, `src/App.jsx`, `src/page-content/company.html`
+
+Lint and build pass.
+
+**Not verified:**
+- Phone width.
+- Re-reading after a change elsewhere on the page (a reload is needed).

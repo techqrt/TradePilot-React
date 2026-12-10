@@ -17,3 +17,13 @@ export async function fetchContactTimeline({ contactId, kind = '', sortOrder = '
   const { data } = await api.get('notes-actions/timeline/get_all/', { params, signal });
   return data;
 }
+
+// The whole company's history: company_id only. Items of every contact (also deleted ones, which keep their name) and items with no contact
+// (contactId null). Same paging, order and kind rules; a missing or deleted company is a 404. Never send an empty company_id.
+export async function fetchCompanyTimeline({ companyId, kind = '', sortOrder = 'desc', page = 1, limit = 10 }, { signal } = {}) {
+  if (!companyId) throw new Error('a company is required');
+  const params = { company_id: companyId, sort_order: sortOrder, page_num: page, limit };
+  if (kind) params.kind = kind;
+  const { data } = await api.get('notes-actions/timeline/get_all/', { params, signal });
+  return data;
+}
