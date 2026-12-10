@@ -6,28 +6,12 @@ import { useMayEditCompany } from '../auth/useMayEditCompany.js';
 import { useCompanyId, useCompanySection } from '../hooks/useCompanySection.js';
 import { dateTimeLabel, pick } from '../format/action.js';
 import { UNKNOWN } from '../format/company.js';
-import { NEXT_ACTIONS, SCORED_BY, TIERS, orderComponents, valueText, weightText } from '../format/score.js';
+import { NEXT_ACTIONS, SCORED_BY, TIERS, orderComponents, valueText } from '../format/score.js';
 import LongText from './LongText.jsx';
 import ScoreConfirm from './ScoreConfirm.jsx';
+import ScoreHistory from './ScoreHistory.jsx';
+import { Dimension } from './ScoreParts.jsx';
 import SectionState from './SectionState.jsx';
-
-function Dimension({ component }) {
-  const claims = component.evidenceClaimIds?.length || 0;
-  const why = component.value === null ? component.insufficientDataReason : component.rationale;
-  return (
-    <li className="score-row" data-dimension={component.dimension}>
-      <div className="d-flex justify-content-between align-items-baseline gap-2">
-        <span className="score-name">{component.label}</span>
-        <span className={component.value === null ? 'score-value score-none' : 'score-value'}>{valueText(component.value)}</span>
-      </div>
-      <small>{weightText(component.weightUsed)}{claims > 0 && ` · ${claims} evidence ${claims === 1 ? 'entry' : 'entries'}`}</small>
-      <details>
-        <summary>Why</summary>
-        <div className="score-why">{why || UNKNOWN}</div>
-      </details>
-    </li>
-  );
-}
 
 function Score({ score, systemScore }) {
   const tier = score.priorityTier && Object.hasOwn(TIERS, score.priorityTier) ? TIERS[score.priorityTier] : ['Priority unknown', 'pill-grey'];
@@ -60,7 +44,7 @@ function Score({ score, systemScore }) {
       )}
       <LongText content={score.explanation} what="explanation" textClass="score-explanation" buttonClass="score-more" />
       <ul className="list-unstyled row g-0 mt-2 mb-2" id="companyScoreDimensions">
-        {orderComponents(score.components).map((component) => <Dimension key={component.dimension} component={component} />)}
+        {orderComponents(score.components).map((component) => <Dimension key={component.dimension} component={component} manual={score.scoredByType === 'MANUAL'} />)}
       </ul>
       <p className="small text-secondary mb-0">The scores elsewhere on this page (such as Opportunity and Account fit) are separate profile fields; this score does not fill them.</p>
     </>
@@ -100,6 +84,7 @@ export default function CompanyScoreCard() {
       <SectionState data={data} error={error} retry={retry} loading="Loading the latest score…" />
       {data && !data.score && <p className="small mt-2 mb-0" id="companyScoreEmpty">This company has not been scored yet.</p>}
       {data?.score && <Score score={data.score} systemScore={data.systemScore} />}
+      {data?.score && <ScoreHistory key={id} companyId={id} currentScoreId={data.score.scoreId} version={data} />}
     </div>
   );
 }

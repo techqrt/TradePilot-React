@@ -24,6 +24,23 @@ export async function fetchLatestScore(companyId) {
 
 export const loadLatestScore = (companyId) => shared(`score:${companyId}`, () => fetchLatestScore(companyId));
 
+// GET scoring/score/get_all/?company_id=<n> -> the company's score history, newest first: Score rows WITHOUT components (score/get adds
+// them). scored_by_type MANUAL | SYSTEM (anything else 400); page_num (not `page`, which is ignored), limit 1 to 100, a page past the end
+// is a 400; sort_by uses response names (an unknown one is a 400). A missing or deactivated company is a 404; every role reads the same.
+// The newest row is NOT necessarily the current score (a later system score never replaces a manual one): the brief names the current one.
+export async function fetchScores(companyId, { page = 1, limit = 5, type = '' } = {}, { signal } = {}) {
+  if (!companyId) throw new Error('a company is required'); // an empty company_id would list every company's scores
+  const params = { company_id: companyId, page_num: page, limit };
+  if (type) params.scored_by_type = type;
+  const { data } = await api.get('scoring/score/get_all/', { params, signal });
+  return data;
+}
+
+export async function fetchScore(scoreId, { signal } = {}) {
+  const { data } = await api.get('scoring/score/get/', { params: { score_id: scoreId }, signal });
+  return data;
+}
+
 // POST scoring/score/create/ { company_id } -> the new score with its components (201). The server calculates it from the current
 // profile and keeps it FOR GOOD: a score cannot be edited or deleted, and every accepted call adds another one. Allowed: the
 // company's creator, its sales owner, a MANAGER or an ADMIN (403); 404 missing company; 409 when no scoring setup is active.

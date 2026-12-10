@@ -79,7 +79,7 @@ function differences(shown, score) {
     if (!row) { out.push(`${c.dimension}: missing`); continue; }
     const claims = c.evidenceClaimIds.length;
     const weight = c.weightUsed === null ? 'Not counted in the overall score' : `Counts for ${c.weightUsed}% of the overall score`;
-    expect(`${c.dimension} value`, row.value, c.value === null ? 'Not enough data' : `${c.value} / 100`);
+    expect(`${c.dimension} value`, row.value, c.value === null ? (score.scoredByType === 'MANUAL' ? 'Not scored' : 'Not enough data') : `${c.value} / 100`);
     expect(`${c.dimension} weight`, row.small, claims ? `${weight} · ${claims} evidence ${claims === 1 ? 'entry' : 'entries'}` : weight);
     expect(`${c.dimension} reason`, row.why, (c.value === null ? c.insufficientDataReason : c.rationale) || 'Unknown');
   }

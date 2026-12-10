@@ -1919,3 +1919,41 @@ Lint and build pass.
 - The main database: all its runs have ended, so the button cannot appear there without a real, paid run.
 - A real run stopped mid-step: a step already running may still store what it finds.
 - Phone width.
+
+## 2026-12-10 Score history on the company page (`scoring/score/get_all/` + `score/get`, list B)
+
+**Backend, curl (scratchpad `hist-curl.py`, 19/19, sample database; throwaway company #167 given two system and two manual scores):**
+- Newest first, and rows have no components. Sales reads the same as Manager.
+- `scored_by_type` MANUAL or SYSTEM, anything else 400; `priority_tier` filters; `sort_by` takes response names (an unknown one is a 400 "Unsupported column name").
+- `page_num` pages and `page` is ignored; a page past the end is a 400; `limit` must be 1 to 100.
+- An unknown company is 404, text is 400, a company never scored is 200 with an empty list, no token is 401.
+- A server score of a company with no data has no overall number and no tier.
+- A Sales user who neither created nor owns the company cannot enter a manual score (403), as already known.
+
+**Screen:**
+- "Show score history" under the current score. Nothing is read until it is opened.
+- 5 a page, with the shared Pager. A type filter (All, Entered by a person, Calculated by the server) goes back to page 1.
+- Each row shows the date, the overall number or "No overall score", the tier, who scored it, the setup version, the research run, the next action and the product.
+- A "Current score" pill marks the score the brief names. That is not necessarily the newest row: a later server score never replaces one entered by a person.
+- "Show dimensions" reads that score with `score/get`.
+- The history reads again when a new score is saved from the card. A page past the end falls back to page 1. An error shows "Try again" and no server text.
+- `Dimension` moved to `ScoreParts.jsx`. For a manual score, a dimension with no value reads **"Not scored"** (the server's reason: "Not scored by the person who entered this score"); for a server score it still reads "Not enough data". This also applies to the current score card.
+
+**UI test (`docs/smoke/score-history-ui-smoke.cjs`, 15/15; the first rerun timed out before any check, most likely the sample sign-in limit after back-to-back runs, and the next run passed):**
+- Closed with no request, then opened with one request (company, page 1, limit 5).
+- Six scores, newest first like the server; the current pill on the newest manual score, not the newest row.
+- A server score with no overall number; a manual row with its number, tier, person and product.
+- Page 2; the manual filter; dimensions (11, six at 90, five "Not scored"); hide.
+- Scoring from the card raises the count to 7 at once.
+- Stand-ins: a 500 with no server text, then "Try again"; an empty answer.
+- Hide.
+- The suite deletes its company at the end, but the scores stay (they are permanent).
+
+**Main database, read-only (every non-GET blocked), #50 as ADMIN, MANAGER, SALES:** one score, marked current, 11 dimensions, no 4xx or 5xx. Main holds at most one score per company today.
+
+**Changed:**
+- New: `src/components/ScoreHistory.jsx`, `src/components/ScoreParts.jsx`, `docs/smoke/score-history-ui-smoke.cjs`
+- `src/components/CompanyScoreCard.jsx`, `src/api/scoring.js`
+- `docs/smoke/score-real-ui-smoke.cjs` (expects "Not scored" on a manual score; not rerun)
+
+Lint and build pass. **Not verified:** phone width.
