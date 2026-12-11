@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { createCriteria, updateCriteria } from '../api/criteria.js';
-import { NAME_MAX, SOURCE_STATE_TEXT, changesOf, createBody, emptyCriteria, formOf, problemsOf } from '../format/criteria.js';
+import { NAME_MAX, SOURCE_STATE_TEXT, changesOf, createBody, emptyCriteria, formOf, problemsOf, thresholdNote } from '../format/criteria.js';
 import ApiErrorAlert from './ApiErrorAlert.jsx';
 
 // Make or change one saved set of research choices (POST / PUT research/criteria/). Saving starts nothing and costs nothing.
@@ -62,7 +62,7 @@ export default function CriteriaForm({ options, set, onSaved, onCancel }) {
           <select className="form-select" id="criteriaThreshold" value={values.evidenceThreshold} disabled={busy} onChange={(e) => put('evidenceThreshold', e.target.value)}>
             {options.evidenceThresholds.map((d) => <option key={d.value} value={d.value}>{d.label}</option>)}
           </select>
-          <div className="form-text" id="criteriaThresholdNote">Saved with the run, but not applied yet: it does not change what a run keeps.</div></div>
+          <div className="form-text" id="criteriaThresholdNote">{thresholdNote(options.evidenceThresholds.find((d) => d.value === values.evidenceThreshold))}</div></div>
         <div className="col-md-4"><label className="form-label" htmlFor="criteriaRecency">Recency window</label>
           <select className="form-select" id="criteriaRecency" value={values.recency} disabled={busy} onChange={(e) => put('recency', e.target.value)}>
             {options.recencies.map((d) => <option key={d.value} value={d.value}>{d.label}</option>)}

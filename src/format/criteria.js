@@ -33,3 +33,17 @@ export function problemsOf(values) {
   if (!values.sources.some((key) => READERS.includes(key))) p.sources = 'Keep web search or the website reader ticked, or the run has nothing to read.';
   return p;
 }
+
+// What each evidence threshold does when a run ends (applied since 2026-12-10, docs/frontend-changes-threshold.md). Shown only when the
+// server marks the choice `enforced`; otherwise the screen says it is saved but not applied. A field's verification status never changes.
+export const THRESHOLD_EFFECT = {
+  ANY_SOURCE: 'Nothing extra: a run keeps what it finds.',
+  PREFER_CORROBORATED: 'When a run ends, it opens a research gap for each field the business wants confirmed by two kinds of source that rests on one kind only.',
+  TWO_INDEPENDENT: 'When a run ends, it opens a research gap for every field the run found that rests on one kind of independent source only.',
+};
+export function thresholdNote(option) {
+  if (!option) return '';
+  if (option.enforced !== true) return 'Saved with the run, but not applied yet: it does not change what a run keeps.';
+  const effect = Object.hasOwn(THRESHOLD_EFFECT, option.value) ? THRESHOLD_EFFECT[option.value] : 'Applied when a run ends.';
+  return `${effect} A stopped run applies nothing, and a field's verification status is never changed by it.`;
+}

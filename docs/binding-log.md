@@ -2296,3 +2296,23 @@ Backend note: `docs/frontend-changes-lead-source.md`. The profile dropdown for `
 - Lint and build pass.
 
 **Not verified:** an import on main (an upload is stored even before it runs); phone width of the card.
+
+## 2026-12-11 The research evidence threshold is applied (`research/criteria/options/get/`; list A item 3)
+
+Backend note: `docs/frontend-changes-threshold.md`. On the sample AND on main (read-only GET), all three `evidenceThresholds` answer `enforced: true`.
+
+**Screen:** the note under "Evidence threshold" on the saved research choices form follows the chosen option. When the server marks it applied, the note says what happens when a run ends:
+- "Any source": nothing extra.
+- "Prefer corroborated": a research gap for each field the dictionary wants from two kinds of source that rests on one.
+- "Two independent sources": a gap for every field the run found that rests on one kind of independent source.
+
+It also says that a stopped run applies nothing and that a field's verification status never changes. If the server marks a choice not applied, the old "saved but not applied yet" text shows. The gaps themselves are ordinary OPEN gaps with reason NEEDS_VERIFICATION, which the gap card and evidence review already show, so nothing else changed.
+
+**Tests:**
+- `docs/smoke/criteria-ui-smoke.cjs`: 21/21 on the sample. Check 3 now reads the note for all three choices, plus a stand-in with `enforced: false`.
+- Read-only look on MAIN as ADMIN, MANAGER, SALES: the new form shows the note; nothing written.
+- Lint and build pass.
+
+**Changed:** `src/format/criteria.js` (`THRESHOLD_EFFECT`, `thresholdNote`), `src/components/CriteriaForm.jsx`, `docs/smoke/criteria-ui-smoke.cjs`.
+
+**Not verified:** a real research run that raises such a gap (it costs money).

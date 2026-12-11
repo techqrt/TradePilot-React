@@ -47,7 +47,18 @@ const pause = (ms) => new Promise((r) => setTimeout(r, ms));
 
   await page.click('#criteriaNew'); await page.waitForSelector('#criteriaForm');
   check('2  REAL: the form shows 12 questions from the server, three depths, a recency list, the sources with their state, and web search + website ticked by default', (await page.locator('#criteriaQuestions input').count()) === 12 && (await page.locator('#criteriaDepth option').count()) === 3 && (await page.locator('#criteriaSources input').count()) === 4 && (await page.locator('#criteriaSources input:checked').count()) === 2 && /Available|Switched off/.test(await page.locator('#criteriaSources').innerText()));
-  check('3  REAL: the evidence threshold says it is saved but not applied yet', /not applied yet/.test(await page.locator('#criteriaThresholdNote').innerText()));
+  // Since 2026-12-10 the server applies the threshold (enforced: true); the note follows the chosen option (list A item 3, 2026-12-11).
+  const note = () => page.locator('#criteriaThresholdNote').innerText();
+  const notes = {};
+  for (const v of ['PREFER_CORROBORATED', 'TWO_INDEPENDENT', 'ANY_SOURCE']) { await page.selectOption('#criteriaThreshold', v); notes[v] = await note(); }
+  check('3  REAL: the threshold note follows the choice and says what happens when a run ends (the server marks every choice applied)', /Nothing extra/.test(notes.ANY_SOURCE) && /two kinds of source/.test(notes.PREFER_CORROBORATED) && /every field the run found/.test(notes.TWO_INDEPENDENT) && Object.values(notes).every((t) => /verification status is never changed/.test(t) && !/not applied yet/.test(t)), JSON.stringify(notes));
+  await page.route('**/api/v1/research/criteria/options/get/**', async (r) => { const resp = await r.fetch(); const json = await resp.json(); json.data.evidenceThresholds.forEach((t) => { t.enforced = false; }); await r.fulfill({ response: resp, json }); });
+  await page.reload(); await page.waitForSelector('#criteriaPanel'); await page.waitForTimeout(800);
+  await page.click('#criteriaNew'); await page.waitForSelector('#criteriaForm');
+  check('3  SIM: a server that marks the threshold not applied gets the old "saved but not applied yet" note', /not applied yet/.test(await note()));
+  await page.unroute('**/api/v1/research/criteria/options/get/**');
+  await page.reload(); await page.waitForSelector('#criteriaPanel'); await page.waitForTimeout(800);
+  await page.click('#criteriaNew'); await page.waitForSelector('#criteriaForm');
   await page.click('#criteriaSave');
   check('4  REAL: no name and no question is refused on screen with no request', /Give the set a name/.test(await page.locator('#criteriaNameError').innerText()) && /at least one question/.test(await page.locator('#criteriaQuestionsError').innerText()) && sent.length === 0);
   await page.fill('#criteriaName', `CUI ${tag} A`);
