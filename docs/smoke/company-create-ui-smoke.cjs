@@ -8,8 +8,10 @@ const fs = require('fs');
 const req = createRequire(process.cwd() + '/package.json');
 const { chromium } = req('playwright');
 
-const BASE = process.env.BASE_URL || 'http://localhost:5173';
-const API = 'http://127.0.0.1:8000/api/v1';
+const BASE = process.env.BASE_URL || 'http://localhost:5175';
+// Since 2026-12-11 this suite runs against the throwaway SAMPLE database only (it writes data); it refuses anything else.
+const API = process.env.API_URL || 'http://127.0.0.1:8001/api/v1';
+if (!API.includes(':8001')) { console.log('STOP: this suite writes data and must only run against the sample database on port 8001'); process.exit(2); }
 const E = process.env;
 const results = [];
 const check = (name, ok, detail = '') => { results.push(ok); console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? '  -> ' + detail : ''}`); };
@@ -62,8 +64,10 @@ const fail = (route, status, body) => route.fulfill({ status, contentType: 'appl
   const pageText = await page.locator('.page').innerText();
   check('1  REAL: "Add company" on the Companies list opens /company-new; the form has NO generic Demo badge and none of the sample-only fields (Industry, Company size, City, HS code, Target product, Notes, Save & enrich)',
     page.url().endsWith('/company-new') && (await page.locator('.page .alert-warning').count()) === 0 && !/Industry|Company size|HS code|Target product|Notes|enrich|Westfield|Aakash/i.test(pageText), pageText.replace(/\s+/g, ' ').slice(0, 160));
-  await page.waitForFunction(() => document.querySelector('#companyOwner')?.value !== 'Loading…');
-  check('1  REAL: the fields are the API\'s: name, domain, country code, type, owner, external reference; the owner box is read-only, disabled, and shows the SIGNED-IN user\'s name (not Unassigned)', (await page.locator('#companyNewForm input, #companyNewForm select').count()) === 6 && (await page.inputValue('#companyOwner')) === adminLogin.user.name && (await page.locator('#companyOwner').isDisabled()) && (await page.locator('#companyOwner').getAttribute('readonly')) !== null && !/Unassigned/.test(await page.locator('#companyNewForm').innerText()), await page.inputValue('#companyOwner'));
+  await page.waitForFunction(() => { const box = document.querySelector('#companyOwner'); const text = box?.tagName === 'SELECT' ? box.selectedOptions[0]?.textContent : box?.value; return Boolean(text) && !text.startsWith('Loading…'); });
+  const ownerText = async () => page.$eval('#companyOwner', (box) => box.selectedOptions[0].textContent);
+  // Since step 2 (2026-12-07) the owner is a people picker that starts on the signed-in user ("<name> (you)").
+  check('1  REAL: the fields are the API\'s: name, domain, country code, type, owner, external reference; the owner is a people picker starting on the SIGNED-IN user, with other people to choose', (await page.locator('#companyNewForm input, #companyNewForm select').count()) === 6 && (await page.inputValue('#companyOwner')) === 'me' && (await ownerText()) === `${adminLogin.user.name} (you)` && (await page.locator('#companyOwner option').count()) > 1 && !/Unassigned/.test(await page.locator('#companyNewForm').innerText()), await ownerText());
 
   // ================= REAL: rejected on the screen, NO request =================
   const noPost = async (name, setup, expectField, expectText) => {
@@ -142,9 +146,9 @@ const fail = (route, status, body) => route.fulfill({ status, contentType: 'appl
   await page.route('**/api/v1/auth/me/**', async (r) => { await sleep(2500); r.continue(); });
   await page.reload();
   await page.waitForSelector('#companyNewForm');
-  const early = { owner: await page.inputValue('#companyOwner'), disabled: await page.locator('#companyNewForm button[type="submit"]').isDisabled() };
-  await page.waitForFunction(() => document.querySelector('#companyOwner')?.value !== 'Loading…', null, { timeout: 8000 });
-  check('4  SIM: right after a reload (profile still loading) the owner box reads "Loading…" and Save is disabled; once the profile arrives it shows the name and Save is enabled', early.owner === 'Loading…' && early.disabled && (await page.inputValue('#companyOwner')) === adminLogin.user.name && !(await page.locator('#companyNewForm button[type="submit"]').isDisabled()), JSON.stringify(early));
+  const early = { owner: await page.$eval('#companyOwner', (box) => (box.tagName === 'SELECT' ? box.selectedOptions[0]?.textContent : box.value)), disabled: await page.locator('#companyNewForm button[type="submit"]').isDisabled() };
+  await page.waitForFunction(() => { const box = document.querySelector('#companyOwner'); const text = box?.tagName === 'SELECT' ? box.selectedOptions[0]?.textContent : box?.value; return Boolean(text) && !text.startsWith('Loading…'); }, null, { timeout: 8000 });
+  check('4  SIM: right after a reload (profile still loading) the owner box reads "Loading…" and Save is disabled; once the profile arrives it shows the name and Save is enabled', /^Loading…/.test(early.owner) && early.disabled && (await page.$eval('#companyOwner', (box) => box.selectedOptions[0].textContent)) === `${adminLogin.user.name} (you)` && !(await page.locator('#companyNewForm button[type="submit"]').isDisabled()), JSON.stringify(early));
   await page.unroute('**/api/v1/auth/me/**');
   await fill(page, typed);
   let hits = 0;
@@ -164,7 +168,7 @@ const fail = (route, status, body) => route.fulfill({ status, contentType: 'appl
   await sleep(3000);
   await uiLogin(page, E.TP_SALES_EMAIL, E.TP_SALES_PASSWORD);
   await go(page, '/company-new'); await page.waitForSelector('#companyNewForm');
-  await page.waitForFunction(() => document.querySelector('#companyOwner')?.value !== 'Loading…');
+  await page.waitForFunction(() => { const box = document.querySelector('#companyOwner'); const text = box?.tagName === 'SELECT' ? box.selectedOptions[0]?.textContent : box?.value; return Boolean(text) && !text.startsWith('Loading…'); });
   const nameB = `SMOKE-${TS}-ui-B`;
   await fill(page, { companyName: nameB });
   await submit(page);

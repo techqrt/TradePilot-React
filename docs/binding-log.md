@@ -2221,3 +2221,30 @@ Lint and build pass.
 **Not verified:**
 - Opening the file in Excel or Numbers (the tests read it back as text).
 - Phone width.
+
+## 2026-12-11 The ten stale write suites brought up to date (sample database only; last item of list B)
+
+No app code changed. The older suites that write data had fallen behind the screens and depended on records in the MAIN database. Since today every one of them:
+- runs only against the throwaway sample database (`API_URL` defaults to port 8001; any other port stops the suite before it writes anything);
+- uses a web server on port 5175 by default;
+- creates its own throwaway companies, contacts and follow-ups, and deletes the companies at the end (which hides their contacts and follow-ups too). The suites that compare records report the pre-existing ones identical.
+
+**Results (final runs):**
+
+| Suite | Result | What changed |
+|---|---|---|
+| `company-create-ui-smoke.cjs` | 27/27 | the owner is a people picker (first choice "<name> (you)"); waits for "Loading…" to go |
+| `company-edit-ui-smoke.cjs` | 34/34 | own TARGET (by Sales) and OTHER (by Admin) companies; ignores `expected_updated_at` when comparing bodies but checks it was sent; owner choices keep / other people / none; the facts check looks only inside the header |
+| `company-delete-ui-smoke.cjs` | 32/32 | new wording ("can undo the delete right after it", "those warnings are hidden too") |
+| `contact-delete-ui-smoke.cjs` | 33/33 | own companies; checks that an OPEN follow-up BLOCKS the delete, then cancels it through the API and deletes; drafts no longer block |
+| `contact-delete-curl.sh` | all as expected | own companies; case 21 (open follow-up) is now a 409; 21b deletes after cancelling |
+| `followup-create-ui-smoke.cjs` | 47/47 | own companies and contacts, including a Do-not-contact one; assignee `me` = "Me (<name>)" |
+| `followup-status-ui-smoke.cjs` | 43/43 | a throwaway pool of 11 follow-ups in every status plus a Do-not-contact contact (it no longer uses #10 to #22 on main); `expected_updated_at` handled as above |
+| `profile-edit-ui-smoke.cjs` | 45/45 | the stage is a dropdown (it chooses "Quotation"); amounts: 12345678901234.567891 refused, 999999999999.99 saved |
+| `companies-list-real-smoke.cjs` | 23/23 | the ground truth asks for newest first like the screen; columns since K2.2 (Contacts, Current score, Created by) |
+| `contacts-list-real-smoke.cjs` | 28/28 | one filter box per field (K2.1), checked one by one and in two combinations, with the dedicated parameters (no `filter_key`); the Company cell shows the owner; DELETES its company at the end (it used to leave the data on purpose) |
+| `profile-clear-ui-smoke.cjs` | 33/33 | port guard only |
+
+**Found on the way:** `companies/contact/delete/` with the `contact_id` in a JSON body now answers 400. The old quirk (accepted) is gone.
+
+**Not rerun:** the read-only suites that were already brought up to date on 2026-12-09. `engagement-ui-smoke.cjs` and `followup-detail-ui-smoke.cjs` still hard-code port 8000; they were not run.

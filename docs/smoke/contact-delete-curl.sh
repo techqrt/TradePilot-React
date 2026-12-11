@@ -4,7 +4,9 @@
 # never company 14) and one throwaway follow-up, and deletes ONLY those; anything left is removed in a final sweep. It NEVER sends the id of an existing record:
 # even the malformed ids are built from a throwaway id. Created ids are appended to $TP_SCRATCH/created-contacts.txt.
 # A case EXPECTED to be refused that answers 200 prints "!!! UNEXPECTED SUCCESS". ADMIN is optional and not used.
-API=http://127.0.0.1:8000/api/v1
+# Since 2026-12-11: the throwaway SAMPLE database only (it writes data).
+API=${API_URL:-http://127.0.0.1:8001/api/v1}
+case "$API" in *:8001*) ;; *) echo 'STOP: sample database (port 8001) only'; exit 2;; esac
 DEL=$API/companies/contact/delete/
 TS=$(date +%s)
 LOG=${TP_SCRATCH:-/tmp}/created-contacts.txt
@@ -16,8 +18,11 @@ M=$(login $TP_MANAGER_EMAIL $TP_MANAGER_PASSWORD "['accessToken']"); S=$(login $
 [[ -z "$M" || -z "$S" || "$M" = None || "$S" = None ]] && { echo "!!! could not sign in"; exit 2; }
 G() { curl -s -H "Authorization: Bearer $M" "$API/$1"; }
 SID=$(curl -s -H "Authorization: Bearer $S" $API/auth/me/ | json "['data']['userId']")
-O26=$(G 'companies/company/get/?company_id=26' | json "['data']['ownerId']"); O27=$(G 'companies/company/get/?company_id=27' | json "['data']['ownerId']")
-echo "precondition: SALES is user $SID; company 26 owner=$O26, company 27 owner=$O27"
+# Since 2026-12-11 (sample database): two throwaway companies stand in for main's #26 (A) and #27 (B, owned by SALES); deleted at the end.
+CA=$(curl -s -X POST -H 'Content-Type: application/json' -H "Authorization: Bearer $M" -d "{\"display_name\":\"SMOKE-$TS contact-delete-curl A\"}" $API/companies/company/create/ | json "['data']['companyId']")
+CB=$(curl -s -X POST -H 'Content-Type: application/json' -H "Authorization: Bearer $M" -d "{\"display_name\":\"SMOKE-$TS contact-delete-curl B\",\"owner_id\":$SID}" $API/companies/company/create/ | json "['data']['companyId']")
+O26=$(G "companies/company/get/?company_id=$CA" | json "['data']['ownerId']"); O27=$(G "companies/company/get/?company_id=$CB" | json "['data']['ownerId']")
+echo "precondition: SALES is user $SID; company A #$CA owner=$O26, company B #$CB owner=$O27"
 [[ "$O27" = "$SID" && "$O26" != "$SID" ]] || { echo "!!! the ownership these tests rely on does not hold; stopping before any write"; exit 2; }
 G 'companies/contact/get_all/?page_num=1&limit=100&sort_by=contactId&sort_order=asc' | json "['data']" > $TMP/contacts-before.txt
 G 'notes-actions/action/get_all/?page_num=1&limit=100&sort_by=actionId&sort_order=asc' | json "['data']" > $TMP/actions-before.txt
@@ -42,15 +47,15 @@ inlist() { G "companies/contact/get_all/?limit=100&search_key=$TS%20delete-test"
 ctotal() { G "companies/contact/get_all/?limit=1&company_id=$1" | json "['data']['totalCount']"; }
 
 echo; echo "################ setup: throwaway contacts"
-make $M "T1 MANAGER in 26 (SALES: not creator, not owner)" "{\"company_id\":26,\"full_name\":\"$(name 1)\"}"; T1=$NEW
-make $S "T2 SALES in 26 (SALES is the creator)" "{\"company_id\":26,\"full_name\":\"$(name 2)\"}"; T2=$NEW
-make $M "T3 MANAGER in 27 (SALES owns the company, did not add it)" "{\"company_id\":27,\"full_name\":\"$(name 3)\"}"; T3=$NEW
-make $S "T4 SALES in 26 (a MANAGER deletes it)" "{\"company_id\":26,\"full_name\":\"$(name 4)\"}"; T4=$NEW
-make $M "T5 MANAGER in 26 with an email and a linked follow-up" "{\"company_id\":26,\"full_name\":\"$(name 5)\",\"email\":\"smoke-$TS-t5@example.com\"}"; T5=$NEW
-make $M "T6 MANAGER in 27 (id in a JSON body)" "{\"company_id\":27,\"full_name\":\"$(name 6)\"}"; T6=$NEW
-make $M "T7 MANAGER in 27 (repeated parameter)" "{\"company_id\":27,\"full_name\":\"$(name 7)\"}"; T7=$NEW
+make $M "T1 MANAGER in 26 (SALES: not creator, not owner)" "{\"company_id\":$CA,\"full_name\":\"$(name 1)\"}"; T1=$NEW
+make $S "T2 SALES in 26 (SALES is the creator)" "{\"company_id\":$CA,\"full_name\":\"$(name 2)\"}"; T2=$NEW
+make $M "T3 MANAGER in 27 (SALES owns the company, did not add it)" "{\"company_id\":$CB,\"full_name\":\"$(name 3)\"}"; T3=$NEW
+make $S "T4 SALES in 26 (a MANAGER deletes it)" "{\"company_id\":$CA,\"full_name\":\"$(name 4)\"}"; T4=$NEW
+make $M "T5 MANAGER in 26 with an email and a linked follow-up" "{\"company_id\":$CA,\"full_name\":\"$(name 5)\",\"email\":\"smoke-$TS-t5@example.com\"}"; T5=$NEW
+make $M "T6 MANAGER in 27 (id in a JSON body)" "{\"company_id\":$CB,\"full_name\":\"$(name 6)\"}"; T6=$NEW
+make $M "T7 MANAGER in 27 (repeated parameter)" "{\"company_id\":$CB,\"full_name\":\"$(name 7)\"}"; T7=$NEW
 [[ ${#CREATED} -eq 7 ]] || { echo "!!! setup incomplete; sweeping"; for id in $CREATED; do dele $M "?contact_id=$id" >/dev/null; done; exit 2; }
-echo "created: $CREATED | in the list: $(inlist) | company 26: $(ctotal 26), company 27: $(ctotal 27)"
+echo "created: $CREATED | in the list: $(inlist) | company A: $(ctotal $CA), company B: $(ctotal $CB)"
 
 echo; echo "################ shape and validation, all aimed at throwaway #$T1 (every one must be refused)"
 d "1 no token" "" "?contact_id=$T1" reject
@@ -86,17 +91,19 @@ echo "   #$T7 afterwards: read HTTP $(rd $T7)"
 echo; echo "################ what the server does afterwards"
 echo "read #$T2: HTTP $(rd $T2) | body: $(G "companies/contact/get/?contact_id=$T2")"
 echo "update on deleted #$T2: $(curl -s -w ' HTTP %{http_code}' -X PUT -H 'Content-Type: application/json' -H "Authorization: Bearer $M" -d "{\"contact_id\":$T2,\"job_title\":\"x\"}" $API/companies/contact/update/)"
-echo "in the list: $(inlist) | company 26: $(ctotal 26), company 27: $(ctotal 27)"
+echo "in the list: $(inlist) | company A: $(ctotal $CA), company B: $(ctotal $CB)"
 
 echo; echo "################ a follow-up linked to a deleted contact"
-fr=$(curl -s -X POST -H 'Content-Type: application/json' -H "Authorization: Bearer $M" -d "{\"action_type\":\"CALL\",\"company_id\":26,\"contact_id\":$T5,\"title\":\"$(name F1)\",\"status\":\"OPEN\",\"assigned_to_id\":2,\"due_at\":\"$(iso 48)\"}" $API/notes-actions/action/create/)
+fr=$(curl -s -X POST -H 'Content-Type: application/json' -H "Authorization: Bearer $M" -d "{\"action_type\":\"CALL\",\"company_id\":$CA,\"contact_id\":$T5,\"title\":\"$(name F1)\",\"status\":\"OPEN\",\"assigned_to_id\":2,\"due_at\":\"$(iso 48)\"}" $API/notes-actions/action/create/)
 F1=$(echo "$fr" | json "['data']['actionId']"); [[ -z "$F1" || "$F1" = None ]] && { echo "!!! could not create the follow-up: $fr"; F1=; } || { echo "$F1 $(date -u +%FT%TZ) throwaway follow-up for the contact delete test" >> ${TP_SCRATCH:-/tmp}/created-actions.txt; echo "made follow-up #$F1 for contact #$T5"; }
 act() { G "notes-actions/action/get/?action_id=$F1" | python3 -c "import sys,json;d=json.load(sys.stdin);a=d.get('data') or {};print(d['status'],d.get('message'),'status=',a.get('status'),'contactId=',a.get('contactId'),'contactName=',a.get('contactName'),'overdue=',a.get('isOverdue'))"; }
 mine() { G 'notes-actions/action/count/?assigned_to=me' | json "['data']['byStatus']"; }
 put() { curl -s -w ' HTTP %{http_code}' -X PUT -H 'Content-Type: application/json' -H "Authorization: Bearer $M" -d "$2" $API/notes-actions/action/$1/ | python3 -c "import sys;s=sys.stdin.read();b,c=s.rsplit(' HTTP ',1);import json;d=json.loads(b);a=d.get('data') or {};print('HTTP',c,d.get('message'),d.get('error','') or '', 'contactId=',a.get('contactId'),'contactName=',a.get('contactName'))"; }
 if [[ -n "$F1" ]]; then
   echo "before: $(act) | MANAGER's own counts $(mine)"
-  d "21 MANAGER deletes #$T5 (it has an open follow-up)" $M "?contact_id=$T5"
+  d "21 MANAGER deletes #$T5 while it has an OPEN follow-up (refused since 2026-12-07: 409)" $M "?contact_id=$T5" reject
+  echo "cancel the follow-up first: $(put update_status "{\"action_id\":$F1,\"status\":\"CANCELLED\"}")"
+  d "21b MANAGER deletes #$T5 now that its follow-up is cancelled" $M "?contact_id=$T5"
   echo "after: read follow-up: $(act)"
   echo "after: MANAGER's own counts $(mine)"
   echo "after: follow-up in the list? $(G "notes-actions/action/get_all/?limit=100&search_key=$TS%20delete-test" | python3 -c "import sys,json;print([(a['actionId'],a['contactId'],a['contactName']) for a in json.load(sys.stdin)['data']['data']])")"
@@ -105,17 +112,18 @@ if [[ -n "$F1" ]]; then
   echo "after: re-send the same contact_id:  $(put update "{\"action_id\":$F1,\"contact_id\":$T5}")"
   echo "after: move it to IN_PROGRESS:       $(put update_status "{\"action_id\":$F1,\"status\":\"IN_PROGRESS\"}")"
   echo "after: remove the contact from it:   $(put update "{\"action_id\":$F1,\"contact_id\":null}")"
-  nr=$(curl -s -w ' HTTP %{http_code}' -X POST -H 'Content-Type: application/json' -H "Authorization: Bearer $M" -d "{\"action_type\":\"CALL\",\"company_id\":26,\"contact_id\":$T5,\"title\":\"$(name F2)\"}" $API/notes-actions/action/create/)
+  nr=$(curl -s -w ' HTTP %{http_code}' -X POST -H 'Content-Type: application/json' -H "Authorization: Bearer $M" -d "{\"action_type\":\"CALL\",\"company_id\":$CA,\"contact_id\":$T5,\"title\":\"$(name F2)\"}" $API/notes-actions/action/create/)
   echo "after: a NEW follow-up for the deleted contact: $(echo "$nr" | cut -c1-240)"
   F2=$(echo "${nr% HTTP *}" | json "['data']['actionId']"); [[ -n "$F2" && "$F2" != None ]] && echo "!!! UNEXPECTED CREATE: follow-up #$F2 for a deleted contact (swept below)"
-  make $M "T8 re-uses T5's email in the same company" "{\"company_id\":26,\"full_name\":\"$(name 8)\",\"email\":\"smoke-$TS-t5@example.com\"}"; T8=$NEW
+  make $M "T8 re-uses T5's email in the same company" "{\"company_id\":$CA,\"full_name\":\"$(name 8)\",\"email\":\"smoke-$TS-t5@example.com\"}"; T8=$NEW
   for f in $F1 $F2; do [[ -n "$f" && "$f" != None ]] && echo "sweep follow-up #$f: $(curl -s -o /dev/null -w '%{http_code}' -X DELETE -H "Authorization: Bearer $M" "$API/notes-actions/action/delete/?action_id=$f")"; done
 fi
 
 echo; echo "################ final sweep (throwaway contacts still active)"
 for id in $CREATED; do [[ $(rd $id) = 200 ]] && echo "sweep contact #$id: $(curl -s -o /dev/null -w '%{http_code}' -X DELETE -H "Authorization: Bearer $M" "$DEL?contact_id=$id")"; done
-echo "in the list: $(inlist) | company 26: $(ctotal 26), company 27: $(ctotal 27)"
+echo "in the list: $(inlist) | company A: $(ctotal $CA), company B: $(ctotal $CB)"
 G 'companies/contact/get_all/?page_num=1&limit=100&sort_by=contactId&sort_order=asc' | json "['data']" > $TMP/contacts-after.txt
 G 'notes-actions/action/get_all/?page_num=1&limit=100&sort_by=actionId&sort_order=asc' | json "['data']" > $TMP/actions-after.txt
 cmp -s $TMP/contacts-before.txt $TMP/contacts-after.txt && echo "every pre-existing contact is IDENTICAL (total $(G 'companies/contact/get_all/?limit=1' | json "['data']['totalCount']"))" || echo "!!! the contacts list differs from before"
 cmp -s $TMP/actions-before.txt $TMP/actions-after.txt && echo "every pre-existing follow-up is IDENTICAL (total $(G 'notes-actions/action/get_all/?limit=1' | json "['data']['totalCount']"))" || echo "!!! the follow-ups list differs from before"
+for c in $CA $CB; do echo "delete throwaway company #$c: $(curl -s -o /dev/null -w '%{http_code}' -X DELETE -H "Authorization: Bearer $M" "$API/companies/company/delete/?company_id=$c")"; done

@@ -9,8 +9,10 @@ const fs = require('fs');
 const req = createRequire(process.cwd() + '/package.json');
 const { chromium } = req('playwright');
 
-const BASE = process.env.BASE_URL || 'http://localhost:5173';
-const API = 'http://127.0.0.1:8000/api/v1';
+const BASE = process.env.BASE_URL || 'http://localhost:5175';
+// Since 2026-12-11 this suite runs against the throwaway SAMPLE database only (it writes data); it refuses anything else.
+const API = process.env.API_URL || 'http://127.0.0.1:8001/api/v1';
+if (!API.includes(':8001')) { console.log('STOP: this suite writes data and must only run against the sample database on port 8001'); process.exit(2); }
 const E = process.env;
 const TS = Date.now();
 const PREFIX = `SMOKE-${TS}`;
@@ -26,7 +28,8 @@ const call = async (method, path, body) => {
   let json = null; try { json = await r.json(); } catch { /* none */ }
   return { status: r.status, json };
 };
-const list = async (params) => (await call('GET', `companies/company/get_all/?${new URLSearchParams(params)}`)).json.data;
+// The screen lists newest first by default (since 2026-11-01); the server's own default is by name, so ask for the screen's order.
+const list = async (params) => (await call('GET', `companies/company/get_all/?${new URLSearchParams({ sort_by: 'createdAt', sort_order: 'desc', ...params })}`)).json.data;
 
 const created = []; // { companyId, displayName }
 const saveKeep = () => fs.writeFileSync(KEEP, JSON.stringify({ prefix: PREFIX, created }), { mode: 0o600 });
@@ -97,7 +100,8 @@ const searchFor = async (page, text) => { await page.fill('[aria-label="Search c
     const cells = await rowCells(page);
     let cellProblems = [];
     truth1.data.forEach((c, i) => {
-      const [name, kind, market, conf, owner, added] = cells[i];
+      // Columns since K2.2 (2026-12-07): Company, Kind, Market, Contacts, Current score, Identity confidence, Owner, Created by, Added.
+      const [name, kind, market, , , conf, owner, , added] = cells[i];
       const expect = {
         domain: c.primaryDomain || 'Unknown',
         kind: KIND_LABEL[c.entityKind] || 'Unknown',
@@ -117,7 +121,7 @@ const searchFor = async (page, text) => { await page.fill('[aria-label="Search c
     console.log(`INFO  real values: entityKind seen=${kindsSeen}; identityConfidence seen=${[...new Set(truth1.data.map((c) => c.identityConfidence))].join(',')}; ownerName seen=${[...new Set(truth1.data.map((c) => c.ownerName))].join(',')}`);
     const missing = truth1.data.find((c) => !c.primaryDomain || !c.countryCode || !c.ownerId);
     const missingIdx = truth1.data.indexOf(missing);
-    check('2  REAL: a company without domain/country/owner reads "Unknown" / "Unassigned" on screen', missingIdx >= 0 && /Unknown/.test(cells[missingIdx].join(' ')) && (missing.ownerId ? true : /Unassigned/.test(cells[missingIdx][4])), cells[missingIdx]?.join(' | '));
+    check('2  REAL: a company without domain/country/owner reads "Unknown" / "Unassigned" on screen', missingIdx >= 0 && /Unknown/.test(cells[missingIdx].join(' ')) && (missing.ownerId ? true : /Unassigned/.test(cells[missingIdx][6])), cells[missingIdx]?.join(' | '));
     const xss = await page.evaluate(() => ({ flag: window.__xss, imgs: document.querySelectorAll('#companiesTable img').length }));
     const hostileShown = (await rowNames(page)).concat((await (async () => { await page.click('button:has-text("Next")'); await settle(page); const n = await rowNames(page); await page.click('button:has-text("Previous")'); await settle(page); return n; })())).some((n) => n.includes('<img'));
     check('3  REAL: the stored hostile name is shown as text (no element, no script)', hostileShown && xss.imgs === 0 && xss.flag === undefined, JSON.stringify(xss));

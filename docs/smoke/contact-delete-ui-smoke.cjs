@@ -8,8 +8,10 @@ const fs = require('fs');
 const req = createRequire(process.cwd() + '/package.json');
 const { chromium } = req('playwright');
 
-const BASE = process.env.BASE_URL || 'http://localhost:5173';
-const API = 'http://127.0.0.1:8000/api/v1';
+const BASE = process.env.BASE_URL || 'http://localhost:5175';
+// Since 2026-12-11 this suite runs against the throwaway SAMPLE database only (it writes data); it refuses anything else.
+const API = process.env.API_URL || 'http://127.0.0.1:8001/api/v1';
+if (!API.includes(':8001')) { console.log('STOP: this suite writes data and must only run against the sample database on port 8001'); process.exit(2); }
 const E = process.env;
 const results = [];
 const check = (name, ok, detail = '') => { results.push(ok); console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? '  -> ' + detail : ''}`); };
@@ -77,18 +79,22 @@ const yes = async (page) => { await page.click('#contactDeleteYes'); await page.
     for (const id of contacts) { const r = await send(token, 'DELETE', `companies/contact/delete/?contact_id=${id}`); if (r.status === 200) console.log(`SWEEP deleted leftover throwaway contact #${id}`); }
   };
 
+  // Since 2026-12-11 (sample database): two throwaway companies stand in for main's #26 and #27 (B owned by SALES); deleted at the end.
+  const makeCo = async (body) => (await send(token, 'POST', 'companies/company/create/', body)).json.data.companyId;
+  const CO_A = await makeCo({ display_name: `SMOKE-${TS} contact-delete A` });
+  const CO_B = await makeCo({ display_name: `SMOKE-${TS} contact-delete B`, owner_id: sales.user.userId });
   try {
-    const D1 = await makeContact(manager.accessToken, 1, 'D1 MANAGER in 26, with follow-ups', { company_id: 26, email: `smoke-${TS}-d1@example.com` });
-    const D2 = await makeContact(sales.accessToken, 2, 'D2 SALES in 26 (SALES is the creator)', { company_id: 26 });
-    const D3 = await makeContact(manager.accessToken, 3, 'D3 MANAGER in 27 (SALES owns the company)', { company_id: 27 });
-    const D4 = await makeContact(manager.accessToken, 4, 'D4 Do not contact', { company_id: 27, do_not_contact: true });
-    const D5 = await makeContact(manager.accessToken, 5, 'D5 race', { company_id: 26 });
-    const D6 = await makeContact(manager.accessToken, 6, 'D6 stand-in errors', { company_id: 26 });
-    const held = { company_id: 26, contact_id: D1.contactId, status: 'OPEN', assigned_to_id: manager.user.userId, due_at: iso(48) };
+    const D1 = await makeContact(manager.accessToken, 1, 'D1 MANAGER in A, with follow-ups', { company_id: CO_A, email: `smoke-${TS}-d1@example.com` });
+    const D2 = await makeContact(sales.accessToken, 2, 'D2 SALES in A (SALES is the creator)', { company_id: CO_A });
+    const D3 = await makeContact(manager.accessToken, 3, 'D3 MANAGER in B (SALES owns the company)', { company_id: CO_B });
+    const D4 = await makeContact(manager.accessToken, 4, 'D4 Do not contact', { company_id: CO_B, do_not_contact: true });
+    const D5 = await makeContact(manager.accessToken, 5, 'D5 race', { company_id: CO_A });
+    const D6 = await makeContact(manager.accessToken, 6, 'D6 stand-in errors', { company_id: CO_A });
+    const held = { company_id: CO_A, contact_id: D1.contactId, status: 'OPEN', assigned_to_id: manager.user.userId, due_at: iso(48) };
     const F1 = await makeAction(manager.accessToken, 'F1 open', held);
-    const F2 = await makeAction(manager.accessToken, 'F2 draft', { company_id: 26, contact_id: D1.contactId });
-    await makeAction(manager.accessToken, 'F3 done (not unfinished)', { company_id: 26, contact_id: D1.contactId, status: 'DONE', outcome: 'INTERESTED' });
-    await makeAction(manager.accessToken, 'F4 one for D5', { company_id: 26, contact_id: D5.contactId });
+    const F2 = await makeAction(manager.accessToken, 'F2 draft', { company_id: CO_A, contact_id: D1.contactId });
+    await makeAction(manager.accessToken, 'F3 done (not unfinished)', { company_id: CO_A, contact_id: D1.contactId, status: 'DONE', outcome: 'INTERESTED' });
+    await makeAction(manager.accessToken, 'F4 one for D5', { company_id: CO_A, contact_id: D5.contactId });
     console.log(`INFO  throwaway contacts #${contacts.join(', #')}; follow-ups #${actions.join(', #')}`);
 
     let ctx = await browser.newContext(); let page = await ctx.newPage(); let log = track(page);
@@ -108,25 +114,30 @@ const yes = async (page) => { await page.click('#contactDeleteYes'); await page.
     const text = await page.locator('#contactDeleteConfirm').innerText();
     check('1  REAL: clicking Delete sends NOTHING; the confirmation names the contact and company and says it cannot be brought back; Edit and Delete are disabled meanwhile',
       log.dels.length === 0 && text.includes(D1.fullName) && text.includes(D1.companyName) && /cannot be brought back/.test(text) && (await page.locator('#contactDeleteButton').isDisabled()) && (await page.locator('#contactEditButton').isDisabled()));
-    check('1  REAL: it counts the UNFINISHED linked follow-ups (2: open and draft; the done one is not counted) and says they are not cancelled or deleted', /^2 unfinished follow-ups are linked/.test(await linked(page)) && /does not cancel or delete them/.test(await linked(page)), await linked(page));
+    // Since step 1 (2026-12-07) an OPEN or IN-PROGRESS follow-up blocks the delete (server 409); drafts do not block, done ones do not count.
+    check('1  REAL: the open follow-up BLOCKS it: "1 open or in-progress follow-up is linked", what to do, and "Yes, delete" disabled', /^1 open or in-progress follow-up is linked/.test(await linked(page)) && /cannot be deleted until it is finished, cancelled or given to someone else/.test(await linked(page)) && (await page.locator('#contactDeleteYes').isDisabled()), await linked(page));
     check('1  REAL: an ordinary contact gets no Do-not-contact warning', (await page.locator('#contactDeleteDnc').count()) === 0);
     await page.click('#contactDeleteConfirm button:has-text("Keep it")');
     check('1  REAL: "Keep it" closes it, sends nothing, and the contact is still on the server', log.dels.length === 0 && (await page.locator('#contactDeleteConfirm').count()) === 0 && (await getContact(D1.contactId)).status === 200);
 
-    // ================= D1: delete =================
-    await confirmOpen(page); log.dels.length = 0; await yes(page);
+    // ================= D1: delete, once its open follow-up is cancelled =================
+    const cancelled = await send(manager.accessToken, 'PUT', 'notes-actions/action/update_status/', { action_id: F1.actionId, status: 'CANCELLED' });
+    await page.reload(); await open(page, D1);
+    await confirmOpen(page);
+    check('1  REAL: after the open follow-up is cancelled (API), the confirmation no longer blocks and names the draft that stays', cancelled.status === 200 && /^No open or in-progress follow-ups are linked/.test(await linked(page)) && /1 draft is linked and will stay/.test(await linked(page)) && !(await page.locator('#contactDeleteYes').isDisabled()), await linked(page));
+    log.dels.length = 0; await yes(page);
     check(`2  REAL D1: "Yes, delete" sends ONE DELETE to contact/delete/?contact_id=${D1.contactId} with a bearer token and NO body`, log.dels.length === 1 && log.dels[0].query.contact_id === String(D1.contactId) && Object.keys(log.dels[0].query).length === 1 && !log.dels[0].body && log.dels[0].bearer, JSON.stringify(log.dels));
     check('2  REAL D1: it lands on the Contacts list with "Contact deleted.", the name is gone from the list and the server answers 404', !(await page.locator('#contactsTable').innerText()).includes(D1.fullName) && (await getContact(D1.contactId)).status === 404);
     await page.reload(); await page.waitForSelector('#contactsTable');
     check('2  REAL D1: after a reload the "deleted" note is gone', (await page.locator('#contactsDeletedNote').count()) === 0);
-    await go(page, '/company?id=26'); await page.waitForSelector('#companyContacts [data-contact-id]');
+    await go(page, `/company?id=${CO_A}`); await page.waitForSelector('#companyContacts [data-contact-id]');
     check('2  REAL D1: the company page\'s Contacts card no longer lists them', !(await page.locator('#companyContacts').innerText()).includes(D1.fullName));
     await go(page, `/contact-detail?id=${D1.contactId}`); await page.waitForSelector('#contactNotice');
     check('2  REAL D1: their old link says the contact was not found (no red alert)', /was not found/.test(await page.locator('#contactNotice').innerText()) && (await page.locator('.alert-danger').count()) === 0);
 
     // ================= what happens to the linked follow-ups =================
     await go(page, `/followup-detail?id=${F1.actionId}`); await page.waitForSelector('#followupHeader');
-    check('3  REAL: the open follow-up still exists, is still Open and still shows the name, as the confirmation said', (await getAction(F1.actionId)).json.data.status === 'OPEN' && (await page.locator('#followupHeader').innerText()).includes(D1.fullName) && (await page.locator('#followupStatus').innerText()) === 'Open');
+    check('3  REAL: the cancelled follow-up still exists and still shows the name', (await getAction(F1.actionId)).json.data.status === 'CANCELLED' && (await page.locator('#followupHeader').innerText()).includes(D1.fullName) && (await page.locator('#followupStatus').innerText()) === 'Cancelled');
     await go(page, `/followup-detail?id=${F2.actionId}`); await page.waitForSelector('#followupHeader');
     await page.waitForFunction(() => !document.getElementById('followupChangeStatus').disabled);
     await page.click('#followupChangeStatus'); await page.waitForSelector('#followupStatusForm'); log.puts.length = 0; await page.check('#move-OPEN'); await page.waitForSelector('#followupStatusContactGone');
@@ -139,17 +150,17 @@ const yes = async (page) => { await page.click('#contactDeleteYes'); await page.
     const kept = await page.$eval('#followupEditContact', (s) => ({ value: s.value, label: s.selectedOptions[0]?.textContent }));
     await page.fill('#followupEditSubject', 'kept after delete'); log.puts.length = 0; await page.click('#followupEditForm button[type="submit"]'); await page.waitForSelector('#followupUpdatedNote');
     const sent = JSON.parse(log.puts[0].body);
-    check('3  REAL: editing it still works: the deleted contact stays selected, only the subject is sent, and the link is kept', kept.value === String(D1.contactId) && kept.label === D1.fullName && log.puts.length === 1 && JSON.stringify(Object.keys(sent).sort()) === '["action_id","subject"]' && (await getAction(F2.actionId)).json.data.contactId === D1.contactId, JSON.stringify(sent));
+    check('3  REAL: editing it still works: the deleted contact stays selected, only the subject is sent, and the link is kept', kept.value === String(D1.contactId) && kept.label === D1.fullName && log.puts.length === 1 && JSON.stringify(Object.keys(sent).filter((k) => k !== 'expected_updated_at').sort()) === '["action_id","subject"]' && (await getAction(F2.actionId)).json.data.contactId === D1.contactId, JSON.stringify(sent));
 
     // ================= D4: Do not contact =================
     await open(page, D4); await confirmOpen(page);
-    check('4  REAL D4: a Do-not-contact contact gets the red warning that deleting removes it, and "No unfinished follow-ups"', /could be added again without it/.test(await page.locator('#contactDeleteDnc').innerText()) && /^No unfinished follow-ups/.test(await linked(page)));
+    check('4  REAL D4: a Do-not-contact contact gets the red warning that deleting removes it, and "No open or in-progress follow-ups"', /could be added again without it/.test(await page.locator('#contactDeleteDnc').innerText()) && /^No open or in-progress follow-ups are linked/.test(await linked(page)));
     log.dels.length = 0; await yes(page);
     check('4  REAL D4: it is deleted (one DELETE, 404 afterwards)', log.dels.length === 1 && (await getContact(D4.contactId)).status === 404);
 
     // ================= D5: someone else deletes it first =================
     await open(page, D5); await confirmOpen(page);
-    check('5  REAL D5: one linked follow-up reads in the singular', /^1 unfinished follow-up is linked/.test(await linked(page)) && /does not cancel or delete it:/.test(await linked(page)), await linked(page));
+    check('5  REAL D5: one linked draft reads in the singular and does not block', /1 draft is linked and will stay/.test(await linked(page)) && !(await page.locator('#contactDeleteYes').isDisabled()), await linked(page));
     await send(token, 'DELETE', `companies/contact/delete/?contact_id=${D5.contactId}`);
     log.dels.length = 0; await page.click('#contactDeleteYes'); await page.waitForSelector('#contactDeleteGone');
     check('5  REAL D5: when someone else deleted it first the confirmation says it is already gone (no red error), links back, and disables the delete button', /already gone/.test(await page.locator('#contactDeleteGone').innerText()) && (await page.locator('#contactDeleteYes').isDisabled()) && (await page.locator('#contactDeleteGone a[href="/contacts"]').count()) === 1 && (await page.locator('.alert-danger').count()) === 0 && log.dels.length === 1);
@@ -182,7 +193,7 @@ const yes = async (page) => { await page.click('#contactDeleteYes'); await page.
     const slow = onlyContactCount(async (r) => { await sleep(1500); await r.continue(); });
     await page.route(COUNT_URL, slow); await page.click('#contactDeleteButton'); await page.waitForSelector('#contactDeleteConfirm');
     const checking = { text: await linked(page), disabled: await page.locator('#contactDeleteYes').isDisabled() };
-    await page.waitForFunction(() => /No unfinished/.test(document.getElementById('contactDeleteFollowups').textContent));
+    await page.waitForFunction(() => /No open or in-progress/.test(document.getElementById('contactDeleteFollowups').textContent));
     check('7  SIM: while linked follow-ups are being counted it says so and "Yes, delete" waits', /Checking for linked/.test(checking.text) && checking.disabled && !(await page.locator('#contactDeleteYes').isDisabled()));
     await page.unroute(COUNT_URL, slow); await page.click('#contactDeleteConfirm button:has-text("Keep it")');
     for (const [label, reply] of [['a 500', sim(500, { status: false, message: 'Server Error', error: ['secret detail'] })], ['a malformed answer', sim(200, { status: true, message: 'ok', data: {} })]]) {
@@ -207,6 +218,7 @@ const yes = async (page) => { await page.click('#contactDeleteYes'); await page.
     consoleAll.push(...log.console); await ctx.close();
   } finally {
     await sweep();
+    for (const id of [CO_A, CO_B]) console.log(`DELETE throwaway company #${id}: HTTP ${(await send(token, 'DELETE', `companies/company/delete/?company_id=${id}`)).status}`);
   }
 
   const afterC = await allContacts(); const afterA = await allActions();

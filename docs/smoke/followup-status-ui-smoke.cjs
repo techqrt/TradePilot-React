@@ -1,5 +1,5 @@
 // UI smoke test for "Change status" on the follow-up detail (PUT notes-actions/action/update_status/).
-// WRITES DATA and the moves are NOT fully reversible. It moves ONLY the owner-approved test leftovers #10 to #22 and leaves each wherever it
+// WRITES DATA (sample database only since 2026-12-11; see the POOL note below). It moves only its own throwaway follow-ups and leaves each wherever it
 // ends up (a rerun finds other statuses, so each real move picks a fitting follow-up BY STATUS at run time and is skipped when none is left).
 // It NEVER touches #1 to #9 or #23 to #25. Anything the screen must refuse runs under a net that ABORTS any status request (still counted).
 // Server errors are a labelled stand-in (SIM): they prove UI logic only, NOT the server.
@@ -7,10 +7,15 @@ const { createRequire } = require('module');
 const req = createRequire(process.cwd() + '/package.json');
 const { chromium } = req('playwright');
 
-const BASE = process.env.BASE_URL || 'http://localhost:5173';
-const API = 'http://127.0.0.1:8000/api/v1';
+const BASE = process.env.BASE_URL || 'http://localhost:5175';
+// Since 2026-12-11 this suite runs against the throwaway SAMPLE database only (it writes data); it refuses anything else.
+const API = process.env.API_URL || 'http://127.0.0.1:8001/api/v1';
+if (!API.includes(':8001')) { console.log('STOP: this suite writes data and must only run against the sample database on port 8001'); process.exit(2); }
 const E = process.env;
-const POOL = Array.from({ length: 13 }, (_, i) => 10 + i); // 10..22
+// Since 2026-12-11 (sample database): the pool is made at the start (one throwaway company, a Do-not-contact contact and ten follow-ups in
+// every status) instead of main's #10 to #22; the company is deleted at the end, which hides them all.
+let POOL = [];
+let CO = null; let DNC = null;
 const results = [];
 const check = (name, ok, detail = '') => { results.push(ok); console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? '  -> ' + detail : ''}`); };
 const skip = (name) => console.log(`SKIP  ${name}`);
@@ -44,8 +49,9 @@ const save = (page) => page.click('#followupStatusForm button[type="submit"]');
 const errText = (page, id) => page.locator(`#${id}`).locator('xpath=..').locator('.invalid-feedback').allInnerTexts().then((t) => t.join(' '));
 const localInput = (page, hours) => page.evaluate((h) => { const d = new Date(Date.now() + h * 3600e3); const p = (n) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`; }, hours);
 const asIso = (page, local) => page.evaluate((v) => new Date(v).toISOString(), local);
-const same = (a, b) => JSON.stringify(Object.entries(a || {}).sort()) === JSON.stringify(Object.entries(b).sort());
-const pick = async (statuses, who) => { for (const id of POOL) { const a = await get(id); if (a.status === statuses.status && (!statuses.assignee || a.assignedToId === statuses.assignee) && (!statuses.noDue || a.dueAt === null) && (!statuses.hasDue || a.dueAt)) return a; } return null; };
+// Since L3 part 4 (2026-12-09) every status change also sends the record's updatedAt as expected_updated_at (a version check): left out here.
+const same = (a, b) => JSON.stringify(Object.entries(a || {}).filter(([k]) => k !== 'expected_updated_at').sort()) === JSON.stringify(Object.entries(b).sort()) && typeof a?.expected_updated_at === 'string';
+const pick = async (statuses, who) => { for (const id of POOL) { if (id === statuses.not) continue; const a = await get(id); if (a.status === statuses.status && (!statuses.assignee || a.assignedToId === statuses.assignee) && (!statuses.noDue || a.dueAt === null) && (!statuses.hasDue || a.dueAt)) return a; } return null; };
 
 (async () => {
   await sleep(Number(E.START_DELAY_MS || 0));
@@ -54,8 +60,24 @@ const pick = async (statuses, who) => { for (const id of POOL) { const a = await
   const admin = await loginApi(E.TP_ADMIN_EMAIL, E.TP_ADMIN_PASSWORD); token = admin.accessToken;
   const sales = await loginApi(E.TP_SALES_EMAIL, E.TP_SALES_PASSWORD); const manager = await loginApi(E.TP_MANAGER_EMAIL, E.TP_MANAGER_PASSWORD);
   const myOpen = async (t) => { const c = (await (await fetch(`${API}/notes-actions/action/count/?assigned_to=me`, { headers: { Authorization: `Bearer ${t}` } })).json()).data; return c.byStatus.OPEN + c.byStatus.IN_PROGRESS; };
+  const as = async (t, method, path, body) => (await (await fetch(`${API}/${path}`, { method, headers: { Authorization: `Bearer ${t}`, 'Content-Type': 'application/json' }, body: JSON.stringify(body) })).json()).data;
+  CO = (await as(token, 'POST', 'companies/company/create/', { display_name: `SMOKE-${TS} followup-status` })).companyId;
+  DNC = (await as(token, 'POST', 'companies/contact/create/', { company_id: CO, full_name: `SMOKE ${TS} Dora`, do_not_contact: true })).contactId;
+  const due = new Date(Date.now() + 48 * 3600e3).toISOString();
+  const make = async (t, title, extra = {}) => (await as(t, 'POST', 'notes-actions/action/create/', { company_id: CO, action_type: 'CALL', title: `SMOKE ${TS} ${title}`, ...extra })).actionId;
+  const move = (t, id, body) => as(t, 'PUT', 'notes-actions/action/update_status/', { action_id: id, ...body });
+  const openFor = (who) => ({ status: 'OPEN', assigned_to_id: who, due_at: due });
+  const d1 = await make(token, 'draft one'); const d2 = await make(token, 'draft two');
+  const oA = await make(token, 'open admin', openFor(admin.user.userId)); const oA2 = await make(token, 'open admin two', openFor(admin.user.userId)); const oA3 = await make(token, 'open admin three', openFor(admin.user.userId));
+  const oS = await make(token, 'open sales', openFor(sales.user.userId));
+  const oM = await make(manager.accessToken, 'open manager', openFor(manager.user.userId));
+  const ip = await make(token, 'in progress', openFor(admin.user.userId)); await move(token, ip, { status: 'IN_PROGRESS' });
+  const dn = await make(token, 'done with due', openFor(admin.user.userId)); await move(token, dn, { status: 'DONE', outcome: 'INTERESTED' });
+  const dl = await make(token, 'logged done', { status: 'DONE', outcome: 'INTERESTED' });
+  const cx = await make(token, 'cancelled'); await move(token, cx, { status: 'CANCELLED' });
+  POOL = [d1, d2, oA, oA2, oA3, oS, oM, ip, dn, dl, cx];
   const pool = []; for (const id of POOL) pool.push(await get(id));
-  console.log(`INFO  pool #10 to #22 now: ${pool.map((a) => `#${a.actionId} ${a.status}`).join(', ')}`);
+  console.log(`INFO  throwaway pool: ${pool.map((a) => `#${a.actionId} ${a.status}`).join(', ')}`);
 
   let ctx = await browser.newContext(); let page = await ctx.newPage(); let log = track(page);
   await sleep(10000);
@@ -99,7 +121,8 @@ const pick = async (statuses, who) => { for (const id of POOL) { const a = await
     await fresh(page, A.actionId); await startChange(page);
     await page.check('#move-OPEN');
     const dueLocal = await localInput(page, 72); await page.fill('#followupStatusDue', dueLocal);
-    check('3  REAL A: scheduling a draft that has no assignee shows "Assigned to" = the signed-in user, read-only (no choice, no user list)', (await page.inputValue('#followupStatusAssignee')) === admin.user.name && (await page.locator('#followupStatusAssignee').isDisabled()));
+    // Since step 2 (2026-12-07): a people picker starting on "Me (<name>)".
+    check('3  REAL A: scheduling a draft that has no assignee starts "Assigned to" on the signed-in user, with other people to choose', (await page.inputValue('#followupStatusAssignee')) === 'keep' && (await page.$eval('#followupStatusAssignee', (b) => b.selectedOptions[0].textContent)) === `Me (${admin.user.name})` && (await page.locator('#followupStatusAssignee option').count()) > 1);
     log.puts.length = 0; await save(page); await page.waitForSelector('#followupStatusChanged', { timeout: 10000 });
     const after = await get(A.actionId); const dueIso = await asIso(page, dueLocal);
     check(`3  REAL A: #${A.actionId} DRAFT -> OPEN sends ONE PUT with a bearer and exactly {action_id, status OPEN, due_at (explicit UTC), assigned_to_id = the signed-in user}`, log.puts.length === 1 && log.puts[0].auth?.startsWith('Bearer ') && same(log.puts[0].body, { action_id: A.actionId, status: 'OPEN', due_at: dueIso, assigned_to_id: admin.user.userId }), JSON.stringify(log.puts[0]?.body));
@@ -112,7 +135,7 @@ const pick = async (statuses, who) => { for (const id of POOL) { const a = await
   } else skip('3  REAL A: no DRAFT follow-up is left in the pool');
 
   // ================= REAL E: ADMIN cancels an open one with a reason =================
-  const Ecand = await pick({ status: 'OPEN', assignee: admin.user.userId });
+  const Ecand = await pick({ status: 'OPEN', assignee: admin.user.userId, not: A?.actionId });
   if (Ecand && Ecand.actionId !== A?.actionId) {
     const before = await myOpen(admin.accessToken);
     await fresh(page, Ecand.actionId); await startChange(page); await page.check('#move-CANCELLED'); await page.fill('#followupStatusNote', `  Cancelled by the test ${TS}  `);
@@ -143,7 +166,7 @@ const pick = async (statuses, who) => { for (const id of POOL) { const a = await
   const C = await pick({ status: 'DONE', hasDue: true });
   if (C) {
     await fresh(page, C.actionId); await startChange(page);
-    check('4  REAL C: reopening a DONE follow-up preselects the only move, asks for a reason (and says it replaces the old note), prefills the existing due time, and offers "Keep <assignee>" / "Assign to me"', (await page.locator('#move-OPEN').isChecked()) && /Reason for reopening/.test(await page.locator('#followupStatusNote').locator('xpath=..').innerText()) && (await page.inputValue('#followupStatusDue')).length === 16 && (await page.$$eval('#followupStatusAssignee option', (o) => o.map((x) => x.value))).join() === 'keep,me');
+    check('4  REAL C: reopening a DONE follow-up preselects the only move, asks for a reason (and says it replaces the old note), prefills the existing due time, and offers "Keep <assignee>" then the other people', (await page.locator('#move-OPEN').isChecked()) && /Reason for reopening/.test(await page.locator('#followupStatusNote').locator('xpath=..').innerText()) && (await page.inputValue('#followupStatusDue')).length === 16 && await (async () => { const v = await page.$$eval('#followupStatusAssignee option', (o) => o.map((x) => x.value)); return v[0] === 'keep' && v.length > 1 && !v.includes(String(C.assignedToId)); })());
     await page.fill('#followupStatusNote', `  Reopened by the test ${TS}  `);
     log.puts.length = 0; await save(page); await page.waitForSelector('#followupStatusChanged', { timeout: 10000 });
     const after = await get(C.actionId);
@@ -219,13 +242,13 @@ const pick = async (statuses, who) => { for (const id of POOL) { const a = await
   check('6  SIM: the page shows what the SERVER answered (a different title, "In progress"), not what was chosen', (await page.locator('#followupHeader h1').innerText()) === 'SIM TITLE FROM THE SERVER' && (await page.locator('#followupStatus').innerText()) === 'In progress');
   await page.unroute(MOVE);
 
-  // Do not contact: a stand-in DRAFT follow-up for the REAL contact #18 (marked Do not contact on the server)
-  const dncContact = (await call('companies/contact/get/?contact_id=18')).json.data;
-  await page.route(ONE, (r) => r.fulfill(sim(200, { status: true, message: 'Action fetched', data: { ...real, actionId: 901, contactId: 18, contactName: dncContact.fullName, companyId: dncContact.companyId, companyName: dncContact.companyName, status: 'DRAFT', dueAt: null, assignedToId: null, assignedToName: null, createdById: admin.user.userId, title: 'SIM draft for a Do-not-contact contact' } })));
+  // Do not contact: a stand-in DRAFT follow-up for the REAL throwaway contact DNC (marked Do not contact on the server)
+  const dncContact = (await call(`companies/contact/get/?contact_id=${DNC}`)).json.data;
+  await page.route(ONE, (r) => r.fulfill(sim(200, { status: true, message: 'Action fetched', data: { ...real, actionId: 901, contactId: DNC, contactName: dncContact.fullName, companyId: dncContact.companyId, companyName: dncContact.companyName, status: 'DRAFT', dueAt: null, assignedToId: null, assignedToName: null, createdById: admin.user.userId, title: 'SIM draft for a Do-not-contact contact' } })));
   await page.reload(); await page.waitForSelector('#followupHeader'); await page.waitForFunction(() => !/Loading your profile/.test(document.getElementById('followupChangeStatus')?.title || ''));
   await startChange(page); await page.check('#move-OPEN'); await page.fill('#followupStatusDue', await localInput(page, 24));
   await page.waitForSelector('#followupStatusDnc', { timeout: 6000 });
-  check('7  SIM + REAL contact: scheduling a follow-up whose contact is marked Do not contact (the contact is the REAL #18) shows a red block and DISABLES Save (the server would not refuse it)', (await page.locator('#followupStatusForm button[type="submit"]').isDisabled()));
+  check('7  SIM + REAL contact: scheduling a follow-up whose contact is marked Do not contact (the contact is a REAL throwaway marked so) shows a red block and DISABLES Save (the server would not refuse it)', (await page.locator('#followupStatusForm button[type="submit"]').isDisabled()));
   await page.check('#move-CANCELLED');
   check('7  SIM + REAL contact: choosing to cancel instead removes the block and enables Save', (await page.locator('#followupStatusDnc').count()) === 0 && !(await page.locator('#followupStatusForm button[type="submit"]').isDisabled()));
   await page.unroute(ONE);
@@ -234,6 +257,7 @@ const pick = async (statuses, who) => { for (const id of POOL) { const a = await
   const leaks = consoleAll.filter((l) => /eyJ[A-Za-z0-9_-]{10,}/.test(l) || (E.TP_ADMIN_PASSWORD && l.includes(E.TP_ADMIN_PASSWORD)));
   check('8  console never printed a password or token', leaks.length === 0, leaks.join(' | '));
   await browser.close();
+  if (CO) console.log(`DELETE throwaway company #${CO}: HTTP ${(await fetch(`${API}/companies/company/delete/?company_id=${CO}`, { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } })).status}`);
   const failed = results.filter((r) => !r).length;
   console.log(`\n${results.length - failed}/${results.length} passed`);
   process.exit(failed ? 1 : 0);

@@ -1,18 +1,18 @@
 // REAL-DATA smoke test for the Contacts list (GET companies/contact/get_all/).
-// WRITES DATA, with the owner's explicit permission (2026-11-01), and by the owner's explicit instruction it
-// DOES NOT CLEAN UP: the owner wants to inspect the data. It creates ONE company `SMOKE-<ts>-contacts` and
-// TWELVE contacts `SMOKE Person NN <ts>` (setup through the API; the create screens are not bound yet), then
-// verifies the UI against direct API calls ("ground truth"). Everything stays ACTIVE. The ids are printed at the
-// end and saved to $TP_SCRATCH/smoke-contacts.json.
-// Because this data stays, any suite that assumes an EMPTY database (the "REAL: empty" checks of the list suites)
-// will fail until the data is deactivated (DELETE companies/contact/delete/?contact_id=… then company/delete/).
+// WRITES DATA. It creates ONE company `SMOKE-<ts>-contacts` and TWELVE contacts `SMOKE Person NN` through the API,
+// then verifies the UI against direct API calls ("ground truth").
+// Since 2026-12-11 it runs on the throwaway SAMPLE database only and DELETES its company at the end (which hides the
+// twelve contacts with it). The ids are saved to $TP_SCRATCH/smoke-contacts.json until the delete succeeded.
+// Filters: since K2.1 (2026-12-07) the screen has one box per field (they combine), sent as dedicated parameters.
 const { createRequire } = require('module');
 const fs = require('fs');
 const req = createRequire(process.cwd() + '/package.json');
 const { chromium } = req('playwright');
 
-const BASE = process.env.BASE_URL || 'http://localhost:5173';
-const API = 'http://127.0.0.1:8000/api/v1';
+const BASE = process.env.BASE_URL || 'http://localhost:5175';
+// Since 2026-12-11 this suite runs against the throwaway SAMPLE database only (it writes data); it refuses anything else.
+const API = process.env.API_URL || 'http://127.0.0.1:8001/api/v1';
+if (!API.includes(':8001')) { console.log('STOP: this suite writes data and must only run against the sample database on port 8001'); process.exit(2); }
 const E = process.env;
 const TS = Date.now();
 const KEEP = `${E.TP_SCRATCH || '/tmp'}/smoke-contacts.json`;
@@ -26,7 +26,8 @@ const call = async (method, path, body) => {
   let json = null; try { json = await r.json(); } catch { /* none */ }
   return { status: r.status, json };
 };
-const list = async (params) => (await call('GET', `companies/contact/get_all/?${new URLSearchParams(params)}`)).json.data;
+// The screen lists newest first by default; ask the API for the same order unless a case says otherwise.
+const list = async (params) => (await call('GET', `companies/contact/get_all/?${new URLSearchParams({ sort_by: 'createdAt', sort_order: 'desc', ...params })}`)).json.data;
 
 const LABELS = {
   seniority: { C_LEVEL: 'C-level', VP: 'VP', DIRECTOR: 'Director', MANAGER: 'Manager', OTHER: 'Other' },
@@ -34,7 +35,7 @@ const LABELS = {
   department: { EXECUTIVE: 'Executive', PROCUREMENT: 'Procurement', SOURCING: 'Sourcing', PRODUCT: 'Product', CATEGORY: 'Category', QUALITY: 'Quality', OTHER: 'Other' },
 };
 const created = { company: null, contacts: [] };
-const save = () => fs.writeFileSync(KEEP, JSON.stringify({ NOTE: 'These test records are intentionally left ACTIVE for the owner to inspect.', ...created }, null, 1), { mode: 0o600 });
+const save = () => fs.writeFileSync(KEEP, JSON.stringify({ NOTE: 'Sample-database test records; the suite deletes the company at the end. If this file exists, the delete did not happen.', ...created }, null, 1), { mode: 0o600 });
 
 async function setup() {
   const co = await call('POST', 'companies/company/create/', { display_name: `SMOKE-${TS}-contacts`, entity_kind: 'COMPANY', primary_domain: `smoke-contacts-${TS}.example.com`, country_code: 'US', owner_id: 1 });
@@ -85,7 +86,7 @@ const uiLogin = async (page, email, password) => {
   try {
     token = (await call('POST', 'auth/login/', { email: E.TP_ADMIN_EMAIL, password: E.TP_ADMIN_PASSWORD })).json.data.accessToken;
     await setup();
-    check('0  setup: 1 company and 12 contacts created (201 each); left ACTIVE on purpose', created.contacts.length === 12, `${created.company.displayName} (id ${created.company.companyId})`);
+    check('0  setup: 1 company and 12 contacts created (201 each)', created.contacts.length === 12, `${created.company.displayName} (id ${created.company.companyId})`);
     const PREFIX = 'SMOKE Person';
 
     const ctx = await browser.newContext(); const page = await ctx.newPage();
@@ -109,7 +110,7 @@ const uiLogin = async (page, email, password) => {
       const r = rows[i]; const [person, company, role, email, phone, , confidence, source, added] = r.cells;
       if (!person.startsWith(c.fullName)) problems.push(`${i}:name`);
       if (!person.includes(c.jobTitle || 'Unknown')) problems.push(`${i}:jobTitle`);
-      if (company !== (c.companyName || 'Unknown')) problems.push(`${i}:company ${company}/${c.companyName}`);
+      if (!company.startsWith(c.companyName || 'Unknown') || !company.includes(`Owner: ${c.companyOwnerName || 'Unassigned'}`)) problems.push(`${i}:company ${company}/${c.companyName}`);
       if (r.company !== `/company?id=${c.companyId}`) problems.push(`${i}:companyLink`);
       if (!role.startsWith(c.buyingRole ? LABELS.buyingRole[c.buyingRole] : 'Unknown')) problems.push(`${i}:role ${role}`);
       if (c.seniority && !role.includes(LABELS.seniority[c.seniority])) problems.push(`${i}:seniority`);
@@ -124,7 +125,7 @@ const uiLogin = async (page, email, password) => {
       if (added !== new Date(c.createdAt).toLocaleDateString()) problems.push(`${i}:added`);
       if (c.linkedinUrl ? !r.linkedin?.startsWith('https://www.linkedin.com/in/smoke-person-') : r.linkedin !== null) problems.push(`${i}:linkedin`);
     });
-    check('2  REAL: every cell of every row (person, title, company + link, role, email + mailto, phone, status badge, Do-not-contact, confidence, source, date, LinkedIn) equals the API', problems.length === 0, problems.join('; ') || `${truth1.data.length} rows checked`);
+    check('2  REAL: every cell of every row (person, title, company + link + owner, role, email + mailto, phone, status badge, Do-not-contact, confidence, source, date, LinkedIn) equals the API', problems.length === 0, problems.join('; ') || `${truth1.data.length} rows checked`);
     check('2  REAL: contacts stamped by the API show the "User-provided" badge, the only status a person can create', truth1.data.every((c) => c.verificationStatus === 'USER_PROVIDED') && rows.every((r) => r.pill === 'User-provided'), `${[...new Set(rows.map((r) => r.pill))]}`);
     const dncApi = truth1.data.filter((c) => c.doNotContact).length;
     check('2  REAL: exactly the contacts with doNotContact=true carry the red "Do not contact" badge', dncApi >= 1 && rows.filter((r) => r.dnc).length === dncApi, `API says ${dncApi} on this page`);
@@ -151,15 +152,23 @@ const uiLogin = async (page, email, password) => {
       }
     }
 
-    // ---- the single filter pair: every field against the API ----
-    const filterCases = [['seniority', 'VP'], ['seniority', 'C_LEVEL'], ['buyingRole', 'ECONOMIC_BUYER'], ['department', 'PROCUREMENT'], ['influenceLevel', 'HIGH'], ['preferredChannel', 'EMAIL'], ['doNotContact', 'true'], ['doNotContact', 'false']];
-    for (const [key, value] of filterCases) {
-      await page.selectOption('[aria-label="Filter by"]', key); await page.selectOption('[aria-label="Filter value"]', value); await settle(page);
-      const truth = await list({ search_key: PREFIX, limit: 10, filter_key: key, filter_value: value });
+    // ---- one box per field (K2.1): every field against the API's dedicated parameter, then two combined ----
+    const BOX = { seniority: 'Seniority', department: 'Department', buyingRole: 'Buying role', influenceLevel: 'Influence', preferredChannel: 'Preferred channel', doNotContact: 'Contact permission' };
+    const PARAM = { seniority: 'seniority', department: 'department', buyingRole: 'buying_role', influenceLevel: 'influence_level', preferredChannel: 'preferred_channel', doNotContact: 'do_not_contact' };
+    const filterCases = [[['seniority', 'VP']], [['seniority', 'C_LEVEL']], [['buyingRole', 'ECONOMIC_BUYER']], [['department', 'PROCUREMENT']], [['influenceLevel', 'HIGH']], [['preferredChannel', 'EMAIL']], [['doNotContact', 'true']], [['doNotContact', 'false']], [['influenceLevel', 'HIGH'], ['doNotContact', 'false']], [['seniority', 'VP'], ['department', 'PROCUREMENT']]];
+    for (const pairs of filterCases) {
+      reqs.length = 0;
+      for (const [key, value] of pairs) { await page.selectOption(`[aria-label="${BOX[key]}"]`, value); await settle(page); }
+      const params = Object.fromEntries(pairs.map(([key, value]) => [PARAM[key], value]));
+      const truth = await list({ search_key: PREFIX, limit: 10, ...params });
       const shown = (await rowNames(page)).sort();
-      check(`6  REAL: filter ${key}=${value}: count and rows equal the API (${truth.totalCount})`, truth.totalCount > 0 ? JSON.stringify(shown) === JSON.stringify(truth.data.map((c) => c.fullName).sort()) : (await page.locator('#contactsEmpty').count()) === 1, `API says ${truth.totalCount}`);
+      const sent = reqs.at(-1) || {};
+      const sentOk = pairs.every(([key, value]) => sent[PARAM[key]] === value) && !('filter_key' in sent);
+      const name = pairs.map(([k, v]) => `${k}=${v}`).join(' + ');
+      check(`6  REAL: filter ${name}: dedicated parameters sent, count and rows equal the API (${truth.totalCount})`, sentOk && (truth.totalCount > 0 ? JSON.stringify(shown) === JSON.stringify(truth.data.map((c) => c.fullName).sort()) : (await page.locator('#contactsEmpty').count()) === 1), `API says ${truth.totalCount}; sent ${JSON.stringify(sent)}`);
+      for (const [key] of pairs) { await page.selectOption(`[aria-label="${BOX[key]}"]`, ''); }
+      await settle(page);
     }
-    await page.selectOption('[aria-label="Filter by"]', '');
     await searchFor(page, 'SMOKE Person 07');
     check('6  REAL: a precise name search returns exactly that contact', (await rowNames(page)).join() === 'SMOKE Person 07', (await rowNames(page)).join());
 
@@ -181,10 +190,11 @@ const uiLogin = async (page, email, password) => {
     const leaks = consoleLines.filter((l) => /eyJ[A-Za-z0-9_-]{10,}/.test(l) || (E.TP_ADMIN_PASSWORD && l.includes(E.TP_ADMIN_PASSWORD)));
     check('9  console never printed a password or token', leaks.length === 0, leaks.join(' | '));
   } finally {
-    console.log('\n=== TEST DATA LEFT ACTIVE FOR THE OWNER TO INSPECT ===');
-    console.log(`company ${created.company?.companyId}: ${created.company?.displayName}`);
-    console.log(`contacts: ${created.contacts.map((c) => `#${c.contactId}`).join(' ')}  (names "SMOKE Person 01" … "SMOKE Person 12"; 03 and 08 are Do-not-contact; #04 has "<b>bold</b>" in its name)`);
-    console.log(`ids saved in ${KEEP}`);
+    if (created.company && token) {
+      const d = await call('DELETE', `companies/company/delete/?company_id=${created.company.companyId}`);
+      if (d.status === 200) { fs.rmSync(KEEP, { force: true }); console.log(`cleanup: company #${created.company.companyId} deleted (its ${created.contacts.length} contacts are hidden with it)`); }
+      else console.log(`!!! cleanup: company delete answered HTTP ${d.status}; ids kept in ${KEEP}`);
+    }
     await browser.close();
   }
   const failed = results.filter((r) => !r).length;

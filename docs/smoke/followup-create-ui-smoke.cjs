@@ -9,13 +9,17 @@ const fs = require('fs');
 const req = createRequire(process.cwd() + '/package.json');
 const { chromium } = req('playwright');
 
-const BASE = process.env.BASE_URL || 'http://localhost:5173';
-const API = 'http://127.0.0.1:8000/api/v1';
+const BASE = process.env.BASE_URL || 'http://localhost:5175';
+// Since 2026-12-11 this suite runs against the throwaway SAMPLE database only (it writes data); it refuses anything else.
+const API = process.env.API_URL || 'http://127.0.0.1:8001/api/v1';
+if (!API.includes(':8001')) { console.log('STOP: this suite writes data and must only run against the sample database on port 8001'); process.exit(2); }
 const E = process.env;
-const CO_A = Number(E.COMPANY_A || 26); const CO_B = Number(E.COMPANY_B || 27);
-const CT_A = Number(E.CONTACT_A || 16);   // in company 26, may be contacted
-const CT_B = Number(E.CONTACT_B || 17);   // in company 27, may be contacted
-const CT_DNC = Number(E.CONTACT_DNC || 18); // in company 27, MARKED Do not contact
+// Since 2026-12-11 (sample database): the suite makes two throwaway companies and three contacts at the start (they stand in for main's
+// #26/#27 and contacts #16/#17/#18) and deletes the companies at the end, which hides the contacts and the three follow-ups too.
+let CO_A; let CO_B;
+let CT_A;   // in company A, may be contacted
+let CT_B;   // in company B, may be contacted
+let CT_DNC; // in company B, MARKED Do not contact
 const results = [];
 const check = (name, ok, detail = '') => { results.push(ok); console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? '  -> ' + detail : ''}`); };
 const sleep = (ms) => new Promise((res) => setTimeout(res, ms));
@@ -58,6 +62,13 @@ const same = (a, b) => JSON.stringify(Object.entries(a || {}).sort()) === JSON.s
   const admin = await loginApi(E.TP_ADMIN_EMAIL, E.TP_ADMIN_PASSWORD); token = admin.accessToken;
   const sales = await loginApi(E.TP_SALES_EMAIL, E.TP_SALES_PASSWORD);
   const manager = await loginApi(E.TP_MANAGER_EMAIL, E.TP_MANAGER_PASSWORD);
+  const post = async (path, body) => (await (await fetch(`${API}/${path}`, { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify(body) })).json()).data;
+  CO_A = (await post('companies/company/create/', { display_name: `SMOKE-${TS} followup-create A` })).companyId;
+  CO_B = (await post('companies/company/create/', { display_name: `SMOKE-${TS} followup-create B` })).companyId;
+  CT_A = (await post('companies/contact/create/', { company_id: CO_A, full_name: `SMOKE ${TS} Anna` })).contactId;
+  CT_B = (await post('companies/contact/create/', { company_id: CO_B, full_name: `SMOKE ${TS} Ben` })).contactId;
+  CT_DNC = (await post('companies/contact/create/', { company_id: CO_B, full_name: `SMOKE ${TS} Dora`, do_not_contact: true })).contactId;
+  console.log(`INFO  throwaway companies #${CO_A}, #${CO_B}; contacts #${CT_A}, #${CT_B}, #${CT_DNC} (Do not contact)`);
   const coA = (await call(`companies/company/get/?company_id=${CO_A}`)).json.data; const coB = (await call(`companies/company/get/?company_id=${CO_B}`)).json.data;
   const ctA = (await call(`companies/contact/get/?contact_id=${CT_A}`)).json.data; const ctDnc = (await call(`companies/contact/get/?contact_id=${CT_DNC}`)).json.data;
   const myOpen = async (t) => { const c = (await (await fetch(`${API}/notes-actions/action/count/?assigned_to=me`, { headers: { Authorization: `Bearer ${t}` } })).json()).data; return c.byStatus.OPEN + c.byStatus.IN_PROGRESS; };
@@ -74,8 +85,8 @@ const same = (a, b) => JSON.stringify(Object.entries(a || {}).sort()) === JSON.s
   await page.goto(`${BASE}/followups`); await page.waitForSelector('#followupsRoot'); await page.click('.page-header a:has-text("Start follow-up")'); await page.waitForSelector('#followupNewForm');
   const text = await pageText(page);
   check('1  REAL: "+ Start follow-up" opens the form on "Schedule a follow-up"; no generic Demo badge; none of the sample content (Westfield, James Davis, AI suggestion, Aakash, "Email, LinkedIn, Phone")', (await page.locator('#mode-SCHEDULE').isChecked()) && (await page.locator('.page .alert-warning').count()) === 0 && !/Westfield|Nikko|James Davis|Aakash|AI suggest|Hi James/i.test(text), text.replace(/\s+/g, ' ').slice(0, 120));
-  check('1  REAL: Schedule shows Due and "Assigned to" = the signed-in user (read-only); Log shows Outcome instead; the Quotation box appears only for the type "Send quotation"',
-    (await page.locator('#followupDue').count()) === 1 && (await page.inputValue('#followupAssignee')) === admin.user.name && (await page.locator('#followupOutcome').count()) === 0 && (await page.locator('#followupQuoteValue').count()) === 0);
+  check('1  REAL: Schedule shows Due and "Assigned to" = the signed-in user (a people picker starting on "Me", since step 2); Log shows Outcome instead; the Quotation box appears only for the type "Send quotation"',
+    (await page.locator('#followupDue').count()) === 1 && (await page.inputValue('#followupAssignee')) === 'me' && (await page.$eval('#followupAssignee', (box) => box.selectedOptions[0].textContent)) === `Me (${admin.user.name})` && (await page.locator('#followupOutcome').count()) === 0 && (await page.locator('#followupQuoteValue').count()) === 0);
   await page.check('#mode-LOG');
   check('1  REAL: switching to Log hides Due/Assigned and shows Outcome, Their response, When and Note; the title is no longer required', (await page.locator('#followupDue').count()) === 0 && (await page.locator('#followupOutcome').count()) === 1 && (await page.locator('#followupNewForm label[for="followupTitle"]').innerText()) === 'Title');
   await page.check('#mode-DRAFT');
@@ -89,7 +100,7 @@ const same = (a, b) => JSON.stringify(Object.entries(a || {}).sort()) === JSON.s
   check('2  REAL: the company page\'s "Start follow-up" carries that company (?company_id=)', (await page.locator('#companyHeader a:has-text("Start follow-up")').getAttribute('href')) === `/followup-new?company_id=${CO_A}`);
   await page.click('#companyHeader a:has-text("Start follow-up")'); await page.waitForSelector('#contactCompanyChosen');
   await contactsReady(page);
-  check('2  REAL: ...the form opens with that company already chosen and its contacts in the contact list, nothing chosen yet', (await page.locator('#contactCompanyChosen').innerText()).includes(coA.displayName) && (await page.inputValue('#followupContact')) === '' && (await page.$$eval('#followupContact option', (o) => o.length)) > 2);
+  check('2  REAL: ...the form opens with that company already chosen and its contacts in the contact list, nothing chosen yet', (await page.locator('#contactCompanyChosen').innerText()).includes(coA.displayName) && (await page.inputValue('#followupContact')) === '' && (await page.$$eval('#followupContact option', (o) => o.map((x) => x.value))).includes(String(CT_A)));
   await go(page, `/contact-detail?id=${CT_A}`); await page.waitForSelector('#contactHeader');
   check('2  REAL: the contact page\'s "Start follow-up" carries the contact AND its company', (await page.locator('#contactHeader a:has-text("Start follow-up")').getAttribute('href')) === `/followup-new?contact_id=${CT_A}&company_id=${ctA.companyId}`);
   await page.click('#contactHeader a:has-text("Start follow-up")'); await page.waitForSelector('#contactCompanyChosen'); await contactsReady(page);
@@ -239,6 +250,7 @@ const same = (a, b) => JSON.stringify(Object.entries(a || {}).sort()) === JSON.s
   const leaks = consoleAll.filter((l) => /eyJ[A-Za-z0-9_-]{10,}/.test(l) || (E.TP_ADMIN_PASSWORD && l.includes(E.TP_ADMIN_PASSWORD)));
   check('9  console never printed a password or token', leaks.length === 0, leaks.join(' | '));
   await browser.close();
+  for (const id of [CO_A, CO_B]) console.log(`DELETE throwaway company #${id}: HTTP ${(await fetch(`${API}/companies/company/delete/?company_id=${id}`, { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } })).status}`);
   const failed = results.filter((r) => !r).length;
   console.log(`\n${results.length - failed}/${results.length} passed`);
   process.exit(failed ? 1 : 0);

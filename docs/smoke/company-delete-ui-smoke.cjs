@@ -8,8 +8,10 @@ const fs = require('fs');
 const req = createRequire(process.cwd() + '/package.json');
 const { chromium } = req('playwright');
 
-const BASE = process.env.BASE_URL || 'http://localhost:5173';
-const API = 'http://127.0.0.1:8000/api/v1';
+const BASE = process.env.BASE_URL || 'http://localhost:5175';
+// Since 2026-12-11 this suite runs against the throwaway SAMPLE database only (it writes data); it refuses anything else.
+const API = process.env.API_URL || 'http://127.0.0.1:8001/api/v1';
+if (!API.includes(':8001')) { console.log('STOP: this suite writes data and must only run against the sample database on port 8001'); process.exit(2); }
 const E = process.env;
 const results = [];
 const check = (name, ok, detail = '') => { results.push(ok); console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? '  -> ' + detail : ''}`); };
@@ -102,10 +104,10 @@ const search = async (page, path, labelText, term) => { await go(page, path); aw
     check('1  REAL: MANAGER sees a red-outlined "Delete" next to "Edit"; it is enabled', !(await page.locator('#companyDeleteButton').isDisabled()) && /btn-outline-danger/.test(await page.locator('#companyDeleteButton').getAttribute('class')));
     log.dels.length = 0; log.reads.length = 0; await confirmOpen(page);
     const text = await page.locator('#companyDeleteConfirm').innerText();
-    check('1  REAL: clicking Delete sends NOTHING; the confirmation names the company and says it cannot be brought back; Edit and Delete are disabled meanwhile',
-      log.dels.length === 0 && text.includes(U1.displayName) && text.includes(U1.primaryDomain) && /cannot be brought back/.test(text) && (await page.locator('#companyDeleteButton').isDisabled()) && (await page.locator('#companyEditButton').isDisabled()));
+    check('1  REAL: clicking Delete sends NOTHING; the confirmation names the company and says it can be undone right after (since step 1, 2026-12-07: restore); Edit and Delete are disabled meanwhile',
+      log.dels.length === 0 && text.includes(U1.displayName) && text.includes(U1.primaryDomain) && /can undo the delete right after it/.test(text) && (await page.locator('#companyDeleteButton').isDisabled()) && (await page.locator('#companyEditButton').isDisabled()));
     check('1  REAL: it says what goes with it, from the server: 2 contacts and 3 follow-ups (2 unfinished)', /^2 contacts and 3 follow-ups will disappear with it \(2 of the follow-ups unfinished/.test(await attached(page)), await attached(page));
-    check('1  REAL: it warns that 1 contact is marked Do not contact', /^1 contact marked Do not contact\./.test(await page.locator('#companyDeleteDnc').innerText()) && /could be added again without it/.test(await page.locator('#companyDeleteDnc').innerText()));
+    check('1  REAL: it warns that 1 contact is marked Do not contact', /^1 contact marked Do not contact\./.test(await page.locator('#companyDeleteDnc').innerText()) && /those warnings are hidden too|that warning is hidden too/.test(await page.locator('#companyDeleteDnc').innerText()));
     check('1  REAL: all three counts were asked for THIS company only', log.reads.filter((r) => r.includes(`company_id=${U1.companyId}`) && /limit=1|action\/count/.test(r)).length >= 3 && log.reads.some((r) => /filter_key=doNotContact&filter_value=true/.test(r)), String(log.reads.length));
     await page.screenshot({ path: `${SCRATCH}/company-delete-desktop.png`, fullPage: false });
     await page.setViewportSize({ width: 375, height: 800 });

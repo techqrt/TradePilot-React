@@ -8,8 +8,10 @@ const fs = require('fs');
 const req = createRequire(process.cwd() + '/package.json');
 const { chromium } = req('playwright');
 
-const BASE = process.env.BASE_URL || 'http://localhost:5173';
-const API = 'http://127.0.0.1:8000/api/v1';
+const BASE = process.env.BASE_URL || 'http://localhost:5175';
+// Since 2026-12-11 this suite runs against the throwaway SAMPLE database only (it writes data); it refuses anything else.
+const API = process.env.API_URL || 'http://127.0.0.1:8001/api/v1';
+if (!API.includes(':8001')) { console.log('STOP: this suite writes data and must only run against the sample database on port 8001'); process.exit(2); }
 const E = process.env;
 const results = [];
 const check = (name, ok, detail = '') => { results.push(ok); console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? '  -> ' + detail : ''}`); };
@@ -56,7 +58,8 @@ const card = (key) => `#companyProfile [data-field-key="${key}"]`;
 const editButton = (key) => `[data-edit-field="${key}"]`;
 const start = async (page, key) => { await page.click(editButton(key)); await page.waitForSelector(`${card(key)} #profileEditForm`); };
 const shown = (page, key) => page.locator(`${card(key)} .field-value`).innerText();
-const type = (page, text) => page.fill('#profileEditValue', text);
+// The stage is a dropdown of the seven stages since step 5 (2026-12-07): choose it instead of typing.
+const type = async (page, text) => ((await page.$eval('#profileEditValue', (box) => box.tagName)) === 'SELECT' ? page.selectOption('#profileEditValue', text) : page.fill('#profileEditValue', text));
 const saveDisabled = (page) => page.locator('#profileEditSave').isDisabled();
 const problem = (page) => page.locator('#profileEditHelp [role="alert"]').innerText();
 const saveOk = async (page, key) => { await page.click('#profileEditSave'); await page.waitForSelector(`${card(key)} .profile-saved`, { timeout: 8000 }); };
@@ -151,8 +154,14 @@ const set = async (page, key, text) => { await start(page, key); await type(page
     check('6  REAL amount: the same amount written differently is not a change', await saveDisabled(page));
     await page.click('#profileEditCancel');
     const first = K('first_order_value');
-    await set(page, first, '12345678901234.567891');
-    check('6  REAL amount: a long amount keeps every digit, to the server and back', (await shown(page, first)) === '12345678901234.567891' && (await serverField(P1.companyId, first)).value === '12345678901234.567891', await shown(page, first));
+    // Since step 5 (2026-12-07) amounts have at most 2 decimals and stay below 1,000,000,000,000 (server rule, checked on screen first).
+    log.puts.length = 0; await start(page, first); await type(page, '12345678901234.567891');
+    if (!(await saveDisabled(page))) { await page.click('#profileEditSave'); await page.waitForTimeout(600); }
+    const tooBig = { invalid: await page.locator('#profileEditValue.is-invalid').count(), message: await page.locator('#profileEditForm').innerText(), sent: log.puts.length };
+    check('6  REAL amount: more than 2 decimals or 1,000,000,000,000 and above is refused on screen, nothing sent', tooBig.sent === 0 && tooBig.invalid === 1, JSON.stringify(tooBig).slice(0, 300));
+    await page.click('#profileEditCancel');
+    await set(page, first, '999999999999.99');
+    check('6  REAL amount: the largest allowed amount keeps every digit, to the server and back', (await shown(page, first)) === '999999999999.99' && (await serverField(P1.companyId, first)).value === '999999999999.99' && log.puts.every((p) => JSON.parse(p.body).value !== '12345678901234.567891'), await shown(page, first));
 
     // ================= date =================
     const date = K('expected_order_date');
@@ -225,7 +234,7 @@ const set = async (page, key, text) => { await start(page, key); await type(page
 
     // ================= fill the company that stays =================
     await open(page, P3);
-    for (const [key, text] of [['opportunity_stage', 'Sample sent'], ['opportunity_value', '125000.50'], ['opportunity_probability', '40'], ['expected_order_date', '2027-03-15'], ['negotiation_status', 'Waiting for sample approval']]) await set(page, K(key), text);
+    for (const [key, text] of [['opportunity_stage', 'Quotation'], ['opportunity_value', '125000.50'], ['opportunity_probability', '40'], ['expected_order_date', '2027-03-15'], ['negotiation_status', 'Waiting for sample approval']]) await set(page, K(key), text);
     const kept = (await profileOf(P3.companyId)).modules.flatMap((m) => m.fields).filter((f) => f.claimCount > 0);
     check('11 REAL: five fields saved on the company that stays', kept.length === 5, kept.map((f) => f.fieldKey.replace('internal.', '')).join(', '));
     consoleAll.push(...log.console); await ctx.close();

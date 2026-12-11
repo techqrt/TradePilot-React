@@ -6,11 +6,14 @@ const { createRequire } = require('module');
 const req = createRequire(process.cwd() + '/package.json');
 const { chromium } = req('playwright');
 
-const BASE = process.env.BASE_URL || 'http://localhost:5173';
-const API = 'http://127.0.0.1:8000/api/v1';
+const BASE = process.env.BASE_URL || 'http://localhost:5175';
+// Since 2026-12-11 this suite runs against the throwaway SAMPLE database only (it writes data); it refuses anything else.
+const API = process.env.API_URL || 'http://127.0.0.1:8001/api/v1';
+if (!API.includes(':8001')) { console.log('STOP: this suite writes data and must only run against the sample database on port 8001'); process.exit(2); }
 const E = process.env;
-const TARGET = Number(E.TARGET_ID || 19);       // made by SALES
-const OTHER = Number(E.OTHER_ID || 24);         // made and owned by ADMIN
+// Since 2026-12-11 (sample database): the suite makes its own two throwaway companies and deletes them at the end.
+let TARGET;       // made by SALES, no owner
+let OTHER;        // made and owned by ADMIN
 const results = [];
 const check = (name, ok, detail = '') => { results.push(ok); console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? '  -> ' + detail : ''}`); };
 const sleep = (ms) => new Promise((res) => setTimeout(res, ms));
@@ -39,7 +42,9 @@ const save = (page) => page.click('#companyEditForm button[type="submit"]');
 const errText = (page, id) => page.locator(`#${id}`).locator('xpath=..').locator('.invalid-feedback').allInnerTexts().then((t) => t.join(' '));
 const pageText = (page) => page.locator('.page').innerText().then((t) => t.replace(/[ \t]+/g, ' '));
 const fillAll = async (page, v) => { for (const [id, value] of Object.entries(v)) { if (id === 'companyKind' || id === 'companyOwner') await page.selectOption(`#${id}`, value); else await page.fill(`#${id}`, value); } };
-const body = (log) => log.puts[0]?.body;
+// Since L3 part 4 (2026-12-09) every save also sends the record's updatedAt as expected_updated_at (a version check): compared separately.
+const body = (log) => { const sent = log.puts[0]?.body; if (!sent) return sent; const { expected_updated_at: ignored, ...rest } = sent; return rest; };
+const versionSent = (log) => typeof log.puts[0]?.body?.expected_updated_at === 'string';
 const fact = (text, label, value) => new RegExp(`${label}\\s+${value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`).test(text);
 
 (async () => {
@@ -50,6 +55,9 @@ const fact = (text, label, value) => new RegExp(`${label}\\s+${value.replace(/[.
   const admin = await loginApi(E.TP_ADMIN_EMAIL, E.TP_ADMIN_PASSWORD);
   token = admin.accessToken;
   const sales = await loginApi(E.TP_SALES_EMAIL, E.TP_SALES_PASSWORD);
+  const make = async (as, body) => (await (await fetch(`${API}/companies/company/create/`, { method: 'POST', headers: { Authorization: `Bearer ${as}`, 'Content-Type': 'application/json' }, body: JSON.stringify(body) })).json()).data.companyId;
+  TARGET = await make(sales.accessToken, { display_name: `SMOKE-${TS} edit target` });
+  OTHER = await make(admin.accessToken, { display_name: `SMOKE-${TS} edit other`, owner_id: admin.user.userId });
   const before = await truthOf(TARGET);
   const otherBefore = await truthOf(OTHER);
   console.log(`INFO  editing #${TARGET} "${before.displayName}" (createdBy ${before.createdById}, owner ${before.ownerId}); #${OTHER} is only opened, never saved`);
@@ -76,12 +84,16 @@ const fact = (text, label, value) => new RegExp(`${label}\\s+${value.replace(/[.
 
     // ================= REAL: the form =================
     await startEdit(page);
+    await page.waitForFunction(() => document.querySelectorAll('#companyOwner option').length > 2, null, { timeout: 10000 }).catch(() => {}); // the people list
     const prefill = await page.evaluate(() => ({ name: document.getElementById('companyName').value, domain: document.getElementById('companyDomain').value, country: document.getElementById('companyCountry').value, kind: document.getElementById('companyKind').value, ref: document.getElementById('companyExternalRef').value, owner: document.getElementById('companyOwner').value, ownerOptions: [...document.querySelectorAll('#companyOwner option')].map((o) => o.textContent), kinds: [...document.querySelectorAll('#companyKind option')].map((o) => o.value) }));
     check('2  REAL: the form opens prefilled with exactly what the server holds (name, domain, country, type, reference), type has no "Not set" (it can never be cleared)',
       prefill.name === before.displayName && prefill.domain === (before.primaryDomain || '') && prefill.country === (before.countryCode || '') && prefill.kind === before.entityKind && prefill.ref === (before.externalRef || '') && !prefill.kinds.includes(''), JSON.stringify(prefill));
-    check(`2  REAL: the owner defaults to "Keep current owner (${before.ownerId ? before.ownerName : 'Unassigned'})", offers "Assign to me (${sales.user.name})" and, with no owner, no "Remove the owner"`,
-      prefill.owner === 'keep' && prefill.ownerOptions.length === 2 && prefill.ownerOptions[0].includes(before.ownerId ? before.ownerName : 'Unassigned') && prefill.ownerOptions[1].includes(sales.user.name), JSON.stringify(prefill.ownerOptions));
-    check('2  REAL: Save is disabled while nothing has changed (and says so); Edit is disabled while editing; the facts are hidden', (await page.locator('#companyEditForm button[type="submit"]').isDisabled()) && (await page.locator('#companyEditButton').isDisabled()) && !/Identity confidence/.test(await pageText(page)));
+    // Since step 2 (2026-12-07) the owner is a people picker: "Keep current owner (...)", then every active person, then "Remove the owner" if there is one.
+    check(`2  REAL: the owner defaults to "Keep current owner (${before.ownerId ? before.ownerName : 'Unassigned'})", lists the people (${sales.user.name} among them) and, with no owner, no "Remove the owner"`,
+      prefill.owner === 'keep' && prefill.ownerOptions[0].includes(before.ownerId ? before.ownerName : 'Unassigned') && prefill.ownerOptions.some((o) => o.startsWith(sales.user.name)) && !prefill.ownerOptions.includes('Remove the owner'), JSON.stringify(prefill.ownerOptions));
+    const parts2 = { save: await page.locator('#companyEditForm button[type="submit"]').isDisabled(), edit: await page.locator('#companyEditButton').isDisabled(), factsHidden: !/Identity confidence/.test(await page.locator('#companyHeader').innerText()) };
+    // The header's facts are what the form replaces (other cards lower on the page may also mention identity confidence).
+    check('2  REAL: Save is disabled while nothing has changed (and says so); Edit is disabled while editing; the facts are hidden', parts2.save && parts2.edit && parts2.factsHidden, JSON.stringify(parts2));
     log.puts.length = 0;
     await page.fill('#companyName', 'changed'); await page.fill('#companyName', before.displayName);
     check('3  REAL: changing a field and typing the original back makes Save disabled again', await page.locator('#companyEditForm button[type="submit"]').isDisabled());
@@ -109,7 +121,7 @@ const fact = (text, label, value) => new RegExp(`${label}\\s+${value.replace(/[.
     check('5  REAL: after one change Save becomes enabled', !(await page.locator('#companyEditForm button[type="submit"]').isDisabled()));
     await save(page); await page.waitForSelector('#companyUpdatedNote', { timeout: 10000 });
     const t1 = await truthOf(TARGET);
-    check('5  REAL: changing ONLY the external reference sends ONE PUT with a bearer and exactly {company_id, external_ref (trimmed)}', log.puts.length === 1 && log.puts[0].auth?.startsWith('Bearer ') && JSON.stringify(body(log)) === JSON.stringify({ company_id: TARGET, external_ref: ref1 }), JSON.stringify(body(log)));
+    check('5  REAL: changing ONLY the external reference sends ONE PUT with a bearer and exactly {company_id, external_ref (trimmed)} plus the version check expected_updated_at', log.puts.length === 1 && log.puts[0].auth?.startsWith('Bearer ') && JSON.stringify(body(log)) === JSON.stringify({ company_id: TARGET, external_ref: ref1 }) && versionSent(log), JSON.stringify(log.puts[0]?.body));
     check('5  REAL: the form closes, "Company updated." shows, the page shows the new reference, and the server changed ONLY that field (and updatedAt)',
       (await page.locator('#companyEditForm').count()) === 0 && fact(await pageText(page), 'External reference', ref1) && t1.externalRef === ref1 && Object.keys(before).filter((k) => !['externalRef', 'updatedAt'].includes(k)).every((k) => t1[k] === before[k]) && t1.updatedAt !== before.updatedAt);
     await page.reload(); await page.waitForSelector('#companyHeader');
@@ -121,7 +133,7 @@ const fact = (text, label, value) => new RegExp(`${label}\\s+${value.replace(/[.
     check('6  REAL: reopening the form shows the NEW saved reference, not the old one', (await page.inputValue('#companyExternalRef')) === ref1);
     log.puts.length = 0;
     const name2 = `${before.displayName}-edited-${TS}`;
-    await fillAll(page, { companyName: `  ${name2}  `, companyDomain: ' edited.example.com ', companyCountry: 'gb', companyKind: 'BOTH', companyOwner: 'me' });
+    await fillAll(page, { companyName: `  ${name2}  `, companyDomain: ' edited.example.com ', companyCountry: 'gb', companyKind: 'BOTH', companyOwner: String(sales.user.userId) });
     await save(page); await page.waitForSelector('#companyUpdatedNote', { timeout: 10000 });
     const t2 = await truthOf(TARGET); const text2 = await pageText(page);
     check('6  REAL: changing name, domain, country, type and owner sends ONLY those: trimmed name, trimmed domain, country in capitals, BOTH, owner_id = the signed-in user (the unchanged reference is NOT sent)',
@@ -132,7 +144,7 @@ const fact = (text, label, value) => new RegExp(`${label}\\s+${value.replace(/[.
     // ================= REAL: clear fields and the owner =================
     await startEdit(page);
     const ownerOptions = await page.$$eval('#companyOwner option', (o) => o.map((x) => x.value));
-    check('7  REAL: now that the signed-in user owns it, the owner choices are "keep" and "remove" (no "assign to me")', JSON.stringify(ownerOptions) === JSON.stringify(['keep', 'none']), JSON.stringify(ownerOptions));
+    check('7  REAL: now that the signed-in user owns it, the choices are "keep", the OTHER people and "remove" (the owner is not listed twice)', ownerOptions[0] === 'keep' && ownerOptions.at(-1) === 'none' && !ownerOptions.includes(String(sales.user.userId)), JSON.stringify(ownerOptions));
     log.puts.length = 0;
     await fillAll(page, { companyDomain: '', companyCountry: '', companyExternalRef: '', companyOwner: 'none' });
     await save(page); await page.waitForSelector('#companyUpdatedNote', { timeout: 10000 });
@@ -194,7 +206,8 @@ const fact = (text, label, value) => new RegExp(`${label}\\s+${value.replace(/[.
       consoleAll.push(...log.console); await ctx.close();
     }
   } finally {
-    await restore();
+    if (TARGET) await restore();
+    for (const id of [TARGET, OTHER].filter(Boolean)) console.log(`DELETE throwaway #${id}: HTTP ${(await call(`companies/company/delete/?company_id=${id}`, { method: 'DELETE' })).status}`);
   }
 
   const leaks = consoleAll.filter((l) => /eyJ[A-Za-z0-9_-]{10,}/.test(l) || (E.TP_ADMIN_PASSWORD && l.includes(E.TP_ADMIN_PASSWORD)));
