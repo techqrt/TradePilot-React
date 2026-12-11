@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { clearProfileField } from '../api/profile.js';
-import { dayLabel } from '../format/profile.js';
+import { dayLabel, enumLabel } from '../format/profile.js';
 import { currentText } from '../format/profileEdit.js';
 import ApiErrorAlert from './ApiErrorAlert.jsx';
 
@@ -10,7 +10,7 @@ export default function ProfileFieldClearConfirm({ companyId, field, onCleared, 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
   const stale = error?.status === 409;
-  const value = field.dataType === 'DATE' ? dayLabel(currentText(field)) : currentText(field);
+  const value = field.dataType === 'DATE' ? dayLabel(currentText(field)) : field.dataType === 'ENUM' ? enumLabel(currentText(field)) : currentText(field);
 
   const clear = async () => {
     if (busy) return;

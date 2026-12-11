@@ -346,3 +346,13 @@ Seen while testing between 2026-10-31 and 2026-12-02. Not re-tested on today's c
 5. **Backend notes still saying things that differ from what the server does** (seen on the sample database, 2026-12-07): `differentiators` on the Tanshu profile is text, not a list; an unknown `sort_by` on the pipeline list and the scoring queue is a 400, not "last"; the timeline's `updatedAt` is a few microseconds later than `occurredAt` on a brand-new item, so "updatedAt later than occurredAt" cannot mean "edited"; a company merge moves `updatedAt` on every note it moves.
 6. **Still open from earlier lists:** `company_id`/`contact_id`/`action_id` accepted in a JSON body on DELETE; write endpoints that read their parameters from the address with no body (note, conflict resolve, suggestion accept and dismiss, profile clear, score create, run create); a number accepted as a company or contact name; the text "yes" accepted as `do_not_contact`; no version check on updates (the new `expected_updated_at` in L3 would fix it once the frontend sends it).
 7. **Housekeeping for the owner (the frontend cannot do these):** delete the leftover accounts #4, #5 and #6 (`smoke-reg-…`, stored as ADMIN, never activate it) in the admin site; five temporary test companies (#127 to #131, "ZZ-TMP-…") and runs 26 to 30 from 2026-12-09 are soft-deleted / cancelled and can stay hidden.
+
+## Found on 2026-12-11 (sales list fields; checked on the sample database)
+
+The three sales LIST fields (`opportunity.recommended_product_selection`, `opportunity.likely_objections`, `opportunity.recommended_outreach_channel`) cannot be corrected once filled:
+- `profile/field/update/` ADDS the sent items to the stored list instead of replacing it (a person's earlier list entry is never superseded, because `_is_correction` for MANY needs a matching `source_id`, and a person's entry has none).
+- `profile/field/clear/` answers 200 "Field cleared" but the list keeps every item: the empty claim does not supersede the earlier ones either. Seen: `['a','b','c','x']` after three clears.
+- No call removes one item.
+- Items are matched ignoring letter case and spacing, so "MOQ" and "moq" are one item (fine, but worth stating in the API text).
+
+Wanted: a way to replace the whole list (or remove an item), and a clear that empties it. Until then the app only ADDS items and offers no "Clear value" on these fields.

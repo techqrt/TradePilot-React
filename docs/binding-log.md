@@ -2248,3 +2248,27 @@ No app code changed. The older suites that write data had fallen behind the scre
 **Found on the way:** `companies/contact/delete/` with the `contact_id` in a JSON body now answers 400. The old quirk (accepted) is gone.
 
 **Not rerun:** the read-only suites that were already brought up to date on 2026-12-09. `engagement-ui-smoke.cjs` and `followup-detail-ui-smoke.cjs` still hard-code port 8000; they were not run.
+
+## 2026-12-11 The newer sales field types on the company profile (`profile/field/update/`, `clear/`; list A item 1)
+
+**Sample database refreshed first.** The sample server on 8001 was restarted (it was running backend code from 2026-12-09). `docs/smoke/dictionary-sample-seed.py` reloaded the backend's dictionary file into `sample.sqlite3` (24 changed rows, `internal.lead_source` added) and approved every DRAFT row as the sample admin except the six score fields the file retires. On main the owner did that approval in the admin site. The sample's sales fields now match main: 14 TEXT, 9 LONG_TEXT, 3 LIST, 2 NUMBER, 2 DECIMAL, 1 DATE, 1 ENUM.
+
+**Backend alone (curl on the sample; scratchpad `ptype-curl.py`, `plist-curl.py`):**
+- LONG_TEXT: trimmed, line breaks kept, 1 to 20,000 characters counted as code points (an emoji is one); blank and 20,001 are 400.
+- ENUM (`internal.lead_source`): the exact code from `enumValues` only; lower case is 400 with the allowed list; surrounding spaces are trimmed; a list is 400 "must be text"; clear works.
+- LIST of MANY: items 1 to 255 characters, numbers accepted, an empty list or an empty item 400. **Every update ADDS the sent items to the stored list** (matched ignoring case and spacing). **`clear/` answers 200 "Field cleared" but removes nothing**, and no call removes one item. Written up in `docs/backend-requests.md`.
+- The update and clear answers carry the whole field, `enumValues` included.
+
+**Screen (`ProfileFieldEditor.jsx`, `format/profileEdit.js`):**
+- A choice is a dropdown of the dictionary's choices in its order, shown by name ("Trade fair"). A stored code no longer on the list stays as a labelled first option.
+- Long text is a six-line box. The limit is checked on screen in code points, with the count.
+- A list shows the stored items, an EMPTY box for new items (one per line), and "Add to the list". It sends only items not already there and says how many were skipped. It has no "Clear value", because the server cannot empty a list.
+- 31 sales fields now have Edit, up from 9.
+
+**Tests:**
+- `docs/smoke/profile-types-ui-smoke.cjs`: 21/21 on the sample (one throwaway company, deleted). Includes two stand-ins: a refused choice, and an old code.
+- Reruns: `profile-edit-ui` 45/45 and `profile-clear-ui` 33/33 (both now read the set of editable fields from the server); `step11-ui` 27/27.
+- Read-only look on MAIN #50 as ADMIN, MANAGER, SALES (every write blocked in the browser): 31 Edit buttons; the three editors open for ADMIN and MANAGER; all disabled for SALES, who neither created nor owns #50. No error.
+- Lint and build pass.
+
+**Not verified:** phone width of the choice and long-text editors (the list editor fits at 375px); a real save on main.

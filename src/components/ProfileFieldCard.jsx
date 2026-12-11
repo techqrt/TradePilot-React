@@ -1,6 +1,6 @@
 import { UNKNOWN, dateLabel, market } from '../format/company.js';
 import { safeUrl } from '../format/contact.js';
-import { ENUM_LABELS, GAP_REASONS, dayLabel, isCleared, isEmptyValue, momentLabel } from '../format/profile.js';
+import { GAP_REASONS, enumLabel, dayLabel, isCleared, isEmptyValue, momentLabel } from '../format/profile.js';
 import { EmailLink } from './ContactFields.jsx';
 import StatusBadge from './StatusBadge.jsx';
 
@@ -26,7 +26,7 @@ function Single({ value, field }) {
       return href ? <a href={href} target="_blank" rel="noopener noreferrer">{text}</a> : text;
     }
     case 'COUNTRY': return /^[A-Za-z]{2}$/.test(text) ? market(text) : text;
-    case 'ENUM': return Object.hasOwn(ENUM_LABELS, text) ? ENUM_LABELS[text] : text;
+    case 'ENUM': return enumLabel(text);
     case 'DATE': return dayLabel(text);
     case 'DATETIME': return momentLabel(text);
     default: return <span style={{ whiteSpace: 'pre-wrap' }}>{text}</span>;

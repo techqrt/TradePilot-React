@@ -20,7 +20,11 @@ const UPDATE_URL = '**/api/v1/profile/field/update/**';
 const COMPANY_URL = '**/api/v1/companies/company/get/**';
 const TS = Math.floor(Date.now() / 1000);
 const SCRATCH = E.TP_SCRATCH || '/tmp';
-const EDITABLE = ['internal.negotiation_status', 'internal.opportunity_stage', 'internal.opportunity_value', 'internal.opportunity_probability', 'internal.expected_order_date', 'internal.po_status', 'internal.first_order_value', 'internal.repeat_order_potential', 'internal.customer_status'];
+// Since 2026-12-11 (list A item 1) every sales-owned field a person may fill is editable: one value of TEXT, LONG_TEXT, NUMBER, DECIMAL, DATE
+// or ENUM, or a LIST. Sales Owner is the company's owner and is changed on the company. The set is read from the server, not fixed.
+const editableKeys = (profile) => profile.modules.flatMap((m) => m.fields).filter((f) => f.ownerType === 'SALES' && f.allowUserEntry === true && f.fieldKey !== 'internal.sales_owner'
+  && ((f.cardinality === 'ONE' && ['TEXT', 'LONG_TEXT', 'NUMBER', 'DECIMAL', 'DATE', 'ENUM'].includes(f.dataType)) || (f.dataType === 'LIST' && f.cardinality === 'MANY'))).map((f) => f.fieldKey);
+let EDITABLE = [];
 const K = (name) => `internal.${name}`;
 
 let token = null;
@@ -82,6 +86,8 @@ const set = async (page, key, text) => { await start(page, key); await type(page
     const P3 = await makeCompany(token, '3 KEEP', 'P3 KEEP: MANAGER created, SALES owns', { owner_id: sales.user.userId });
     const P4 = await makeCompany(token, 4, 'P4 deleted while editing', { owner_id: manager.user.userId });
     console.log(`INFO  throwaway companies #${companies.join(', #')} (KEEP is #${P3.companyId})`);
+    EDITABLE = editableKeys(await profileOf(P1.companyId));
+    console.log(`INFO  ${EDITABLE.length} editable sales fields in this dictionary`);
 
     let ctx = await browser.newContext(); let page = await ctx.newPage(); let log = track(page);
     await sleep(10000);
@@ -90,7 +96,7 @@ const set = async (page, key, text) => { await start(page, key); await type(page
     // ================= where the buttons are =================
     await open(page, P1);
     const buttons = await page.$$eval('#companyProfile [data-edit-field]', (list) => list.map((b) => b.dataset.editField));
-    check('1  REAL: exactly the 9 sales-owned fields have an Edit button (not Sales Owner, no research field), all enabled for a manager', JSON.stringify([...buttons].sort()) === JSON.stringify([...EDITABLE].sort()) && (await page.locator('#companyProfile [data-edit-field]:disabled').count()) === 0, `${buttons.length}`);
+    check('1  REAL: exactly the editable sales-owned fields have an Edit button (not Sales Owner, no research field), all enabled for a manager', JSON.stringify([...buttons].sort()) === JSON.stringify([...EDITABLE].sort()) && (await page.locator('#companyProfile [data-edit-field]:disabled').count()) === 0, `${buttons.length}`);
     check('1  REAL: the card no longer says values cannot be edited', /Only the fields the sales team fills in have an Edit button/.test(await page.locator('#companyProfile').innerText()) && !/cannot be edited/.test(await page.locator('#companyProfile').innerText()));
 
     // ================= open and close =================
@@ -244,15 +250,15 @@ const set = async (page, key, text) => { await start(page, key); await type(page
     ctx = await browser.newContext(); page = await ctx.newPage(); log = track(page);
     await uiLogin(page, E.TP_SALES_EMAIL, E.TP_SALES_PASSWORD);
     await open(page, P1);
-    check('12 REAL SALES on a company that is not theirs: all 9 Edit buttons are disabled and say who may', (await page.locator('#companyProfile [data-edit-field]:disabled').count()) === 9 && /created this company, its owner, a manager or an admin/.test(await page.getAttribute(editButton(po), 'title')));
+    check('12 REAL SALES on a company that is not theirs: all Edit buttons are disabled and say who may', (await page.locator('#companyProfile [data-edit-field]:disabled').count()) === EDITABLE.length && /created this company, its owner, a manager or an admin/.test(await page.getAttribute(editButton(po), 'title')));
     await page.click(editButton(po), { force: true, timeout: 800 }).catch(() => {});
     check('12 REAL SALES: clicking a disabled button opens nothing', (await page.locator('#profileEditForm').count()) === 0 && log.puts.length === 0);
     await open(page, P2);
-    const creator = (await page.locator('#companyProfile [data-edit-field]:not([disabled])').count()) === 9;
+    const creator = (await page.locator('#companyProfile [data-edit-field]:not([disabled])').count()) === EDITABLE.length;
     log.puts.length = 0; await set(page, po, 'by the creator');
     check('12 REAL SALES, creator but not owner: enabled, and the save works', creator && log.puts.length === 1 && (await serverField(P2.companyId, po)).value === 'by the creator');
     await open(page, P3);
-    const owner = (await page.locator('#companyProfile [data-edit-field]:not([disabled])').count()) === 9;
+    const owner = (await page.locator('#companyProfile [data-edit-field]:not([disabled])').count()) === EDITABLE.length;
     await set(page, K('customer_status'), 'Prospect');
     check('12 REAL SALES, owner but not creator: enabled, and the save works', owner && (await serverField(P3.companyId, K('customer_status'))).value === 'Prospect');
 
@@ -269,7 +275,7 @@ const set = async (page, key, text) => { await start(page, key); await type(page
     await page.route(COMPANY_URL, failing);
     await page.evaluate(() => window.dispatchEvent(new Event('tp:company-changed')));
     await page.waitForFunction(() => !document.querySelector('[data-edit-field="internal.po_status"]')?.disabled, null, { timeout: 9000 }).catch(() => {});
-    check('13 SIM SALES: if the check itself fails the buttons are enabled, so the server decides', (await page.locator('#companyProfile [data-edit-field]:not([disabled])').count()) === 9);
+    check('13 SIM SALES: if the check itself fails the buttons are enabled, so the server decides', (await page.locator('#companyProfile [data-edit-field]:not([disabled])').count()) === EDITABLE.length);
     await page.unroute(COMPANY_URL, failing);
     log.puts.length = 0; await start(page, po); await type(page, 'refused by the server'); await page.click('#profileEditSave'); await page.waitForSelector('#profileEditForm .alert-danger');
     check('13 REAL SALES: and the server does refuse it (403, readable), storing nothing new', log.puts.length === 1 && /Only the person who created this record/.test(await page.locator('#profileEditForm .alert-danger').innerText()) && (await serverField(P1.companyId, po)).claimCount === 0);

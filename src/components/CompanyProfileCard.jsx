@@ -68,9 +68,9 @@ export default function CompanyProfileCard() {
   const change = (patch) => setFilters({ id, search, group, onlyKnown, ...patch });
   // One field is edited at a time; another company starts with nothing open.
   const { open, done } = edit.id === id ? edit : { open: null, done: null };
-  const finish = (notice) => (field) => {
+  const finish = (notice) => (field, detail) => {
     setState((current) => (current.id === id && current.profile ? { ...current, profile: withField(current.profile, field) } : current));
-    setEdit({ id, open: null, done: { key: field.fieldKey, notice } });
+    setEdit({ id, open: null, done: { key: field.fieldKey, notice: detail || notice } });
     announceEvidenceChanged(); // the change added an evidence entry
   };
   const editProps = (field) => {

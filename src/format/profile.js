@@ -17,6 +17,13 @@ export const ENUM_LABELS = {
   POSITIVE: 'Positive', NEUTRAL: 'Neutral', NEGATIVE: 'Negative',
 };
 
+// A choice from the dictionary: a known label, else the code in words ("TRADE_FAIR" -> "Trade fair").
+export const enumLabel = (value) => {
+  if (Object.hasOwn(ENUM_LABELS, value)) return ENUM_LABELS[value];
+  const words = String(value).replace(/_/g, ' ').toLowerCase();
+  return words.charAt(0).toUpperCase() + words.slice(1);
+};
+
 // false and 0 are real answers; only a missing value, an empty text or an empty list is "nothing known".
 export const isEmptyValue = (value) => value === null || value === undefined || value === '' || (Array.isArray(value) && value.length === 0);
 

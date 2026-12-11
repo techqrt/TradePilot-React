@@ -20,6 +20,10 @@ const COMPANY_URL = '**/api/v1/companies/company/get/**';
 const TS = Math.floor(Date.now() / 1000);
 const SCRATCH = E.TP_SCRATCH || '/tmp';
 const K = (name) => `internal.${name}`;
+// Since 2026-12-11 (list A item 1) every sales-owned field a person may fill is editable: one value of TEXT, LONG_TEXT, NUMBER, DECIMAL, DATE
+// or ENUM, or a LIST. Sales Owner is the company's owner and is changed on the company. The set is read from the server, not fixed.
+const editableKeys = (profile) => profile.modules.flatMap((m) => m.fields).filter((f) => f.ownerType === 'SALES' && f.allowUserEntry === true && f.fieldKey !== 'internal.sales_owner'
+  && ((f.cardinality === 'ONE' && ['TEXT', 'LONG_TEXT', 'NUMBER', 'DECIMAL', 'DATE', 'ENUM'].includes(f.dataType)) || (f.dataType === 'LIST' && f.cardinality === 'MANY'))).map((f) => f.fieldKey);
 const MARKUP = 'line one\nline two <img src=x onerror=window.hacked=1>';
 
 let token = null;
@@ -205,7 +209,7 @@ const knownCount = async (page) => parseInt(await page.locator('#companyProfileC
     await uiLogin(page, E.TP_SALES_EMAIL, E.TP_SALES_PASSWORD);
     await open(page, P1);
     await page.click(editButton(po), { force: true, timeout: 800 }).catch(() => {});
-    check('11 REAL SALES on a company that is not theirs: Edit is disabled, so nothing can be cleared', (await page.locator('#companyProfile [data-edit-field]:disabled').count()) === 9 && (await page.locator('#profileEditClear').count()) === 0 && log.puts.length === 0);
+    check('11 REAL SALES on a company that is not theirs: Edit is disabled, so nothing can be cleared', (await page.locator('#companyProfile [data-edit-field]:disabled').count()) === editableKeys(await profileOf(P1.companyId)).length && (await page.locator('#profileEditClear').count()) === 0 && log.puts.length === 0);
     await open(page, P2); log.puts.length = 0; await ask(page, po); await yes(page, po);
     check('11 REAL SALES, creator but not owner: the clear works', log.puts.length === 1 && (await serverField(P2.companyId, po)).value === null);
     await open(page, P3); await ask(page, po); await yes(page, po);
