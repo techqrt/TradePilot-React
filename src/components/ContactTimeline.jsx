@@ -12,6 +12,7 @@ import ContactNoteForm from './ContactNoteForm.jsx';
 import LoadingState from './LoadingState.jsx';
 import LongText from './LongText.jsx';
 import NoteDeleteConfirm from './NoteDeleteConfirm.jsx';
+import NoteThread from './NoteThread.jsx';
 import StatusBadge from './StatusBadge.jsx';
 import { Pager } from './listParts.jsx';
 
@@ -23,7 +24,7 @@ const joined = (parts) => parts.filter(Boolean).join(' · ');
 const followupLink = (id) => `/followup-detail?id=${id}`;
 
 // The buttons are given only for the signed-in user's own notes; `editor` replaces the text while it is open, `confirm` sits under it.
-function NoteItem({ item, editButton, deleteButton, editor, confirm, updated }) {
+function NoteItem({ item, editButton, deleteButton, replyButton, replyForm, editor, confirm, updated }) {
   const changed = changedAt(item);
   const replies = replyLabel(item.replyCount);
   return (
@@ -33,6 +34,7 @@ function NoteItem({ item, editButton, deleteButton, editor, confirm, updated }) 
         <StatusBadge status={item.verificationStatus} />
         {!editor && !confirm && editButton}
         {!editor && !confirm && deleteButton}
+        {!editor && !confirm && replyButton}
       </div>
       {editor || <LongText content={item.content} what="note" textClass="timeline-text" buttonClass="timeline-more" />}
       {confirm}
@@ -42,6 +44,8 @@ function NoteItem({ item, editButton, deleteButton, editor, confirm, updated }) 
         {replies && <span className="note-replies"> · {replies}</span>}
       </small>
       {updated && !editor && <div className="small text-success fw-bold note-updated" role="status">Note updated.</div>}
+      {!item.parentNoteId && Number.isInteger(item.replyCount) && item.replyCount > 0 && <NoteThread key={`${item.id}-${item.replyCount}`} noteId={item.id} count={item.replyCount} />}
+      {replyForm}
     </>
   );
 }
@@ -127,10 +131,12 @@ export default function ContactTimeline({ contactId, companyId, scope = 'contact
   // is not lost and a confirmation cannot move away from its note.
   const [editing, setEditing] = useState(null);
   const [deleting, setDeleting] = useState(null);
+  const [replying, setReplying] = useState(null); // the top-level note being answered
   const [updatedId, setUpdatedId] = useState(null);
   const [deleted, setDeleted] = useState(false);
-  const held = editing !== null || deleting !== null;
-  const clearNotices = () => { setAdded(false); setUpdatedId(null); setDeleted(false); };
+  const held = editing !== null || deleting !== null || replying !== null;
+  const clearNotices = () => { setAdded(false); setUpdatedId(null); setDeleted(false); setReplied(false); };
+  const [replied, setReplied] = useState(false);
   const { kind, sortOrder, page } = query;
 
   useEffect(() => {
@@ -175,12 +181,19 @@ export default function ContactTimeline({ contactId, companyId, scope = 'contact
     setEditing(null);
     setUpdatedId(note.noteId);
   };
-  const reload = () => { setEditing(null); setDeleting(null); clearNotices(); setReloadKey((key) => key + 1); };
+  const reload = () => { setEditing(null); setDeleting(null); setReplying(null); clearNotices(); setReloadKey((key) => key + 1); };
   // The history is read again: the page and filters stay, and a page that no longer exists falls back to the first.
   const onDeleted = () => { reload(); setDeleted(true); };
+  // Any signed-in person may reply to a top-level note (a reply to a reply is refused by the server); only the author edits or deletes.
   const noteProps = (item) => {
-    if (item.kind !== 'NOTE' || !user?.userId || item.actorId !== user.userId) return {};
+    if (item.kind !== 'NOTE') return {};
+    const reply = item.parentNoteId ? {} : {
+      replyButton: <button type="button" className="btn btn-link btn-sm p-0 note-edit" data-reply-note={item.id} aria-label="Reply to this note" disabled={writing || held || loading} onClick={() => { clearNotices(); setReplying(item.id); }}>Reply</button>,
+      replyForm: replying === item.id ? <ContactNoteForm companyId={companyId ?? item.companyId} parent={item} onSaved={onReplied} onCancel={() => setReplying(null)} onReload={reload} /> : null,
+    };
+    if (!user?.userId || item.actorId !== user.userId) return reply;
     return {
+      ...reply,
       updated: updatedId === item.id,
       editButton: <button type="button" className="btn btn-link btn-sm p-0 note-edit" data-edit-note={item.id} aria-label="Edit this note" disabled={writing || held || loading} onClick={() => { clearNotices(); setEditing(item.id); }}>Edit</button>,
       deleteButton: <button type="button" className="btn btn-link btn-sm p-0 note-edit text-danger" data-delete-note={item.id} aria-label="Delete this note" disabled={writing || held || loading} onClick={() => { clearNotices(); setDeleting(item.id); }}>Delete</button>,
@@ -188,6 +201,8 @@ export default function ContactTimeline({ contactId, companyId, scope = 'contact
       confirm: deleting === item.id ? <NoteDeleteConfirm noteId={item.id} onDeleted={onDeleted} onKeep={() => setDeleting(null)} onReload={reload} /> : null,
     };
   };
+  // A reply is read back with the history (the parent's count and the reply's own entry); the page and filters stay.
+  const onReplied = () => { setReplying(null); setEditing(null); setDeleting(null); setAdded(false); setUpdatedId(null); setDeleted(false); setReplied(true); setReloadKey((key) => key + 1); };
   // A new note is shown where it can be seen: all activity, newest first, page 1, read again from the server.
   const onSaved = () => { setWriting(false); clearNotices(); setAdded(true); setQuery(FIRST); setReloadKey((key) => key + 1); };
 
@@ -214,6 +229,7 @@ export default function ContactTimeline({ contactId, companyId, scope = 'contact
       {writing && <ContactNoteForm companyId={companyId} contactId={company ? undefined : contactId} contacts={company ? people : undefined} onSaved={onSaved} onCancel={() => setWriting(false)} />}
       {added && <div className="alert alert-success small mt-3 mb-0" role="status" id="noteAddedNote">Note added.</div>}
       {deleted && <div className="alert alert-success small mt-3 mb-0" role="status" id="noteDeletedNote">Note deleted.</div>}
+      {replied && <div className="alert alert-success small mt-3 mb-0" role="status" id="noteRepliedNote">Reply added.</div>}
 
       {error?.status === 404 && <p className="small text-secondary mt-3 mb-0" id="timelineGone">This history is not available: the {company ? 'company' : 'contact'} was not found.</p>}
       {error && error.status !== 404 && (

@@ -7,10 +7,14 @@ import { api } from './client.js';
 // contact_id / action_id must be active (400) and of the same company (409). A missing or deactivated company is a 404.
 // Every role may write on any active company, a Do-not-contact contact included. Identical notes are accepted, so never send twice.
 // Quirk: the server also creates a note from query parameters with no body; always send a JSON body (a note must not travel in a URL).
-export async function createNote({ companyId, contactId, content, noteType, conflicting = false }) {
+// A REPLY is the same call with parent_note_id (top-level notes only: a reply to a reply is a 409 "Replies go one level deep"; a parent of
+// another company 409; an unknown or deleted parent 400). A reply does NOT take the parent's contact: send it, or the reply is stored about
+// the company and leaves that contact's history. Any signed-in person may reply to anyone's note.
+export async function createNote({ companyId, contactId, content, noteType, conflicting = false, parentNoteId = null }) {
   // No contact = a note about the company itself (contact_id left out; the server stores none).
   const body = { company_id: Number(companyId), content, note_type: noteType }; // the company page holds its id as text
   if (contactId) body.contact_id = Number(contactId);
+  if (parentNoteId) body.parent_note_id = Number(parentNoteId);
   if (conflicting) body.verification_status = 'CONFLICTING';
   const { data } = await api.post('notes-actions/note/create/', body);
   return data;
@@ -32,4 +36,11 @@ export async function updateNote(body) {
 // Quirks: the server also accepts note_id in a JSON body, and takes the last of a repeated parameter; always use one query parameter.
 export async function deleteNote(noteId) {
   await api.delete('notes-actions/note/delete/', { params: { note_id: noteId } });
+}
+
+// GET notes-actions/note/get_all/?parent_note_id=<n> -> the replies to one note, oldest first (sort_by createdAt asc), at most 100.
+// Rows: Note (createdByName, content, noteType, verificationStatus, contactName, createdAt, updatedAt). Every role reads.
+export async function fetchReplies(noteId, { signal } = {}) {
+  const { data } = await api.get('notes-actions/note/get_all/', { params: { parent_note_id: noteId, sort_by: 'createdAt', sort_order: 'asc', limit: 100 }, signal });
+  return data;
 }

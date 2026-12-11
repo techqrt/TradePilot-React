@@ -2033,3 +2033,42 @@ Lint and build pass.
 **Not verified:**
 - Phone width.
 - A company with more than 100 contacts.
+
+## 2026-12-10 Replies to notes (`note/create` with `parent_note_id`, `note/get_all?parent_note_id=`; list B)
+
+**Backend, curl (scratchpad `reply-curl.py`, 14/14, sample database):**
+- Sales replies to a Manager's note: 201. Any signed-in person may reply.
+- The reply's `contactId` is null unless one is sent: it does NOT inherit the parent's contact. A reply may name another contact of the same company (201; not offered on screen).
+- A reply to a reply is a 409 "Replies go one level deep: reply to the original note instead".
+- A parent in another company is a 409 "The parent note must belong to the same company as the note". An unknown parent is a 400 "No active note has this id".
+- A reply to a company-only note works. The type is as sent (default GENERAL).
+- The parent's `replyCount` counts the replies. `note/get_all?parent_note_id=` lists the thread (`sort_by=createdAt&sort_order=asc` works; an unknown sort is a 400; text for the parent is a 400). Sales reads the same.
+- A parent with replies cannot be deleted (409). The author edits and deletes their own reply.
+- A reply after the parent's contact was deleted is accepted.
+
+**Screen:**
+- Every top-level note in both timelines (contact page and company page) has "Reply". Reply entries have none.
+- The reply form (`#replyForm`) says "Reply to this note (about <contact>)" and sends `parent_note_id`, `company_id` and the parent's contact as numbers (no contact for a company note). While it is open, the other buttons are held.
+- After saving: "Reply added." and the history is read again. The parent shows its count, and the reply appears as its own "Reply" entry, which its author can edit or delete.
+- "Show the reply" or "Show N replies" (`NoteThread.jsx`) reads the thread, oldest first: type, status, text, date, author and contact. A failure shows "Try again" and no server text.
+
+**UI test (`docs/smoke/reply-ui-smoke.cjs`, 14/14):**
+- Reply on own and others' notes; the heading; held buttons.
+- A double click sends ONE reply with the right ids; the parent count and "Show the reply"; the reply's own entry (Edit, no Reply).
+- The thread request and its content.
+- Stand-ins: a 409 (reason shown, text kept, nothing saved); a 500 on the thread, then "Try again".
+- The company timeline: a reply to a company note sends no contact, and the server counts it.
+
+Reruns: `company-notes-ui` 14/14, `company-timeline-ui` 15/15, `k24-ui` 10/10 (run alone; run straight after the others it timed out at sign-in).
+
+**Main database:** no visible notes (all 132, including 9 replies, belong to deleted companies or contacts), so there was no read-only look.
+
+**Changed:**
+- New: `src/components/NoteThread.jsx`, `docs/smoke/reply-ui-smoke.cjs`
+- `src/components/ContactTimeline.jsx`, `src/components/ContactNoteForm.jsx`, `src/api/notes.js`
+
+Lint and build pass.
+
+**Not verified:**
+- Phone width.
+- More than 100 replies on one note (the first 100 are shown, with a line saying so).

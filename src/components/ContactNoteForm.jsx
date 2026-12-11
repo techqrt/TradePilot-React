@@ -13,8 +13,9 @@ import StaleNotice from './StaleNotice.jsx';
 // (PUT notes-actions/note/update/; the contact a note is about is never changed here). A note is an internal record: nothing is sent to
 // anyone. On the company's history (`contacts` given: the company's contacts, null while loading, false if they could not be read) a new
 // note is about the company unless one of its contacts is chosen under "About".
-export default function ContactNoteForm({ companyId, contactId, contacts, note = null, onSaved, onCancel, onReload }) {
-  const choosing = !note && contacts !== undefined;
+// With `parent` (a top-level timeline note) it writes a REPLY to it, about the same contact as the note (or the company if it has none).
+export default function ContactNoteForm({ companyId, contactId, contacts, parent = null, note = null, onSaved, onCancel, onReload }) {
+  const choosing = !note && !parent && contacts !== undefined;
   const [about, setAbout] = useState('');
   const [formError, setFormError] = useState(null);
   const [stale, setStale] = useState(false);
@@ -29,7 +30,7 @@ export default function ContactNoteForm({ companyId, contactId, contacts, note =
   const type = watch('noteType');
   const unchanged = Boolean(note) && Object.keys(changesOf(note, { noteType: type, content: watch('content'), conflicting: watch('conflicting') })).length === 0;
   // What is being written to disappeared meanwhile: the note itself, or the contact or company of a new one.
-  const gone = Boolean(formError && (formError.fieldErrors?.contact_id || formError.fieldErrors?.company_id || formError.status === 404));
+  const gone = Boolean(formError && (formError.fieldErrors?.contact_id || formError.fieldErrors?.company_id || formError.fieldErrors?.parent_note_id || formError.status === 404));
 
   const onSubmit = async (values) => {
     setFormError(null);
@@ -39,7 +40,8 @@ export default function ContactNoteForm({ companyId, contactId, contacts, note =
         if (Object.keys(changes).length === 0) return;
         onSaved(await updateNote(withExpected({ note_id: note.id, ...changes }, note)));
       } else {
-        onSaved(await createNote({ companyId, contactId: choosing ? about : contactId, content: values.content.trim(), noteType: values.noteType, conflicting: values.conflicting }));
+        const target = parent ? parent.contactId : choosing ? about : contactId;
+        onSaved(await createNote({ companyId, contactId: target, content: values.content.trim(), noteType: values.noteType, conflicting: values.conflicting, parentNoteId: parent?.id }));
       }
     } catch (error) {
       if (isStale(error)) { setStale(true); return; }
@@ -57,7 +59,8 @@ export default function ContactNoteForm({ companyId, contactId, contacts, note =
   };
 
   return (
-    <form className="note-form border rounded p-3 mt-3" id="noteForm" noValidate onSubmit={submit}>
+    <form className="note-form border rounded p-3 mt-3" id={parent ? 'replyForm' : 'noteForm'} noValidate onSubmit={submit}>
+      {parent && <div className="small fw-bold mb-2" id="replyHeading">Reply to this note{parent.contactName ? ` (about ${parent.contactName})` : ''}</div>}
       <div className="row g-2">
         {choosing && (
           <div className="col-md-8">
@@ -97,11 +100,11 @@ export default function ContactNoteForm({ companyId, contactId, contacts, note =
         </div>
       </div>
       <p className="small text-secondary mt-2 mb-2" id="noteHelp">
-        {note ? 'Saving replaces the note; this app cannot show the earlier version.' : 'Notes are internal and are not sent to anyone. You can edit or delete your own notes later.'}
+        {note ? 'Saving replaces the note; this app cannot show the earlier version.' : parent ? 'Replies are internal and are not sent to anyone. Replies go one level deep. You can edit or delete your own reply later.' : 'Notes are internal and are not sent to anyone. You can edit or delete your own notes later.'}
       </p>
       {gone && (
         <div className="alert alert-warning small mb-2" role="alert" id="noteGone">
-          {note ? 'This note was not found, so the change was not saved. It may have been deleted.' : choosing ? 'The company or the chosen contact was not found, so the note was not saved. It may have been deleted.' : 'This contact was not found, so the note was not saved. It may have been deleted.'} Copy your text before leaving the page.
+          {note ? 'This note was not found, so the change was not saved. It may have been deleted.' : parent ? 'The note or its contact was not found, so the reply was not saved. It may have been deleted.' : choosing ? 'The company or the chosen contact was not found, so the note was not saved. It may have been deleted.' : 'This contact was not found, so the note was not saved. It may have been deleted.'} Copy your text before leaving the page.
           {note && <button type="button" className="btn btn-sm btn-outline-brand d-block mt-2" id="noteReload" onClick={onReload}>Reload the timeline</button>}
         </div>
       )}
@@ -109,7 +112,7 @@ export default function ContactNoteForm({ companyId, contactId, contacts, note =
       {!gone && <ApiErrorAlert error={formError} />}
       {formError?.status === 0 && <p className="small text-secondary mt-2 mb-2" id="noteMaybeSaved">{note ? 'The change may already be saved: reload the page to check.' : 'The note may already be saved: check the timeline before saving it again.'}</p>}
       <div className="d-flex gap-2 mt-2">
-        <button type="submit" className="btn btn-sm btn-brand text-white" id="noteSave" disabled={isSubmitting || gone || unchanged || stale} title={unchanged ? 'Nothing has changed' : undefined}>{isSubmitting ? 'Saving…' : note ? 'Save changes' : 'Save note'}</button>
+        <button type="submit" className="btn btn-sm btn-brand text-white" id="noteSave" disabled={isSubmitting || gone || unchanged || stale} title={unchanged ? 'Nothing has changed' : undefined}>{isSubmitting ? 'Saving…' : note ? 'Save changes' : parent ? 'Save reply' : 'Save note'}</button>
         <button type="button" className="btn btn-sm btn-light" id="noteCancel" disabled={isSubmitting} onClick={onCancel}>Cancel</button>
       </div>
     </form>
