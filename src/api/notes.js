@@ -10,11 +10,15 @@ import { api } from './client.js';
 // A REPLY is the same call with parent_note_id (top-level notes only: a reply to a reply is a 409 "Replies go one level deep"; a parent of
 // another company 409; an unknown or deleted parent 400). A reply does NOT take the parent's contact: send it, or the reply is stored about
 // the company and leaves that contact's history. Any signed-in person may reply to anyone's note.
-export async function createNote({ companyId, contactId, content, noteType, conflicting = false, parentNoteId = null }) {
+// A note can also be tied to a FOLLOW-UP (action_id): an active follow-up of the same company (another company 409 "The action must belong to
+// the same company as the note"; unknown or deleted 400 "No active action has this id"); any status, CANCELLED included; the note's contact
+// need not be the follow-up's. The timeline does NOT say which follow-up a note is tied to (no actionId there); `fetchActionNotes` does.
+export async function createNote({ companyId, contactId, content, noteType, conflicting = false, parentNoteId = null, actionId = null }) {
   // No contact = a note about the company itself (contact_id left out; the server stores none).
   const body = { company_id: Number(companyId), content, note_type: noteType }; // the company page holds its id as text
   if (contactId) body.contact_id = Number(contactId);
   if (parentNoteId) body.parent_note_id = Number(parentNoteId);
+  if (actionId) body.action_id = Number(actionId);
   if (conflicting) body.verification_status = 'CONFLICTING';
   const { data } = await api.post('notes-actions/note/create/', body);
   return data;
@@ -42,5 +46,13 @@ export async function deleteNote(noteId) {
 // Rows: Note (createdByName, content, noteType, verificationStatus, contactName, createdAt, updatedAt). Every role reads.
 export async function fetchReplies(noteId, { signal } = {}) {
   const { data } = await api.get('notes-actions/note/get_all/', { params: { parent_note_id: noteId, sort_by: 'createdAt', sort_order: 'asc', limit: 100 }, signal });
+  return data;
+}
+
+// GET notes-actions/note/get_all/?action_id=<n> -> the notes tied to one follow-up (replies included), newest first, at most 100. Every role
+// reads. A note keeps its link after its follow-up is deleted (that list still answers it), and note/update can move or remove the link
+// (`action_id` another id or null; not offered on screen).
+export async function fetchActionNotes(actionId, { signal } = {}) {
+  const { data } = await api.get('notes-actions/note/get_all/', { params: { action_id: actionId, sort_by: 'createdAt', sort_order: 'desc', limit: 100 }, signal });
   return data;
 }

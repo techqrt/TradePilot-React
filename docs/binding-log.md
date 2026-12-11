@@ -2072,3 +2072,40 @@ Lint and build pass.
 **Not verified:**
 - Phone width.
 - More than 100 replies on one note (the first 100 are shown, with a line saying so).
+
+## 2026-12-11 Notes tied to a follow-up (`note/create` with `action_id`, `note/get_all?action_id=`; list B)
+
+**Backend, curl (scratchpad `link-curl.py`, 11/11, sample database):**
+- Sales ties a note to a follow-up: 201, `actionId` set. A company-only note can be tied to a follow-up with no contact.
+- A note about Anna can be tied to Ben's follow-up (201; not offered on screen).
+- A follow-up of another company is a 409 "The action must belong to the same company as the note". An unknown or deleted follow-up is a 400 "No active action has this id". Text for the id is a 400.
+- A CANCELLED follow-up is accepted.
+- `note/get_all?action_id=` lists the tied notes (sort createdAt desc works).
+- `note/update` moves the link (another id) or removes it (null); another company's follow-up is a 409 there too.
+- A note keeps its `actionId` after its follow-up is deleted, and the list for that id still answers it.
+- **The timeline's note items carry no `actionId`**, so the timelines cannot show the link.
+
+**Screen:** "Notes on this follow-up" at the end of the follow-up page (`FollowupNotes.jsx`):
+- The tied notes, newest first (at most 100; replies marked "Reply"): type, status, text, date, author, "about <contact>" or "about the company".
+- "Add note" for every signed-in person opens the note form (`#actionNoteHeading`: "Note on this follow-up (about X)"). The note is about the follow-up's contact, or the company when there is none, and is also listed in the timelines.
+- Editing and deleting stay in the timelines; they never send `action_id`, so the link is kept.
+
+**UI test (`docs/smoke/action-notes-ui-smoke.cjs`, 14/14, signed in as Sales):**
+- The list request; an existing tied note.
+- The form heading; a double click sends ONE note with `action_id`, the contact and the company as numbers.
+- "Note added." and the new note first; the server count; the note in the contact's timeline.
+- An empty follow-up; a company follow-up sends no `contact_id`.
+- Stand-ins: a 400 on `action_id` (not-found warning, text kept, Save disabled); a 500 on the list ("Try again", no server text).
+
+Reruns: `reply-ui` 14/14, `company-notes-ui` 14/14. Lint and build pass.
+
+**Main database:** read-only look at follow-up #207 as ADMIN, MANAGER and SALES: "No note is tied", the form opens "(about the company)", every write blocked, no 4xx/5xx.
+
+**Changed:**
+- New: `src/components/FollowupNotes.jsx`, `docs/smoke/action-notes-ui-smoke.cjs`
+- `src/components/FollowupDetail.jsx`, `src/components/ContactNoteForm.jsx`, `src/api/notes.js`
+
+**Not verified:**
+- Phone width.
+- More than 100 notes on one follow-up.
+- `followup-detail-ui-smoke.cjs` (it hard-codes port 8000; not rerun).

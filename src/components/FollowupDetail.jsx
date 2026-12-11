@@ -12,6 +12,7 @@ import { UNKNOWN, dateLabel } from '../format/company.js';
 import ApiErrorAlert from './ApiErrorAlert.jsx';
 import FollowupDeleteConfirm from './FollowupDeleteConfirm.jsx';
 import FollowupEditForm from './FollowupEditForm.jsx';
+import FollowupNotes from './FollowupNotes.jsx';
 import FollowupStatusForm from './FollowupStatusForm.jsx';
 import LoadingState from './LoadingState.jsx';
 
@@ -220,6 +221,7 @@ export default function FollowupDetail() {
           </div>
         )}
       </div>
+      <FollowupNotes key={a.actionId} action={a} />
     </>
   );
 }
