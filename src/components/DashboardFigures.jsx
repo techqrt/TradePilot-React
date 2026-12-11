@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 import axios from 'axios';
 import { Link } from 'react-router-dom';
 import { fetchDashboard } from '../api/dashboard.js';
-import { UNKNOWN, market } from '../format/company.js';
+import { UNKNOWN, dateLabel, market } from '../format/company.js';
+import { enumLabel } from '../format/profile.js';
 import { STAGES, TIER_LABEL, TIER_PILL, money } from '../format/pipeline.js';
 import ApiErrorAlert from './ApiErrorAlert.jsx';
 import LoadingState from './LoadingState.jsx';
@@ -33,6 +34,28 @@ function Score({ row }) {
 }
 
 const name = (row) => row.displayName || `Company #${row.companyId}`;
+
+// New prospects by lead source (prospectsBySource, since 2026-12-10): every choice in the dictionary's order, zeros included, plus the ones
+// with no lead source. Bars are drawn against the total of the period; the counts are the server's.
+function SourceBars({ block }) {
+  const rows = Array.isArray(block?.bySource) ? block.bySource : null;
+  const total = Number.isInteger(block?.total) ? block.total : null;
+  if (!rows) return <p className="small text-secondary mb-0" id="dashboardSourcesUnknown">Not available from the server.</p>;
+  const all = [...rows.map((row) => ({ key: row.value, label: enumLabel(row.value), count: row.count })), { key: 'NOT_SET', label: 'Not set', count: block.notSet }];
+  return (
+    <div id="dashboardSourceBars">
+      {all.map((row) => {
+        const share = total && Number.isInteger(row.count) ? Math.round((row.count / total) * 100) : null;
+        return (
+          <div key={row.key} className="source-bar-row" data-source={row.key}>
+            <div className="d-flex justify-content-between small"><span>{row.label}</span><span><b>{whole(row.count)}</b>{share !== null && <span className="text-secondary"> · {share}%</span>}</span></div>
+            <div className="source-bar-track" aria-hidden="true"><div className={`source-bar-fill${row.key === 'NOT_SET' ? ' source-bar-unset' : ''}`} style={{ width: `${share || 0}%` }} /></div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
 
 // Prospect, pipeline and score figures, bound to GET companies/dashboard/get/. Unknown figures read "Unknown" (never 0); a high-intent count
 // the server cannot work out (no HIGH threshold in the active setup) says so.
@@ -120,6 +143,16 @@ export default function DashboardFigures({ reloadKey }) {
             </div>
           </div>
         </div>
+      </div>
+
+      <div className="card p-3 mb-4" id="dashboardSources">
+        <div className="panel-title">Prospects by source</div>
+        <div className="text-secondary small mb-3">
+          {Number.isInteger(data.prospectsBySource?.days)
+            ? `Companies added in the last ${data.prospectsBySource.days} days${data.prospectsBySource.since ? ` (since ${dateLabel(data.prospectsBySource.since)})` : ''}: ${whole(data.prospectsBySource.total)}. The source is the Lead Source on each company's profile; an import sets Import when the file has none.`
+            : 'Companies added recently, by lead source.'}
+        </div>
+        <SourceBars block={data.prospectsBySource} />
       </div>
 
       <div className="card p-0 overflow-hidden mb-4" id="dashboardRecent">

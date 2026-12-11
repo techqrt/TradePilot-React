@@ -1,6 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import axios from 'axios';
+import { fetchField } from '../api/dictionary.js';
 import { saveMapping } from '../api/imports.js';
-import { IMPORT_FIELDS, mappingProblem, startMapping } from '../format/importData.js';
+import { IMPORT_FIELDS, LEAD_SOURCE_KEY, mappingProblem, startMapping } from '../format/importData.js';
+import { enumLabel } from '../format/profile.js';
 import ApiErrorAlert from './ApiErrorAlert.jsx';
 
 const LABELS = Object.fromEntries(IMPORT_FIELDS.map(([key, label]) => [key, label]));
@@ -12,6 +15,15 @@ export default function ImportMapping({ upload, onSaved, onCancelUpload }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
   const [tried, setTried] = useState(false);
+  // The lead source codes come from the field dictionary (never kept in the app): null while loading, [] when they could not be read.
+  const [codes, setCodes] = useState(null);
+  useEffect(() => {
+    const controller = new AbortController();
+    fetchField(LEAD_SOURCE_KEY, { signal: controller.signal })
+      .then((field) => setCodes(Array.isArray(field?.enumValues) ? field.enumValues : []))
+      .catch((failure) => { if (!axios.isCancel(failure)) setCodes([]); });
+    return () => controller.abort();
+  }, []);
   const problem = mappingProblem(mapping, LABELS);
   const used = new Set(Object.values(mapping).filter(Boolean));
   const unmapped = upload.columns.filter((column) => !used.has(column));
@@ -50,6 +62,11 @@ export default function ImportMapping({ upload, onSaved, onCancelUpload }) {
                 <td>
                   <label htmlFor={`map-${key}`} className="fw-semibold">{label}{required && <span className="text-danger"> *</span>}</label>
                   {help && <small className="d-block text-secondary">{help}</small>}
+                  {key === 'lead_source' && (
+                    <small className="d-block text-secondary" id="importLeadSourceCodes">
+                      {codes === null ? 'Loading the codes…' : codes.length ? <>Codes: {codes.map((code, index) => <span key={code}>{index > 0 && ', '}<code>{code}</code> ({enumLabel(code)})</span>)}.</> : 'The list of codes could not be read; the server will name them for any row it refuses.'}
+                    </small>
+                  )}
                 </td>
                 <td style={{ minWidth: '14rem' }}>
                   <select className="form-select form-select-sm" id={`map-${key}`} value={mapping[key] || ''} disabled={busy} onChange={(event) => choose(key, event.target.value)}>

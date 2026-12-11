@@ -2272,3 +2272,27 @@ No app code changed. The older suites that write data had fallen behind the scre
 - Lint and build pass.
 
 **Not verified:** phone width of the choice and long-text editors (the list editor fits at 375px); a real save on main.
+
+## 2026-12-11 Lead source: import field and "Prospects by source" on the dashboard (list A item 2)
+
+Backend note: `docs/frontend-changes-lead-source.md`. The profile dropdown for `internal.lead_source` was built in item 1.
+
+**Backend alone (curl on the sample; scratchpad `lead-curl.py`):**
+- `companies/dashboard/get/` has `prospectsBySource` `{days: 30, since, total, bySource: [{value, count}], notSet}`. `bySource` lists every choice in dictionary order, zeros included. The total equals the sum plus `notSet`.
+- A "Prospect source" column is suggested for `lead_source`, and a mapping with it is accepted.
+- Rows: `TRADE_FAIR` is taken; "Trade fair", "referral" and "Cold call" are ERROR rows on `lead_source` naming the allowed codes; an empty cell becomes IMPORT.
+- Imported companies carry the value on the profile, and the dashboard counts them at once.
+- `company/create` sets no lead source.
+
+**Screen:**
+- Import mapping: a "Lead source" row after "Expected order date". Its codes are read from the field dictionary (`fetchField`) and shown with their names. If they cannot be read, the row says the server will name them.
+- Dashboard: a "Prospects by source" card shows the six choices plus "Not set", with counts, share of the period's total and bars. Without the block it reads "Not available from the server".
+- The sample "Buyer discovery" chart and its Demo notice are gone. The dashboard has no sample content left.
+
+**Tests:**
+- `docs/smoke/lead-source-ui-smoke.cjs`: 13/13 on the sample. It imports three throwaway companies and deletes them. Stand-ins: no block, an empty period, an unreadable dictionary.
+- Reruns: `step9-ui` 38/38, `step11-ui` 27/27.
+- Read-only dashboard look on MAIN as three roles: the counts equal the server (9 new companies, all not set). No error, nothing written.
+- Lint and build pass.
+
+**Not verified:** an import on main (an upload is stored even before it runs); phone width of the card.

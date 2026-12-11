@@ -23,3 +23,9 @@ export async function fetchAllFields({ signal } = {}) {
   const rest = await Promise.all(Array.from({ length: Math.max((first?.totalPage || 1) - 1, 0) }, (_, index) => fetchPage(index + 2, signal)));
   return [first, ...rest].flatMap((page) => page?.data || []);
 }
+
+// One live field by its key (search_key matches key and label, so the exact key is picked from the answer); null when it is not there.
+export async function fetchField(fieldKey, { signal } = {}) {
+  const { data } = await api.get('dictionary/field/get_all/', { params: { search_key: fieldKey, limit: PAGE_LIMIT }, signal });
+  return (data?.data || []).find((field) => field.fieldKey === fieldKey) || null;
+}

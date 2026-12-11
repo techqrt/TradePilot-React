@@ -356,3 +356,5 @@ The three sales LIST fields (`opportunity.recommended_product_selection`, `oppor
 - Items are matched ignoring letter case and spacing, so "MOQ" and "moq" are one item (fine, but worth stating in the API text).
 
 Wanted: a way to replace the whole list (or remove an item), and a clear that empties it. Until then the app only ADDS items and offers no "Clear value" on these fields.
+
+**Import and lead source (2026-12-11, sample database):** the import accepts a lead source only as the exact code in capitals (`TRADE_FAIR`). A spreadsheet that says "Trade fair" or "referral" gets a row error for each such row. Accepting the readable names, and any letter case, as the profile's stage already does, would save people a round trip. The app lists the codes beside the mapping for now.

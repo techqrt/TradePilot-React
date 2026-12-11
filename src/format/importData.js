@@ -1,6 +1,7 @@
 import { UNKNOWN } from './company.js';
 
 // The fields a column can fill, in the server's order: [key, label, help, required].
+export const LEAD_SOURCE_KEY = 'internal.lead_source';
 export const IMPORT_FIELDS = [
   ['company_name', 'Company name', 'Required. Every row becomes one new company.', true],
   ['website', 'Website', 'A domain or web address.'],
@@ -15,6 +16,8 @@ export const IMPORT_FIELDS = [
   ['opportunity_value', 'Opportunity value', 'A number without thousands separators.'],
   ['probability', 'Probability (%)', '0 to 100.'],
   ['expected_order_date', 'Expected order date', 'Like 2027-03-01 (Excel date cells work).'],
+  // Since 2026-12-10. Only the exact code is accepted (capitals and underscores: "Trade fair" is a row error); an empty cell, or no column, becomes IMPORT.
+  ['lead_source', 'Lead source', 'The exact code, in capitals. An empty cell is saved as IMPORT.'],
   ['note', 'Note', 'Saved as a note on the company.'],
 ];
 

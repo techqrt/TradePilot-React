@@ -132,12 +132,10 @@ body { font-size: 1rem; }
 #researchRunDetailTitle:focus-visible{outline:2px solid currentColor;outline-offset:2px}
 
 /* Dashboard */
-#dashboardSamples .sample-tag{font-size:.65rem;vertical-align:middle}
 #dashboardLive .metric-note{font-size:.75rem}
 #dashboardNewestTable th,#dashboardNewestTable td{white-space:normal}
 #dashboardNewestTable td:first-child{min-width:9rem}
 
-#dashboardSamples .form-select{padding-right:2.25rem}
 
 /* Header search box (components/HeaderSearch.jsx): the legacy .top-search is a flex row; the results open under it. */
 .top-search { position: relative; }
@@ -156,3 +154,9 @@ body { font-size: 1rem; }
 .source-facts > div { display: flex; justify-content: space-between; gap: 12px; }
 .source-facts dt { font-weight: 600; color: #536677; }
 .source-facts dd { margin: 0; text-align: right; overflow-wrap: anywhere; }
+
+/* Prospects by source on the dashboard */
+.source-bar-row { margin-bottom: .6rem; }
+.source-bar-track { height: .5rem; background: #eef2f6; border-radius: 999px; overflow: hidden; margin-top: .2rem; }
+.source-bar-fill { height: 100%; background: var(--brand, #0866a5); border-radius: 999px; }
+.source-bar-fill.source-bar-unset { background: #adb5bd; }
