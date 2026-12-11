@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import axios from 'axios';
-import { fetchAccounts, resetPassword, updateAccount } from '../api/users.js';
+import { fetchAccounts, forgetUsers, resetPassword, updateAccount } from '../api/users.js';
 import { ROLE_OPTIONS, canManageUsers, roleLabel } from '../auth/permissions.js';
-import { useSession } from '../auth/session.js';
+import { patchCurrentUser, useSession } from '../auth/session.js';
 import { UNKNOWN } from '../format/company.js';
 import ApiErrorAlert from './ApiErrorAlert.jsx';
 import LoadingState from './LoadingState.jsx';
@@ -149,6 +149,8 @@ export default function UserManagementCard() {
 
   const saved = (account, { deactivated, roleChanged }) => {
     setPanel(null);
+    patchCurrentUser(account.userId, { name: account.name }); // an admin renaming themselves: the header follows at once
+    forgetUsers(); // the people pickers read the names again
     const holds = deactivated && (account.ownedCompanies > 0 || account.openFollowUps > 0);
     setNote({
       kind: holds ? 'warning' : 'success',

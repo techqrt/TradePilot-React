@@ -2109,3 +2109,38 @@ Reruns: `reply-ui` 14/14, `company-notes-ui` 14/14. Lint and build pass.
 - Phone width.
 - More than 100 notes on one follow-up.
 - `followup-detail-ui-smoke.cjs` (it hard-codes port 8000; not rerun).
+
+## 2026-12-11 Rename yourself, and the header follows (`PUT auth/user/update/`, own account, name only; list B)
+
+**Backend, curl (scratchpad `rename-curl.py`, 13/13, sample database, Sales account, name restored):**
+- Sales renames themselves: 200. The name is trimmed; `auth/me/` and `auth/user/get_all/` show it at once.
+- Refused with a 400 on `name`: blank, spaces only, null, a number ("Must be text"), 256 characters. 255 characters and Unicode are accepted.
+- Sales renaming someone else, or changing their own role: 403 "Only an ADMIN can change other accounts; you can change your own name".
+- Only the id: 400 "Provide at least one field to change". The address with no body: 400.
+
+**Screen:**
+- Settings > "Your name" (`MyNameCard.jsx`, every role): the current name, the email shown read-only, "Save name" disabled until something changed.
+- The name is checked on screen (blank, over 255 characters), and only `{target_user_id, name}` is sent, once.
+- Afterwards "Your name is now X." appears. The header chip, the greeting and the "me" labels change at once (`patchCurrentUser` in `auth/session.js`, no extra `auth/me/`), and the people pickers read the names again (`forgetUsers`).
+- An ADMIN editing their own row in Settings > Users gets the same header refresh.
+
+**UI test (`docs/smoke/my-name-ui-smoke.cjs`, 14/14):**
+- The card content; no Users card for Sales.
+- Blank and 256 characters refused with no request.
+- A double click sends ONE request with the trimmed name; the chip changes without `auth/me/`; the server holds the name.
+- The greeting, the Add company owner, and the name after a reload.
+- Stand-ins: a 400 on name (shown beside the box, chip unchanged) and a 500 (general error, text kept).
+- An admin renaming themselves in Users: the chip and the card follow.
+- Both names are put back in `finally`.
+
+Rerun: `step3-ui` 20/20. Lint and build pass.
+
+**Main database:** read-only look at Settings as ADMIN, MANAGER and SALES: the name box equals the chip, Save is disabled, every write is blocked, no 4xx/5xx.
+
+**Changed:**
+- New: `src/components/MyNameCard.jsx`, `docs/smoke/my-name-ui-smoke.cjs`
+- `src/auth/session.js`, `src/components/UserManagementCard.jsx`, `src/page-content/settings.html`, `src/App.jsx`
+
+**Not verified:**
+- Phone width.
+- Other open tabs of the same person (they show the new name after a reload).

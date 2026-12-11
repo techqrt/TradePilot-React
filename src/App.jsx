@@ -9,6 +9,7 @@ import { signOut } from './auth/signOut.js';
 import { useSession } from './auth/session.js';
 import { canSeePage } from './auth/permissions.js';
 import { BOUND_PAGES, DEMO_BADGE_HTML } from './boundPages.js';
+import MyNameCard from './components/MyNameCard.jsx';
 import ChangePasswordCard from './components/ChangePasswordCard.jsx';
 import CompaniesPanel from './components/CompaniesPanel.jsx';
 import CompanyContactsCard from './components/CompanyContactsCard.jsx';
@@ -228,6 +229,7 @@ const pagePanels = {
     { rootId: 'dashboardRoot', Component: DashboardPanel },
   ],
   settings: [
+    { rootId: 'myNameRoot', Component: MyNameCard },
     { rootId: 'changePasswordRoot', Component: ChangePasswordCard },
     { rootId: 'createUserRoot', Component: CreateUserCard },
     { rootId: 'manageUsersRoot', Component: UserManagementCard },

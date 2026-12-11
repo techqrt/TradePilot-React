@@ -56,6 +56,14 @@ export function setCurrentUser(nextUser) {
   publish(snapshot.status);
 }
 
+// A change to the signed-in person's own account (their name, saved through auth/user/update/): applied at once so the header chip, the
+// greeting and every "me" label follow without asking auth/me/ again. Ignored when nobody is signed in or the account is someone else's.
+export function patchCurrentUser(userId, fields) {
+  if (!user || user.userId !== userId) return;
+  user = { ...user, ...fields };
+  publish(snapshot.status);
+}
+
 // Drop the in-memory session but keep the refresh token, for when the server could not be reached.
 export function suspendSession() {
   accessToken = null;
