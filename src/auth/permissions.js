@@ -25,6 +25,8 @@ export const canCreateUsers = (role) => role === 'ADMIN';
 // tanshu/profile/update and tanshu/capability/* writes are MANAGER or ADMIN on the server (403 otherwise); everyone signed in reads.
 export const canEditTanshu = (role) => role === 'ADMIN' || role === 'MANAGER';
 export const canManageUsers = (role) => role === 'ADMIN';
+// Activating a scoring setup (scoring/config/activate/) is for an ADMIN only.
+export const canActivateScoring = (role) => role === 'ADMIN';
 
 // companies/company/update/ is allowed to the person who created the company, its sales owner, a MANAGER or an ADMIN
 // (403 otherwise). This only decides whether to enable the Edit button; the server stays the real control.

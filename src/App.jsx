@@ -10,6 +10,7 @@ import { useSession } from './auth/session.js';
 import { canSeePage } from './auth/permissions.js';
 import { BOUND_PAGES, DEMO_BADGE_HTML } from './boundPages.js';
 import MyNameCard from './components/MyNameCard.jsx';
+import ScoringSetupCard from './components/ScoringSetupCard.jsx';
 import ChangePasswordCard from './components/ChangePasswordCard.jsx';
 import CompaniesPanel from './components/CompaniesPanel.jsx';
 import CompanyContactsCard from './components/CompanyContactsCard.jsx';
@@ -233,6 +234,7 @@ const pagePanels = {
     { rootId: 'changePasswordRoot', Component: ChangePasswordCard },
     { rootId: 'createUserRoot', Component: CreateUserCard },
     { rootId: 'manageUsersRoot', Component: UserManagementCard },
+    { rootId: 'scoringSetupRoot', Component: ScoringSetupCard },
   ],
   companies: [{ rootId: 'companiesRoot', Component: CompaniesPanel }],
   sources: [{ rootId: 'sourcesRoot', Component: SourcesPanel }],

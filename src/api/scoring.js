@@ -103,3 +103,23 @@ export async function createManualScore(body) {
   forgetShared();
   return data;
 }
+
+// ---- the scoring setup (scoring/config/*) ----
+
+// GET scoring/config/get_all/ -> every setup version, newest first (page of at most 100; there are only a few). Every role reads. `status`
+// DRAFT|ACTIVE|RETIRED (upper case only; else 400); sort_by uses response names (unknown 400). A setup: configId, version, status, weights
+// {DIMENSION: number}, formulaDescription, priorityThresholds {HIGH, MEDIUM}, minimumDataRules {minimum_known_dimensions}, approvedById/Name/At
+// (null for a draft), createdAt, updatedAt. Setups are MADE in the backend admin site: the API only reads and activates them.
+export async function fetchConfigs({ signal } = {}) {
+  const { data } = await api.get('scoring/config/get_all/', { params: { limit: 100, sort_by: 'version', sort_order: 'desc' }, signal });
+  return data;
+}
+
+// PUT scoring/config/activate/ { config_id } (ADMIN only, 403 otherwise) -> the setup, now ACTIVE, approved by the caller now. The setup
+// that was active becomes RETIRED and can NEVER be active again (409 "Only a DRAFT scoring config can be activated"); weights not adding
+// up to 100 or no formula description are 409 with the reason; unknown 404; the id in the address with no body is a 400. Existing scores
+// keep the version they were computed with; every new score (also the one a finished research run saves) uses the new one. Not reversible.
+export async function activateConfig(configId) {
+  const { data } = await api.put('scoring/config/activate/', { config_id: Number(configId) });
+  return data;
+}

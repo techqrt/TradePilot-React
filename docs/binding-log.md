@@ -2144,3 +2144,50 @@ Rerun: `step3-ui` 20/20. Lint and build pass.
 **Not verified:**
 - Phone width.
 - Other open tabs of the same person (they show the new name after a reload).
+
+## 2026-12-11 Scoring setup screen (`scoring/config/get_all`, `activate`; list B)
+
+**Backend, curl (scratchpad `cfg-curl.py`, 18/18, sample database, drafts seeded with `docs/smoke/scoring-config-seed.py`):**
+- The list is newest version first and every role reads it. A draft has no approver. `status=DRAFT` filters; `draft` (lower case) is a 400 listing the allowed values.
+- `sort_by=version asc` works; an unknown sort is a 400 "Unsupported column name". `get`: unknown 404, text id 400.
+- Activate:
+  - Sales and Manager: 403.
+  - Weights adding up to 90: 409 "The weights must add up to 100". No formula: 409 "A scoring config needs a formula description before it can be active".
+  - The active setup: 409 "Only a DRAFT scoring config can be activated". Unknown: 404. Address with no body: 400.
+  - None of these refusals changed anything.
+  - Admin on a ready draft: 200, ACTIVE, approver set. The old one becomes RETIRED, and a retired one cannot be activated again (409).
+  - Existing scores keep their `configVersion`.
+
+**Screen:** Settings > "Scoring setup" (`ScoringSetupCard.jsx`):
+- The active version and who approved it, or a red line if none is active.
+- Every version with its status pill and the approved or drafted date.
+- "Show details": the formula, the eleven weights with a total (red if not 100), the priority levels, and the minimum known dimensions.
+- ADMIN only: "Activate" on drafts. It is disabled with the reason for a draft that cannot be activated (weights total, missing formula), which is fixed in the backend admin site.
+- The confirmation says:
+  - which version takes over and that every new score (manual, "Score this company", and the one after a research run) uses it;
+  - that the current version is retired for good, and old scores keep their version;
+  - that it cannot be undone. It needs a tick.
+- One request on a double click. A 409 shows its reason; a 5xx or no answer says it may have been activated and disables Yes. On success "Version N is now the active scoring setup." and the list is read again.
+
+**UI test (`docs/smoke/scoring-setup-ui-smoke.cjs`, 14/14):**
+- Sales: all versions in order; no Activate; details correct.
+- Admin: Activate only on drafts; both broken drafts disabled with their reasons.
+- The confirmation text and the tick; "Keep the current setup" sends nothing.
+- Stand-ins 409 and 500 change nothing on the server.
+- A real activation: one request; the list shows new ACTIVE and old RETIRED; the server agrees.
+
+Lint and build pass.
+
+**Main database (read-only, three roles, every write blocked):**
+- "Active now: version 3, approved by Owner on Dec 10, 2026, 3:22 AM". Versions 3, 2 and 1; no drafts, so no Activate button. Weights total 100%. No 4xx/5xx.
+- This also answers list A item 4 (v3 active on main): the screen reads it correctly.
+
+**Sample database state:** its active setup is now a seeded copy with the same weights; several broken drafts remain.
+
+**Changed:**
+- New: `src/components/ScoringSetupCard.jsx`, `docs/smoke/scoring-config-seed.py`, `docs/smoke/scoring-setup-ui-smoke.cjs`
+- `src/api/scoring.js`, `src/auth/permissions.js`, `src/page-content/settings.html`, `src/App.jsx`
+
+**Not verified:**
+- Activation on main (permanent; no drafts exist there).
+- Phone width.
