@@ -1,5 +1,6 @@
 // Display helpers for opportunity scores (scoring/score/get).
 import { UNKNOWN } from './company.js';
+import { csvCell } from './csv.js';
 
 // The eleven dimensions the server scores, in reading order.
 export const DIMENSIONS = [
@@ -37,8 +38,6 @@ export const SCORE_TYPE = { MANUAL: 'Entered by a person', SYSTEM: 'Calculated b
 // What the queue shows for a row's score: the number, or why there is none.
 export const queueScoreText = (row) => (Number.isFinite(row.currentScore) ? String(row.currentScore) : row.currentScoreId ? 'Not enough data' : 'Not scored');
 
-const formulaSafe = (text) => (/^[=+\-@\t\r]/.test(text) ? `'${text}` : text);
-const cell = (value) => `"${formulaSafe(String(value ?? '')).replaceAll('"', '""')}"`;
 
 // The queue as CSV text. A cell that starts like a spreadsheet formula gets a leading quote mark, so opening the file never runs one.
 export function queueCsv(rows) {
@@ -48,8 +47,8 @@ export function queueCsv(rows) {
     Number.isFinite(row.currentScore) ? row.currentScore : '', row.priorityTier || '', row.currentScoreType ? SCORE_TYPE[row.currentScoreType] || row.currentScoreType : '',
     row.scoredByName, row.scoredAt ? row.scoredAt.slice(0, 10) : '', Number.isFinite(row.systemScore) ? row.systemScore : '',
     row.recommendedProduct, NEXT_ACTIONS[row.recommendedNextAction] || row.recommendedNextAction, row.pitchAngle,
-  ].map(cell).join(','));
-  return [head.map(cell).join(','), ...lines].join('\r\n');
+  ].map(csvCell).join(','));
+  return [head.map(csvCell).join(','), ...lines].join('\r\n');
 }
 
 // One line under each dimension's name on the entry form.

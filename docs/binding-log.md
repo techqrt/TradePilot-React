@@ -2191,3 +2191,33 @@ Lint and build pass.
 **Not verified:**
 - Activation on main (permanent; no drafts exist there).
 - Phone width.
+
+## 2026-12-11 "Export schema" on the field schema screen (no new endpoint; list B)
+
+**What it is:** a CSV file made in the browser from the dictionary fields the screen already read (`dictionary/field/get_all/`). No export endpoint exists, and none is needed: exporting asks the server nothing.
+
+**Screen:**
+- "Export schema" sits beside the filters in `SchemaPanel.jsx`; the static, always-disabled button in `schema.html` is gone.
+- It saves the fields SHOWN, in screen order: `tanshu-field-schema.csv`, or `tanshu-field-schema-filtered.csv` when a search or filter is on.
+- Columns: Group, No., Field, Key, Filled by, Data type, Several values, User entry allowed, Status, Choices (joined with "; "). Design notes are added only while "Show design notes" is ticked, because they are internal.
+- The count line says what Export saves. The button is disabled when nothing is shown.
+
+**Shared helper `src/format/csv.js`:** every cell is quoted with quotes doubled; a cell starting with = + - @ tab or CR gets a leading quote mark (formula injection); CRLF line ends; UTF-8 with a byte-order mark. The scoring queue CSV now uses it too (same output).
+
+**Tests:**
+- `docs/smoke/schema-export-ui-smoke.cjs` 9/9 on the sample and 9/9 read-only on main (178 fields). It checks:
+  - no dead header button; the file name, BOM and header;
+  - one row per field in screen order; no server request; the row content;
+  - the filtered file; the notes column on and off; disabled when nothing matches;
+  - a stand-in field full of formula-like texts, every one neutralised.
+- `schema-ui-smoke.cjs`, updated (count line, Export enabled): 29/29 read-only on main.
+- `step7-ui` 25/25 (queue CSV).
+- Lint and build pass.
+
+**Changed:**
+- New: `src/format/csv.js`, `docs/smoke/schema-export-ui-smoke.cjs`
+- `src/format/schema.js`, `src/components/SchemaPanel.jsx`, `src/page-content/schema.html`, `src/format/score.js`, `src/components/ScoringQueuePanel.jsx`, `docs/smoke/schema-ui-smoke.cjs`
+
+**Not verified:**
+- Opening the file in Excel or Numbers (the tests read it back as text).
+- Phone width.

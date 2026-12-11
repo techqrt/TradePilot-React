@@ -45,7 +45,7 @@ const read = (page) => page.$$eval('#schemaRoot [data-field-key]', (rows) => row
   note: row.querySelector('.schema-note')?.textContent ?? null,
 })));
 const keys = async (page) => (await read(page)).map((r) => r.key);
-const count = (page) => page.locator('#schemaCount').innerText();
+const count = async (page) => (await page.locator('#schemaCount').innerText()).split(' · ')[0]; // the export line follows the count
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const simField = (n, over = {}) => ({ fieldDefinitionId: n, fieldKey: `sim.field_${n}`, label: `Sim field ${n}`, module: 'COMPANY_PROFILE', uiGroup: 'Sim group', dataType: 'TEXT', cardinality: 'ONE', enumValues: null, ownerType: 'RESEARCH', allowUserEntry: false, description: '', dictionaryStatus: 'APPROVED', sortOrder: n, version: 1, ...over });
 const envelope = (rows, presentPage = 1, totalPage = 1, totalCount = rows.length) => ({ status: 200, contentType: 'application/json', body: JSON.stringify({ status: true, message: 'Fields fetched', data: { presentPage, totalPage, totalCount, data: rows } }) });
@@ -81,7 +81,7 @@ const envelope = (rows, presentPage = 1, totalPage = 1, totalCount = rows.length
   check('3  REAL: for every field the number, label, key, owner, data type and "User entry allowed" equal the API; choices appear only where the API has them', wrong.length === 0, wrong.slice(0, 5).join(', ') || `${truth.length} fields checked`);
   const heads = await page.$$eval('.schema-group-header', (e) => e.map((h) => h.textContent));
   check('3  REAL: each group header carries its own field count', same(heads, groupOrder.map((g) => `${g}${truth.filter((f) => (f.uiGroup || 'Other') === g).length} fields`)));
-  check('4  REAL: the counter, title and sidebar come from the server count: no "144" anywhere on the page, no Demo badge, Export is disabled', (await count(page)) === `${truth.length} fields in ${groupOrder.length} groups` && (await page.locator('.page h1').innerText()) === 'Field schema' && !/144/.test(await page.locator('.react-app-shell').innerText()) && (await page.locator('.page .alert-warning').count()) === 0 && (await page.locator('.page-header button').isDisabled()));
+  check('4  REAL: the counter, title and sidebar come from the server count: no "144" anywhere on the page, no Demo badge, Export is enabled (2026-12-11)', (await count(page)) === `${truth.length} fields in ${groupOrder.length} groups` && (await page.locator('.page h1').innerText()) === 'Field schema' && !/144/.test(await page.locator('.react-app-shell').innerText()) && (await page.locator('.page .alert-warning').count()) === 0 && !(await page.locator('#schemaExport').isDisabled()) && (await page.locator('.page-header button').count()) === 0);
   const verification = truth.find((f) => f.fieldKey === 'people.decision_maker_verification');
   const badges = await page.$$eval('[data-field-key="people.decision_maker_verification"] .pill', (e) => e.map((b) => b.textContent));
   check('5  REAL: the verification field lists its five choices as status badges; another choice field lists readable names', verification?.enumValues.length === 5 && badges.length === 5 && !badges.includes('Unknown') && /Choices: C-level, VP, Director, Manager, Other/.test(await page.locator('[data-field-key="people.decision_maker_seniority"]').innerText()), badges.join(', '));

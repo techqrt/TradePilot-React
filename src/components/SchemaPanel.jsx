@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState } from 'react';
 import axios from 'axios';
 import { fetchAllFields } from '../api/dictionary.js';
 import { ENUM_LABELS } from '../format/profile.js';
-import { DATA_TYPE, OWNER_TYPE, groupBySortOrder } from '../format/schema.js';
+import { DATA_TYPE, OWNER_TYPE, groupBySortOrder, schemaCsv } from '../format/schema.js';
+import { downloadCsv } from '../format/csv.js';
 import { UNKNOWN } from '../format/company.js';
 import ApiErrorAlert from './ApiErrorAlert.jsx';
 import LoadingState from './LoadingState.jsx';
@@ -107,15 +108,20 @@ export default function SchemaPanel() {
               {owners.map((owner) => <option key={owner} value={owner}>{named(OWNER_TYPE, owner)}</option>)}
             </select>
           </div>
-          <div className="col-lg-3 col-md-8">
+          <div className="col-lg-3 col-md-8 d-flex flex-wrap align-items-center justify-content-between gap-2">
             <div className="form-check small mb-0">
               <input type="checkbox" className="form-check-input" id="schemaNotes" checked={filters.notes} onChange={(event) => change({ notes: event.target.checked })} />
               <label className="form-check-label" htmlFor="schemaNotes">Show design notes</label>
             </div>
+            <button type="button" className="btn btn-sm btn-outline-brand" id="schemaExport" disabled={shownCount === 0}
+              title={shownCount === fields.length ? 'Download every field as a CSV file' : `Download the ${shownCount} fields shown as a CSV file`}
+              onClick={() => downloadCsv(shownCount === fields.length ? 'tanshu-field-schema.csv' : 'tanshu-field-schema-filtered.csv',
+                schemaCsv(visible, { notes: filters.notes, labelOf: (value) => (value in ENUM_LABELS ? ENUM_LABELS[value] : value) }))}>Export schema</button>
           </div>
         </div>
         <p className="small text-secondary mb-0 mt-2" id="schemaCount" aria-live="polite">
           {shownCount === fields.length ? `${fields.length} fields in ${groups.length} groups` : `${shownCount} of ${fields.length} fields`}
+          {' · '}Export saves the fields shown{filters.notes ? ', with the design notes' : ''}.
         </p>
       </div>
 

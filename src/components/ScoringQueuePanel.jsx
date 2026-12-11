@@ -6,6 +6,7 @@ import { dateLabel, market, UNKNOWN } from '../format/company.js';
 import { TIER_LABEL, TIER_PILL } from '../format/pipeline.js';
 import { NEXT_ACTIONS, SCORE_TYPE, queueCsv, queueScoreText } from '../format/score.js';
 import useUsers from '../hooks/useUsers.js';
+import { downloadCsv } from '../format/csv.js';
 import ApiErrorAlert from './ApiErrorAlert.jsx';
 import LoadingState from './LoadingState.jsx';
 import UserOptions from './UserOptions.jsx';
@@ -13,15 +14,6 @@ import { Pager, SortHeader } from './listParts.jsx';
 
 const PAGE_SIZES = [10, 25, 50, 100];
 const SEARCH_DELAY_MS = 300;
-
-function download(name, text) {
-  const url = URL.createObjectURL(new Blob([`\uFEFF${text}`], { type: 'text/csv;charset=utf-8;' }));
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = name;
-  link.click();
-  URL.revokeObjectURL(url);
-}
 
 const Metric = ({ id, label, value, foot }) => (
   <div className="col-sm-6 col-xl-3">
@@ -86,7 +78,7 @@ export default function ScoringQueuePanel() {
     setExporting({ busy: true, error: null });
     try {
       const all = await fetchWholeQueue(filters);
-      download('tanshu-scoring-queue.csv', queueCsv(all));
+      downloadCsv('tanshu-scoring-queue.csv', queueCsv(all));
       setExporting({ busy: false, error: null });
     } catch (error) {
       setExporting({ busy: false, error });
