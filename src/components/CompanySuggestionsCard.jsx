@@ -5,7 +5,7 @@ import { announceBriefChanged } from '../api/research.js';
 import { loadSuggestions } from '../api/suggestions.js';
 import { ACTION_PRIORITY, ACTION_STATUS, PRIORITY_PILL, pick, pillOf } from '../format/action.js';
 import { confidenceLabel, dateLabel } from '../format/company.js';
-import { SUGGESTION_STATE, SUGGESTION_TYPE, byType, suggestionMatches } from '../format/suggestions.js';
+import { SUGGESTION_STATE, SUGGESTION_TYPE, byType, suggestionMatches, windowLabel } from '../format/suggestions.js';
 import { useCompanyId, useCompanySection } from '../hooks/useCompanySection.js';
 import LongText from './LongText.jsx';
 import SectionState from './SectionState.jsx';
@@ -86,7 +86,7 @@ function Suggestion({ companyId, item, ...decide }) {
       <Text content={item.body} what="suggestion" />
       <Text content={item.rationale} label="Why: " what="reason" />
       <Text content={item.missingInformation} label="Missing information: " what="text" />
-      <Text content={item.suggestedWindow} label="Suggested timing: " what="text" />
+      <Text content={windowLabel(item.suggestedWindow)} label="Suggested timing: " what="text" />
       {item.contactId && <div className="suggestion-text"><span className="text-secondary">Contact: </span><Link to={`/contact-detail?id=${item.contactId}`}>{item.contactName || `Contact #${item.contactId}`}</Link></div>}
       <Decision item={item} />
       <SuggestionEvidence companyId={companyId} suggestion={item} />

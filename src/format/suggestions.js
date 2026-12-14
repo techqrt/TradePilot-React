@@ -7,6 +7,16 @@ export const SUGGESTION_TYPE = {
   TIMING: 'Timing', RESEARCH_GAP: 'Research gap',
 };
 
+// A suggested timing is free text ("Next 30 days") or, for a trade fair, a plain date (2027-02-05). A date is shown the way dates are
+// everywhere else; anything else is shown exactly as the server wrote it. The date is read as written, with no time zone shift.
+export function windowLabel(value) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(value || '').trim());
+  if (!match) return value;
+  const date = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+  if (date.getFullYear() !== Number(match[1]) || date.getMonth() !== Number(match[2]) - 1 || date.getDate() !== Number(match[3])) return value;
+  return date.toLocaleDateString([], { dateStyle: 'medium' });
+}
+
 // How often each type occurs, most frequent first.
 export function byType(suggestions) {
   const counts = new Map();

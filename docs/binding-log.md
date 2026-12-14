@@ -2356,3 +2356,10 @@ Not verified: a real mail server, the live site, the main database, a phone-widt
 Seen: the refusals (draft, other channel, no contact, no email, Do not contact, no subject or message, a subject with a line break, already done, changed since read), 403 for a person who is neither creator nor assignee, 404, the id only in the address = 400; one request on a double click; the mail file has the contact as To, the sender as Reply-To and the subject and message as written; the follow-up becomes Done with outcome "No response" and `sentAt`; `sentAt` survives a reopen. Also seen: the server now refuses to create, edit or open a follow-up for a Do-not-contact contact (409), while logging a done activity is still accepted.
 
 Not verified: a real mail server (503 is a stand-in), the main database, ADMIN in the browser, phone width.
+
+## 2026-12-14 Timing and approach suggestions (backend `ef26ba0`; sample database)
+New research rules make TIMING suggestions (a recent company event, the researched buying trigger) and APPROACH suggestions (a trade fair that is not over). The company page's Suggestions card already showed both types; the only change is that a plain-date timing (a trade fair's `2027-02-05`) now reads as a date. The research engine cannot run on the sample server, so `docs/smoke/timing-sample-seed.py` imitates the rule output there.
+
+UI 18 of 18 (`docs/smoke/timing-ui-smoke.cjs`): the type, priority, reason, timing, rule name and evidence show; the type filter and search work; accepting one made a Draft follow-up with the suggestion's title and the hint's priority; dismissing needs a reason. Read-only look on main #50 as Sales: no error (main has no timing suggestions yet, since no run has finished since the rules were added).
+
+Not verified: a real research run producing these suggestions (costs money), ADMIN, phone width.
