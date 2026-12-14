@@ -3,6 +3,8 @@ import { safeUrl } from '../format/contact.js';
 import { GAP_REASONS, enumLabel, dayLabel, isCleared, isEmptyValue, momentLabel } from '../format/profile.js';
 import { EmailLink } from './ContactFields.jsx';
 import StatusBadge from './StatusBadge.jsx';
+import { RUN_STATUS } from '../format/research.js';
+import { TIER_LABEL } from '../format/pipeline.js';
 
 const VERIFICATION_FIELD = 'people.decision_maker_verification';
 
@@ -19,6 +21,9 @@ function Single({ value, field }) {
   }
   const text = String(value);
   if (field.fieldKey === VERIFICATION_FIELD) return <StatusBadge status={text} />;
+  // Filled from the current score and the latest research run since 2026-12-10: show the codes in words.
+  if (field.fieldKey === 'opportunity.sales_priority' && Object.hasOwn(TIER_LABEL, text)) return TIER_LABEL[text];
+  if (field.fieldKey === 'opportunity.research_status' && Object.hasOwn(RUN_STATUS, text)) return RUN_STATUS[text];
   switch (field.dataType) {
     case 'EMAIL': return <EmailLink value={text} />;
     case 'URL': {

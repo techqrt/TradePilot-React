@@ -2,13 +2,13 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { loadCompany } from '../api/companies.js';
 import { announceBriefChanged, loadBrief } from '../api/research.js';
-import { createManualScore } from '../api/scoring.js';
+import { createManualScore, fetchConfigs } from '../api/scoring.js';
 import { useMayEditCompany } from '../auth/useMayEditCompany.js';
 import { dateTimeLabel } from '../format/action.js';
 import { UNKNOWN, market } from '../format/company.js';
 import { TIER_LABEL, TIER_PILL } from '../format/pipeline.js';
-import { DIMENSIONS, DIMENSION_HELP, NEXT_ACTIONS, SCORE_TYPE } from '../format/score.js';
-import { PITCH_MAX, PRODUCT_MAX, RATIONALE_MAX, blankForm, bodyOf, componentsMessage, problemsOf, scoredCount } from '../format/scoreForm.js';
+import { DIMENSIONS, DIMENSION_HELP, NEXT_ACTIONS, SCORE_TYPE, weightText } from '../format/score.js';
+import { PITCH_MAX, PRODUCT_MAX, RATIONALE_MAX, activeSetup, blankForm, bodyOf, componentsMessage, counts, countedOn, problemsOf, scoredCount } from '../format/scoreForm.js';
 import ApiErrorAlert from './ApiErrorAlert.jsx';
 import LoadingState from './LoadingState.jsx';
 
@@ -40,6 +40,13 @@ export default function ManualScoreForm() {
   const [submit, setSubmit] = useState({ busy: false, error: null, saved: null });
   const sending = useRef(false); // clicks can arrive faster than the button is disabled
   const may = useMayEditCompany(id);
+  // undefined while loading, null when there is no active setup or it could not be read (the server's answer then decides).
+  const [setup, setSetup] = useState(undefined);
+  useEffect(() => {
+    let wanted = true;
+    fetchConfigs().then((page) => { if (wanted) setSetup(activeSetup(page)); }).catch(() => { if (wanted) setSetup(null); });
+    return () => { wanted = false; };
+  }, []);
 
   useEffect(() => {
     if (!id) return undefined;
@@ -65,6 +72,8 @@ export default function ManualScoreForm() {
   const { company, brief } = info;
   const problems = problemsOf(form);
   const count = scoredCount(form);
+  const counted = countedOn(form, setup);
+  const tooFew = Boolean(setup?.minimum) && count > 0 && counted < setup.minimum;
   const locked = submit.busy || Boolean(submit.saved) || submit.unsure;
   const patch = (key, change) => setForm((current) => ({ ...current, dimensions: { ...current.dimensions, [key]: { ...current.dimensions[key], ...change } } }));
   const field = (change) => setForm((current) => ({ ...current, ...change }));
@@ -74,7 +83,7 @@ export default function ManualScoreForm() {
   const review = (event) => {
     event.preventDefault();
     setTouched(true);
-    if (Object.keys(problems).length || count === 0) return;
+    if (Object.keys(problems).length || count === 0 || tooFew) return;
     setSubmit((current) => ({ ...current, error: null }));
     setAsking(true);
   };
@@ -119,6 +128,11 @@ export default function ManualScoreForm() {
       )}
       <form id="individualScoreForm" onSubmit={review} noValidate>
         <p className="small text-secondary">Turn on the dimensions you can judge and leave the rest off: an unscored dimension is simply left out, never counted as 0. The server calculates the overall score and the priority from the active scoring setup.</p>
+        {setup && (
+          <p className="small" id="manualSetup">
+            Active scoring setup: <b>version {setup.version}</b>.{setup.minimum ? ` An overall score needs at least ${setup.minimum} of the dimensions that count; you have ${counted}.` : ''}
+          </p>
+        )}
         {DIMENSIONS.map(([key, label]) => {
           const item = form.dimensions[key];
           const problem = touched && problems[key];
@@ -131,6 +145,7 @@ export default function ManualScoreForm() {
                     <label className="form-check-label form-section-title" htmlFor={`dim-${key}`}>{label}</label>
                   </div>
                   <div className="form-section-sub mb-2">{DIMENSION_HELP[key]}</div>
+                  {setup && key in setup.weights && <div className="form-section-sub mb-2" data-weight={key}>{counts(setup, key) ? weightText(setup.weights[key]) : 'Shown with the score but not counted (weight 0), so it does not count towards the minimum.'}</div>}
                 </div>
                 <b className="score-value" id={`val-${key}`}>{item.on ? `${item.value}/100` : 'Not scored'}</b>
               </div>
@@ -161,6 +176,7 @@ export default function ManualScoreForm() {
         </div>
 
         {touched && count === 0 && <div className="alert alert-warning small" role="alert" id="manualNone">Turn on at least one dimension and score it.</div>}
+        {touched && tooFew && <div className="alert alert-warning small" role="alert" id="manualTooFew">Turn on at least {setup.minimum} dimensions that count towards the overall score (now {counted}). A dimension with weight 0 does not count.</div>}
         {noSetup
           ? <div className="alert alert-warning small" role="alert" id="manualNoSetup">Nothing was saved. No scoring setup is active yet: an admin has to approve one before a company can be scored.</div>
           : serverMessage

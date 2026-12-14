@@ -47,3 +47,16 @@ export function componentsMessage(error) {
   if (!detail) return '';
   return Array.isArray(detail) ? detail.join(' ') : typeof detail === 'string' ? detail : '';
 }
+
+// The active scoring setup decides which dimensions count: a weight of 0 is shown with the score but not counted, and an overall score needs at
+// least `minimum` dimensions that count (setup v3 on main, 2026-12-10: Data and evidence confidence weighs 0, minimum 6). -> { version, weights
+// {dimension: number}, minimum } or null when there is no active setup or it cannot be read (then the server's answer decides).
+export function activeSetup(page) {
+  const active = (page?.data || []).find((config) => config.status === 'ACTIVE');
+  if (!active) return null;
+  const weights = Object.fromEntries(Object.entries(active.weights || {}).map(([key, weight]) => [key, Number(weight)]));
+  const minimum = Number(active.minimumDataRules?.minimum_known_dimensions);
+  return { version: active.version, weights, minimum: Number.isInteger(minimum) && minimum > 0 ? minimum : null };
+}
+export const counts = (setup, key) => !setup || !(key in setup.weights) || setup.weights[key] > 0;
+export const countedOn = (form, setup) => DIMENSIONS.filter(([key]) => form.dimensions[key].on && counts(setup, key)).length;

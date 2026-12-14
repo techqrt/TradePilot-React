@@ -68,6 +68,10 @@ const created = [];
   check('10 turning a dimension off hides its slider and takes it out of the count', (await page.locator('#range-COMPANY_FIT').count()) === 0 && /0 of 11/.test(await page.innerText('#manualCount')));
 
   // ---------- too few dimensions: the server refuses, nothing saved
+  // Since 2026-12-11 the form reads the active setup and stops too few dimensions itself; to see the SERVER's refusal the setup read is
+  // blocked here (the form then leaves the decision to the server, as it does when the setup cannot be read).
+  await page.route('**/api/v1/scoring/config/get_all/**', (r) => r.abort());
+  await page.reload(); await page.waitForSelector('#manualCompany'); await page.waitForTimeout(800);
   const before = await scoreCount(A);
   for (const [i, key] of ['COMPANY_FIT', 'PRODUCT_FIT', 'MARKET_FIT', 'SOURCING_FIT', 'PRICE_FIT'].entries()) await turnOn(page, key, 60 + i, ` why ${i} `);
   await page.click('#manualSave'); await page.waitForSelector('#manualConfirm');
@@ -78,6 +82,13 @@ const created = [];
   const msg = await page.innerText('#manualServerMessage');
   check('13 too few dimensions: the server\'s own reason is shown, "Nothing was saved", no score added', /Nothing was saved/.test(msg) && /at least/.test(msg) && (await scoreCount(A)) === before && posts().length === 1, msg.slice(0, 120));
   check('14 the form stays editable after a refusal and the server text is the only text shown (no raw JSON)', (await page.locator('#manualSave').isEnabled()) && !/\{|\[object/.test(msg));
+  // With the active setup readable the screen itself refuses five dimensions (the sample's setup needs 6), before any confirmation.
+  await page.unroute('**/api/v1/scoring/config/get_all/**');
+  await page.reload(); await page.waitForSelector('#manualSetup'); await page.waitForTimeout(500);
+  for (const [i, key] of ['COMPANY_FIT', 'PRODUCT_FIT', 'MARKET_FIT', 'SOURCING_FIT', 'PRICE_FIT'].entries()) await turnOn(page, key, 60 + i, ` why ${i} `);
+  calls.length = 0;
+  await page.click('#manualSave'); await page.waitForTimeout(400);
+  check('14b with the active setup known, five dimensions are refused on screen ("at least 6"), no confirmation, nothing sent', /at least 6 dimensions/.test(await page.innerText('#manualTooFew')) && (await page.locator('#manualConfirm').count()) === 0 && posts().length === 0 && /needs at least 6 of the dimensions that count; you have 5/.test(await page.innerText('#manualSetup')));
 
   // ---------- a good save, with a double click
   await turnOn(page, 'CHANNEL_FIT', 70, '  channel why  ');

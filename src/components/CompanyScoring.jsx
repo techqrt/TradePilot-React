@@ -17,8 +17,8 @@ function Group({ title, note, fields, id }) {
   );
 }
 
-// Opportunity scoring and the recommended sales action, from the company profile (GET profile/get/). Neither can be typed in:
-// scores are worked out by the server and the recommendations come from research.
+// Opportunity scoring and the recommended sales action, from the company profile (GET profile/get/). The scores come from the company's
+// current score (read only here); the recommended action fields are filled in by the sales team with Edit in the profile below.
 export default function CompanyScoring() {
   const id = useCompanyId();
   const { data, error, retry } = useCompanySection(id, loadProfile);
@@ -33,8 +33,8 @@ export default function CompanyScoring() {
       <SectionState data={data} error={error} retry={retry} loading="Loading scoring…" />
       {data && (
         <>
-          <Group id="companyScoreList" title="Scores" fields={scores} note={none(scores) ? 'The server works these out. It has not calculated any for this company.' : 'Worked out by the server.'} />
-          <Group id="companyActionList" title="Recommended sales action" fields={actions} note={none(actions) ? 'The research has not recommended an action for this company yet.' : ''} />
+          <Group id="companyScoreList" title="Scores" fields={scores} note={none(scores) ? 'These come from the company\'s current score and its latest research run. There is none for this company yet.' : 'From the company\'s current score (the latest one entered by a person, else the server\'s) and its latest research run.'} />
+          <Group id="companyActionList" title="Recommended sales action" fields={actions} note={none(actions) ? 'Nobody has filled these in yet. The sales team edits them in the company profile below.' : 'Filled in by the sales team; edit them in the company profile below.'} />
         </>
       )}
     </div>

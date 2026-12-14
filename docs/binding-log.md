@@ -2316,3 +2316,26 @@ It also says that a stopped run applies nothing and that a field's verification 
 **Changed:** `src/format/criteria.js` (`THRESHOLD_EFFECT`, `thresholdNote`), `src/components/CriteriaForm.jsx`, `docs/smoke/criteria-ui-smoke.cjs`.
 
 **Not verified:** a real research run that raises such a gap (it costs money).
+
+## 2026-12-11 The screens against scoring setup v3 and the filled score fields (list A item 4; backend `b851357`)
+
+**Main, read only.**
+- Setup v3 has been ACTIVE since 2026-12-10, approved by Owner. Weights: Product 18, Sourcing 14, Channel 12, Company 10, Growth 10, Decision-maker access 10, Market 8, Relationship 8, Price 6, Sustainability 4, Data and evidence confidence 0. At least 6 dimensions must have data. Levels: High 70, Medium 40.
+- v3's description says "No priority tiers", which contradicts its levels; written up in `docs/backend-requests.md`.
+- The backend's scoring engine counts only dimensions with weight > 0 towards the minimum.
+- `profile/get` on #50 has the nine score fields filled (INFERRED) and still lists the six retired ones, empty.
+
+**What was out of date and is fixed:**
+- Company page tiles: "Buying intent" (retired) is replaced by "Buying signal".
+- The score list drops the five retired fields it still named. It now shows Sales Priority, Product fit, Decision-maker accessibility, Last researched date and Research status. Sales Priority and Research status are shown in words ("Low", "Finished").
+- The section notes no longer say the server has calculated nothing, or that research fills the recommended action fields: those are SALES fields since the dictionary update.
+- The manual score form reads the active setup. It shows the version, the minimum, each dimension's weight, and "not counted (weight 0)". It refuses too few counted dimensions on screen. If the setup cannot be read, the server decides as before.
+
+**Tests:**
+- `docs/smoke/scoring-v3-ui-smoke.cjs`: 10/10 on the sample, with v3's weights as a labelled stand-in.
+- `step8-ui`: 29/29.
+- `company-sections-ui` (READ_ONLY) on MAIN: 32/32.
+- Read-only look on MAIN #50 as ADMIN, MANAGER, SALES: all as expected, nothing written.
+- Lint and build pass.
+
+**Not verified:** a real manual score under v3 on main (it would be permanent).

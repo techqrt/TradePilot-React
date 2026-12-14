@@ -1,13 +1,16 @@
-// Which dictionary fields the company page's score and recommendation sections show. The server holds them all; scores are
-// worked out by the server (none has a value yet) and the rest comes from research.
+// Which dictionary fields the company page's score and recommendation sections show. Since 2026-12-10 (backend b851357) the server fills
+// nine score fields from the company's CURRENT score (latest manual, else latest system), INFERRED, null when unknown, read only. Six older
+// score fields were retired (volume potential, strategic value, buying intent, lead score, ideal customer fit, prospect potential): they are
+// not shown, even while a database still lists them.
 export const SCORE_TILES = [
   ['opportunity.opportunity_score', 'Opportunity'], ['opportunity.account_fit_score', 'Account fit'],
-  ['opportunity.buying_intent_score', 'Buying intent'], ['opportunity.research_confidence', 'Research confidence'],
+  ['opportunity.buying_signal_score', 'Buying signal'], ['opportunity.research_confidence', 'Research confidence'],
 ];
 export const SCORE_FIELDS = [
-  'opportunity.ideal_customer_fit_score', 'opportunity.product_fit_score', 'opportunity.volume_potential_score', 'opportunity.buying_signal_score',
-  'opportunity.decision_maker_accessibility_score', 'opportunity.strategic_value_score', 'opportunity.lead_score', 'opportunity.sales_priority', 'opportunity.prospect_potential',
+  'opportunity.sales_priority', 'opportunity.product_fit_score', 'opportunity.decision_maker_accessibility_score',
+  'opportunity.last_researched_date', 'opportunity.research_status',
 ];
+// Since the dictionary update of 2026-12-09/10 these are SALES fields: a person fills them in (Edit in the profile below).
 export const ACTION_FIELDS = [
   'opportunity.next_best_action', 'opportunity.recommended_offer', 'opportunity.recommended_product_selection',
   'opportunity.recommended_outreach_channel', 'opportunity.recommended_sample_strategy', 'opportunity.why_us',

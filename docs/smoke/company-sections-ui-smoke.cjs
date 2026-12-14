@@ -86,10 +86,12 @@ const sameMap = (a, b) => JSON.stringify(Object.entries(a).sort()) === JSON.stri
     check('3  REAL: the four score tiles show the server\'s value, or "Not scored yet" (never 0)', tiles.length === 4 && tiles.every(([key, shown]) => shown === (Number.isFinite(fields.get(key)?.value) ? fields.get(key).value.toLocaleString() : 'Not scored yet')), tiles.map((t) => t[1]).join(' | '));
     const panel = async (id) => page.$$eval(`#${id} [data-field-key]`, (l) => l.map((c) => [c.dataset.fieldKey, c.querySelector('.field-value').innerText]));
     const scoring = await panel('companyScoring');
-    const matches = ([key, shown]) => { const v = fields.get(key).value; return v === null ? shown === 'Unknown' : [].concat(v).every((x) => shown.includes(String(x))); };
-    check('4  REAL: the scoring panel (9 scores, 6 actions) shows the profile\'s values (the brief has its own suite)', scoring.length === 15 && scoring.every(matches));
+    // Since 2026-12-11: five score fields (the six retired ones are left out; four more are the tiles); priority and run status in words.
+    const WORDS = { HIGH: 'High', MEDIUM: 'Medium', LOW: 'Low', STOPPED_THRESHOLDS_MET: 'Finished' };
+    const matches = ([key, shown]) => { const v = fields.get(key).value; return v === null ? shown === 'Unknown' : [].concat(v).every((x) => shown.includes(WORDS[x] || (key.endsWith('_date') ? '' : String(x)))); };
+    check('4  REAL: the scoring panel (5 scores, 6 actions) shows the profile\'s values (the brief has its own suite)', scoring.length === 11 && scoring.every(matches), JSON.stringify(scoring.filter((x) => !matches(x))));
     const noScores = scoring.slice(0, 9).every(([k]) => fields.get(k).value === null);
-    check('4  REAL: where no score exists it says so', /has not calculated any/.test(await text(page, '#companyScoreList')) === noScores, `no scores ${noScores}`);
+    check('4  REAL: where no score exists it says so', /There is none for this company yet/.test(await text(page, '#companyScoreList')) === noScores, `no scores ${noScores}`);
 
     const replaced = claims.length - inForce(claims).length; const pagesInUse = new Set(inForce(claims).map((c) => c.sourceUrl).filter(Boolean)).size;
     check('5  REAL: the evidence totals equal the server', (await total(page)) === `${claims.length} entries · ${replaced} replaced · ${pagesInUse} web pages in use`, await total(page));
