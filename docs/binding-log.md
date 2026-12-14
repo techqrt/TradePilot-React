@@ -2363,3 +2363,8 @@ New research rules make TIMING suggestions (a recent company event, the research
 UI 18 of 18 (`docs/smoke/timing-ui-smoke.cjs`): the type, priority, reason, timing, rule name and evidence show; the type filter and search work; accepting one made a Draft follow-up with the suggestion's title and the hint's priority; dismissing needs a reason. Read-only look on main #50 as Sales: no error (main has no timing suggestions yet, since no run has finished since the rules were added).
 
 Not verified: a real research run producing these suggestions (costs money), ADMIN, phone width.
+
+## 2026-12-14 Employee-count band (`company.employee_band`, backend `6b48cfc`; sample database, no app code changed)
+A new researched field with eight ordered bands. The profile card shows its value as written and offers no Edit (research-owned); "Add a value" offers a drop-down of exactly the eight bands and the server refuses anything else (400 naming the bands). UI 11 of 11 (`docs/smoke/employee-band-ui-smoke.cjs`) after reloading the sample dictionary. On main the row is still a draft (Unknown, "Draft field" tag): the owner approves it in the admin site.
+
+Not verified: a value written by a real research run (costs money), ADMIN, phone width.
