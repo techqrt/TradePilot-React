@@ -2349,3 +2349,10 @@ Two public screens: `/forgot-password` (reached from "Forgot your password?" on 
 What was seen: the same 202 message for known and unknown emails and no mail for an unknown or deactivated one; the one-use link; weak passwords refused with the link kept; the link dead after a sign-in, a use or a deactivation; every session of the account ended by a reset; the token never in the console, `localStorage` or (after loading) the address bar.
 
 Not verified: a real mail server, the live site, the main database, a phone-width screen. The owner must give the backend developer the live reset page address (`https://tanshuai.checkour.work/reset-password`) for `PASSWORD_RESET_URL`, and a mail server.
+
+## 2026-12-14 Send an email follow-up (`notes-actions/action/send/`; sample database)
+"Send email" on the follow-up detail, for an open or in-progress EMAIL follow-up, behind a confirmation that names the recipient and shows the subject and message as they will go out. curl 37 of 37, UI 30 of 30 (`docs/smoke/followup-send-ui-smoke.cjs`), `closedby-ui` 10/10 and `followup-status-ui` 43/43 rerun. On the sample server mail is written to files, so nothing was really sent.
+
+Seen: the refusals (draft, other channel, no contact, no email, Do not contact, no subject or message, a subject with a line break, already done, changed since read), 403 for a person who is neither creator nor assignee, 404, the id only in the address = 400; one request on a double click; the mail file has the contact as To, the sender as Reply-To and the subject and message as written; the follow-up becomes Done with outcome "No response" and `sentAt`; `sentAt` survives a reopen. Also seen: the server now refuses to create, edit or open a follow-up for a Do-not-contact contact (409), while logging a done activity is still accepted.
+
+Not verified: a real mail server (503 is a stand-in), the main database, ADMIN in the browser, phone width.

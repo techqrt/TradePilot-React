@@ -102,3 +102,14 @@ export async function updateAction(body) {
 export async function deleteAction(actionId) {
   await api.delete('notes-actions/action/delete/', { params: { action_id: actionId } });
 }
+
+// PUT notes-actions/action/send/ -> the follow-up as action/get returns it (200 "Follow-up sent"). EMAILS the follow-up's subject and message,
+// exactly as written, to the contact's email from the server's sender address, with Reply-To the signed-in person. Then the follow-up is DONE with
+// outcome NO_RESPONSE, completedAt and sentAt now and closedBy the sender. Body: action_id and optional expected_updated_at. Refused with 409 (the
+// server's own words): not open or in progress, not an EMAIL channel, no active contact, the contact has no email or is marked Do not contact,
+// no subject or message, a subject with a line break, or changed since read. 403 unless the creator, the assignee, a MANAGER or an ADMIN; 404
+// unknown; 503 when email is not set up or the mail server refused (nothing changed). It cannot be undone. The id only in the address is a 400.
+export async function sendAction(body) {
+  const { data } = await api.put('notes-actions/action/send/', body);
+  return data;
+}

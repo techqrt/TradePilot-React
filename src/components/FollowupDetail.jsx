@@ -13,6 +13,7 @@ import ApiErrorAlert from './ApiErrorAlert.jsx';
 import FollowupDeleteConfirm from './FollowupDeleteConfirm.jsx';
 import FollowupEditForm from './FollowupEditForm.jsx';
 import FollowupNotes from './FollowupNotes.jsx';
+import FollowupSendConfirm from './FollowupSendConfirm.jsx';
 import FollowupStatusForm from './FollowupStatusForm.jsx';
 import LoadingState from './LoadingState.jsx';
 
@@ -38,6 +39,8 @@ export default function FollowupDetail() {
   const [editing, setEditing] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [updated, setUpdated] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [sentNote, setSentNote] = useState(false);
 
   useEffect(() => {
     if (!id) return undefined;
@@ -48,6 +51,8 @@ export default function FollowupDetail() {
     setEditing(false);
     setUpdated(false);
     setDeleting(false);
+    setSending(false);
+    setSentNote(false);
     fetchAction(id, { signal: controller.signal })
       .then((action) => setState({ loading: false, error: null, action }))
       .catch((error) => {
@@ -95,6 +100,12 @@ export default function FollowupDetail() {
   const changeTitle = !user?.userId ? 'Loading your profile…' : mayChange ? 'Move this follow-up to another status' : 'Only the creator, the assignee, a manager or an admin can change its status.';
   const due = dateTimeLabel(a.dueAt);
   const done = dateTimeLabel(a.completedAt);
+  // "Send email" exists only for an open or in-progress EMAIL follow-up; the server checks every rule again.
+  const sendable = a.channel === 'EMAIL' && (a.status === 'OPEN' || a.status === 'IN_PROGRESS');
+  const sendTitle = !user?.userId ? 'Loading your profile…' : !mayChange ? 'Only the creator, the assignee, a manager or an admin can send it.'
+    : !a.contactId ? 'Choose a contact first.' : !a.subject || !a.message ? 'Write a subject and a message first.' : 'Email this follow-up to the contact';
+  const mayStartSend = mayChange && Boolean(a.contactId) && Boolean(a.subject) && Boolean(a.message);
+  const busyAny = changing || editing || deleting || sending;
   const hasQuotation = a.actionType === 'SEND_QUOTATION' || a.quotationValue !== null || a.quotationCurrency !== null;
   const hasOutcome = a.status === 'DONE' || a.outcome || a.responseSentiment || a.outcomeNote;
   return (
@@ -115,12 +126,22 @@ export default function FollowupDetail() {
           </div>
         </div>
         <div className="profile-actions">
-          <button type="button" className="btn btn-brand text-white" id="followupChangeStatus" disabled={!mayChange || changing || editing || deleting} title={changeTitle} onClick={() => { setChanged(false); setUpdated(false); setEditing(false); setDeleting(false); setChanging(true); }}>Change status</button>
-          <button type="button" className="btn btn-outline-brand" id="followupEdit" disabled={!mayChange || editing || changing || deleting} title={editTitle} onClick={() => { setChanged(false); setUpdated(false); setChanging(false); setDeleting(false); setEditing(true); }}>Edit</button>
-          <button type="button" className="btn btn-outline-danger" id="followupDelete" disabled={!mayChange || editing || changing || deleting} title={deleteTitle} onClick={() => { setChanged(false); setUpdated(false); setChanging(false); setEditing(false); setDeleting(true); }}>Delete</button>
+          {sendable && <button type="button" className="btn btn-brand text-white" id="followupSend" disabled={!mayStartSend || busyAny} title={sendTitle} onClick={() => { setChanged(false); setUpdated(false); setSentNote(false); setSending(true); }}>Send email</button>}
+          <button type="button" className="btn btn-brand text-white" id="followupChangeStatus" disabled={!mayChange || busyAny} title={changeTitle} onClick={() => { setChanged(false); setUpdated(false); setEditing(false); setDeleting(false); setChanging(true); }}>Change status</button>
+          <button type="button" className="btn btn-outline-brand" id="followupEdit" disabled={!mayChange || busyAny} title={editTitle} onClick={() => { setChanged(false); setUpdated(false); setChanging(false); setDeleting(false); setEditing(true); }}>Edit</button>
+          <button type="button" className="btn btn-outline-danger" id="followupDelete" disabled={!mayChange || busyAny} title={deleteTitle} onClick={() => { setChanged(false); setUpdated(false); setChanging(false); setEditing(false); setDeleting(true); }}>Delete</button>
         </div>
       </div>
 
+      {sentNote && <div className="alert alert-success small mt-3 mb-0" role="status" id="followupSentNote">Email sent to {a.contactName || 'the contact'}. The follow-up is now Done, waiting for a reply.</div>}
+      {sending && (
+        <FollowupSendConfirm
+          action={a}
+          onCancel={() => setSending(false)}
+          onReload={() => setReloadKey((key) => key + 1)}
+          onSent={(saved) => { setState({ loading: false, error: null, action: saved }); setSending(false); setSentNote(true); announceFollowupsChanged(); }}
+        />
+      )}
       {changed && <div className="alert alert-success small mt-3 mb-0" role="status" id="followupStatusChanged">Status changed to {pick(ACTION_STATUS, a.status)}.</div>}
       {deleting && (
         <FollowupDeleteConfirm
@@ -153,6 +174,7 @@ export default function FollowupDetail() {
             <div className="detail-list">
               <Detail label="Due">{due || 'No due date'}</Detail>
               <Detail label="Completed">{done || (a.status === 'DONE' ? UNKNOWN : 'Not done')}</Detail>
+              {a.sentAt && <Detail label="Sent by email">{dateTimeLabel(a.sentAt) || UNKNOWN}</Detail>}
               {closedByLabel(a) !== null && <Detail label={`${closedVerb(a.status)} by`}>{closedByLabel(a)}</Detail>}
               <Detail label="Assigned to">{assigneeLabel(a)}</Detail>
               <Detail label="Priority">{pick(ACTION_PRIORITY, a.priority)}</Detail>
@@ -194,7 +216,7 @@ export default function FollowupDetail() {
                 {a.message && <p className="mb-0 mt-2" style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{a.message}</p>}
               </>
             ) : <p className="small text-secondary mt-2 mb-0">No message was drafted.</p>}
-            <p className="small text-secondary mt-3 mb-0">Nothing is sent from here: a message is only a stored draft that a person sends elsewhere.</p>
+            <p className="small text-secondary mt-3 mb-0">An email follow-up can be sent from here with "Send email". For every other channel the message is only a stored draft that a person sends elsewhere.</p>
           </div>
         </div>
         {(hasQuotation || hasOutcome) && (
