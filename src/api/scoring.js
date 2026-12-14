@@ -123,3 +123,36 @@ export async function activateConfig(configId) {
   const { data } = await api.put('scoring/config/activate/', { config_id: Number(configId) });
   return data;
 }
+
+// ----- Commercial fit (backend cfc1f58): how well a company matches what Tanshu wants. Separate from the profile score and the opportunity score:
+// never added to or merged with either. Five criteria (MARKET, CATEGORY, CUSTOMER_TYPE, SIZE, PRICE), each 100 (matches), 0 (does not) or null
+// (not known: never zero). Wanted countries, categories and customer types come from the Tanshu setup; wanted bands and price positions from the fit
+// setup ("config"), which an ADMIN activates (configs are made as drafts in the backend admin site).
+
+// GET scoring/fit/config/get/ -> { fitConfigId, version, status, weights {criterion: percent, adding up to 100}, wantedBands[], wantedPricePositions[],
+// minimumKnownCriteria, description, approvedByName, approvedAt }. Without an id: the ACTIVE one, a 404 "No fit config is ACTIVE" when there is none.
+// Every signed-in role reads. A bad id is a 400, an unknown one a 404.
+export async function fetchFitConfig({ signal } = {}) {
+  const { data } = await api.get('scoring/fit/config/get/', { signal });
+  return data;
+}
+
+// GET scoring/fit/score/get_all/?company_id=<n>&limit=1 -> the company's fit history, newest first. Rows are SUMMARIES (fitScoreId, companyId, fitConfigVersion,
+// overallScore (null = too few criteria known), explanation, scoredByName, computedAt): the criteria come only with a score just created. page_num (not
+// `page`), a page past the end is a 400, an unknown sort_by a 400, an unknown company a 404. Never send an empty company_id.
+export async function fetchFitScores(companyId, { page = 1, limit = 1 } = {}, { signal } = {}) {
+  if (!companyId) throw new Error('a company is required');
+  const { data } = await api.get('scoring/fit/score/get_all/', { params: { company_id: companyId, page_num: page, limit }, signal });
+  return data;
+}
+
+// POST scoring/fit/score/create/ {company_id} -> 201 the new fit score WITH its five criteria. Stores a new score (earlier ones stay; none can be removed).
+// 409 "No fit config is ACTIVE; an ADMIN must approve one…" when no setup is active; 403 unless the company's creator, its sales owner, a MANAGER or an
+// ADMIN; 404 unknown company. The id only in the address is a 400 (so it is sent in the body).
+export async function createFitScore(companyId) {
+  const { data } = await api.post('scoring/fit/score/create/', { company_id: Number(companyId) });
+  return data;
+}
+
+export const FIT_CHANGED = 'tp:fit-changed';
+export const announceFitChanged = () => window.dispatchEvent(new Event(FIT_CHANGED));

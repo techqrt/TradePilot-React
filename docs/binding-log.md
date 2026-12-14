@@ -2368,3 +2368,10 @@ Not verified: a real research run producing these suggestions (costs money), ADM
 A new researched field with eight ordered bands. The profile card shows its value as written and offers no Edit (research-owned); "Add a value" offers a drop-down of exactly the eight bands and the server refuses anything else (400 naming the bands). UI 11 of 11 (`docs/smoke/employee-band-ui-smoke.cjs`) after reloading the sample dictionary. On main the row is still a draft (Unknown, "Draft field" tag): the owner approves it in the admin site.
 
 Not verified: a value written by a real research run (costs money), ADMIN, phone width.
+
+## 2026-12-14 Commercial fit on the company page (`scoring/fit/score/get_all/`, `config/get/`, `score/create/`; backend `cfc1f58`; sample database)
+A "Fit with what Tanshu wants" card after the Profile score card: the newest stored fit score, "Show the rules" (the active setup's weights, wanted sizes and prices, minimum, approver) and "Check fit", which stores a new fit score and shows its five criteria. Fit is separate from the profile score and the opportunity score and the card says they are never added together. curl 38 of 38 (including activation, which has no screen yet), UI 22 of 22 (`docs/smoke/fit-ui-smoke.cjs`).
+
+Seen: an unknown criterion is "Not known", never 0, and is not counted; a score of 0 is real and shows as 0; overall is "No fit score" when too few criteria are known; Sales can calculate only for their own companies; a stand-in with no active setup disables the button and says so. The server sends the criteria only for a score just created, so the stored latest shows the server's explanation sentence instead. Read-only look on main as Sales: no active setup, nothing written.
+
+Not verified: Admin in the browser, a real setup on main, phone width. The Settings screen to activate a fit setup is the next step.
