@@ -18,6 +18,8 @@ import followupsMarkup from './page-content/followups.html?raw';
 import import_dataMarkup from './page-content/import-data.html?raw';
 import loginMarkup from './page-content/login.html?raw';
 import registerMarkup from './page-content/register.html?raw';
+import forgot_passwordMarkup from './page-content/forgot-password.html?raw';
+import reset_passwordMarkup from './page-content/reset-password.html?raw';
 import opportunity_newMarkup from './page-content/opportunity-new.html?raw';
 import opportunity_score_detailMarkup from './page-content/opportunity-score-detail.html?raw';
 import opportunity_scoringMarkup from './page-content/opportunity-scoring.html?raw';
@@ -60,6 +62,8 @@ export const pageMarkup = {
   'import-data': import_dataMarkup,
   'login': loginMarkup,
   'register': registerMarkup,
+  'forgot-password': forgot_passwordMarkup,
+  'reset-password': reset_passwordMarkup,
   'opportunity-new': opportunity_newMarkup,
   'opportunity-score-detail': opportunity_score_detailMarkup,
   'opportunity-scoring': opportunity_scoringMarkup,

@@ -54,6 +54,8 @@ import OpportunityNewForm from './components/OpportunityNewForm.jsx';
 import DashboardPanel from './components/DashboardPanel.jsx';
 import LoginForm from './components/LoginForm.jsx';
 import RegisterForm from './components/RegisterForm.jsx';
+import ForgotPasswordForm from './components/ForgotPasswordForm.jsx';
+import ResetPasswordForm from './components/ResetPasswordForm.jsx';
 import ResearchRunsPanel from './components/ResearchRunsPanel.jsx';
 import SchemaPanel from './components/SchemaPanel.jsx';
 import UserChip from './components/UserChip.jsx';
@@ -65,7 +67,7 @@ function cleanMarkup(markup) {
 }
 
 // Public screens (login, register): static card markup with one React form mounted into it.
-function PublicPage({ markupName, rootId, Form }) {
+function PublicPage({ markupName, rootId, Form, allowSignedIn = false }) {
   const { status } = useSession();
   const location = useLocation();
   const ref = useRef(null);
@@ -78,7 +80,8 @@ function PublicPage({ markupName, rootId, Form }) {
     if (status === 'restoring') restoreSession();
   }, [status]);
   if (status === 'restoring') return <LoadingState label="Restoring your session…" />;
-  if (status === 'authenticated') {
+  // The reset page stays open for a signed-in person: the link in the email is for the account's owner and ends every session.
+  if (status === 'authenticated' && !allowSignedIn) {
     const from = location.state?.from;
     return <Navigate to={from ? `${from.pathname}${from.search || ''}` : '/dashboard'} replace />;
   }
@@ -317,6 +320,8 @@ function Redirect({ to }) {
 
 function RoutedPage({ name }) {
   if (name === 'login') return <PublicPage markupName="login" rootId="loginFormRoot" Form={LoginForm} />;
+  if (name === 'forgot-password') return <PublicPage markupName="forgot-password" rootId="forgotFormRoot" Form={ForgotPasswordForm} />;
+  if (name === 'reset-password') return <PublicPage markupName="reset-password" rootId="resetFormRoot" Form={ResetPasswordForm} allowSignedIn />;
   if (name === 'register') return <PublicPage markupName="register" rootId="registerFormRoot" Form={RegisterForm} />;
   return <RequireAuth><AppShell><PageView name={name} key={name} /></AppShell></RequireAuth>;
 }

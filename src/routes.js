@@ -155,6 +155,16 @@ export const pageRoutes = [
     "title": "Request Access"
   },
   {
+    "path": "/forgot-password",
+    "name": "forgot-password",
+    "title": "Forgot Password"
+  },
+  {
+    "path": "/reset-password",
+    "name": "reset-password",
+    "title": "Reset Password"
+  },
+  {
     "path": "/workflow",
     "name": "workflow",
     "title": "Workflow"

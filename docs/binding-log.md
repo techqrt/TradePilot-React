@@ -2342,3 +2342,10 @@ It also says that a stopped run applies nothing and that a field's verification 
 
 ## 2026-12-14 Dictionary v3 checked on main (list A item 5, read only)
 Main has 179 fields: 178 approved and one draft, `company.employee_band` (8 bands, two source categories). The draft already shows on the company profile as "Unknown" with a "Draft field" tag (Sales, #50): the screen copes, nothing written. Registry facts (legal name, LEI, registration number) need one source category again. The pasted Admin password answered 401, so only Sales was checked.
+
+## 2026-12-14 Forgotten password by email (`auth/password/forgot/`, `auth/password/reset/`; sample database)
+Two public screens: `/forgot-password` (reached from "Forgot your password?" on the sign-in page) and `/reset-password?uid=&token=` (opened from the email). curl: 30 of 30 in three stages (the forgot limit is 5 an hour and the reset limit 10 an hour per address, so the sample server was restarted between stages). UI: 29 of 29 (`docs/smoke/password-reset-ui-smoke.cjs`).
+
+What was seen: the same 202 message for known and unknown emails and no mail for an unknown or deactivated one; the one-use link; weak passwords refused with the link kept; the link dead after a sign-in, a use or a deactivation; every session of the account ended by a reset; the token never in the console, `localStorage` or (after loading) the address bar.
+
+Not verified: a real mail server, the live site, the main database, a phone-width screen. The owner must give the backend developer the live reset page address (`https://tanshuai.checkour.work/reset-password`) for `PASSWORD_RESET_URL`, and a mail server.

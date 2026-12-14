@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { yupResolver } from '@hookform/resolvers/yup';
 import * as yup from 'yup';
@@ -19,6 +19,7 @@ const INVALID_CREDENTIALS = { message: 'Invalid email or password.', errors: [] 
 
 export default function LoginForm() {
   const [formError, setFormError] = useState(null);
+  const reset = Boolean(useLocation().state?.passwordReset);
   const { register, handleSubmit, setError, formState: { errors, isSubmitting } } = useForm({
     resolver: yupResolver(schema),
     defaultValues: { email: '', password: '' },
@@ -39,6 +40,7 @@ export default function LoginForm() {
 
   return (
     <form className="mt-4" id="loginForm" noValidate onSubmit={handleSubmit(onSubmit)}>
+      {reset && <div id="loginResetNote" className="alert alert-success small" role="status">Password reset. Sign in with the new password.</div>}
       <label className="form-label small fw-semibold w-100" htmlFor="email">
         Email
         <input
@@ -67,7 +69,8 @@ export default function LoginForm() {
       <button className="btn btn-brand text-white w-100 py-2 mt-3" type="submit" disabled={isSubmitting}>
         {isSubmitting ? 'Signing in…' : 'Sign in →'}
       </button>
-      <p className="small text-secondary text-center mt-3 mb-0">
+      <p className="small text-center mt-3 mb-0"><Link id="forgotLink" to="/forgot-password">Forgot your password?</Link></p>
+      <p className="small text-secondary text-center mt-2 mb-0">
         No account yet? <Link to="/register">Request access</Link>
       </p>
     </form>

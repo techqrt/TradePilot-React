@@ -51,3 +51,20 @@ export async function createUser({ email, name, role, password }) {
 export async function register({ email, name, password }) {
   await api.post('auth/register/', { email, name, password }, { skipAuth: true });
 }
+
+// POST auth/password/forgot/ (public) -> 202 with a fixed message, the same for every email (an unknown or
+// deactivated one included), so the screen shows that message as it is and never says an email was not found.
+// 400 for a missing or invalid email; 429 after 5 requests an hour from one address (3 an hour for one email).
+export async function forgotPassword({ email }) {
+  const { message } = await api.post('auth/password/forgot/', { email }, { skipAuth: true });
+  return message;
+}
+
+// POST auth/password/reset/ (public) -> 200. The link works once, for 60 minutes. A wrong, used or expired link (or a
+// deactivated account) is a 400 with the message "This reset link is invalid or has expired" (also under `token`);
+// a weak password is a 400 under `new_password` and the link still works. Every session of the account ends on
+// success, so the caller must clear the stored tokens. 429 after 10 tries an hour from one address.
+export async function resetPassword({ uid, token, newPassword }) {
+  const { message } = await api.post('auth/password/reset/', { uid, token, new_password: newPassword }, { skipAuth: true });
+  return message;
+}
