@@ -156,3 +156,35 @@ export async function createFitScore(companyId) {
 
 export const FIT_CHANGED = 'tp:fit-changed';
 export const announceFitChanged = () => window.dispatchEvent(new Event(FIT_CHANGED));
+
+// GET scoring/fit/config/get/?fit_config_id=<n> -> one fit setup of any status (a 404 for an id that does not exist). There is NO list endpoint, so
+// the Settings card reads ids 1, 2, 3 … in small batches and stops once a whole batch holds none (ids are handed out in order; a gap of five or more
+// would hide later ones: tell the backend developer). A non-404 failure is thrown, so a half-read list is never shown as the whole list.
+export async function fetchFitConfigById(configId, { signal } = {}) {
+  const { data } = await api.get('scoring/fit/config/get/', { params: { fit_config_id: configId }, signal });
+  return data;
+}
+
+export async function fetchFitConfigs({ signal } = {}) {
+  const found = [];
+  const BATCH = 5; const CAP = 60;
+  for (let start = 1; start <= CAP; start += BATCH) {
+    const ids = Array.from({ length: BATCH }, (_, index) => start + index);
+    const answers = await Promise.allSettled(ids.map((id) => fetchFitConfigById(id, { signal })));
+    let hit = false;
+    answers.forEach((answer) => {
+      if (answer.status === 'fulfilled') { found.push(answer.value); hit = true; } else if (answer.reason?.status !== 404) throw answer.reason;
+    });
+    if (!hit) break;
+  }
+  return found.sort((a, b) => b.version - a.version);
+}
+
+// PUT scoring/fit/config/activate/ { fit_config_id } (ADMIN only, 403 otherwise) -> the setup, now ACTIVE, approved by the caller now. The one that was
+// active becomes RETIRED for good (409 "Only a DRAFT fit config can be activated" for anything but a draft); weights not adding up to 100 or no description
+// are 409 with the reason; unknown 404; the id only in the address is a 400. Fit scores already saved keep the version they were made with. Not reversible.
+export async function activateFitConfig(configId) {
+  const { data } = await api.put('scoring/fit/config/activate/', { fit_config_id: Number(configId) });
+  announceFitChanged();
+  return data;
+}

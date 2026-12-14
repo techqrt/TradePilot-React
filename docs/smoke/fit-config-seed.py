@@ -18,4 +18,11 @@ for index in range(int(os.environ.get("FIT_VERSIONS", "2"))):
         weights={"MARKET": 30, "CATEGORY": 25, "CUSTOMER_TYPE": 15, "SIZE": 15, "PRICE": 15},
         wanted_bands=["51-200", "201-500", "501-1000"], wanted_price_positions=["Mid-range", "Premium"], minimum_known_criteria=3,
         description="Sample fit rules: market 30, category 25, customer type 15, size 15, price 15.")
+# FIT_FLAWED=1 also adds two drafts that cannot be activated: weights adding up to 90, and no description (for the Settings screen's blocked state).
+if os.environ.get("FIT_FLAWED"):
+    top = max(c.version for c in FitConfig.objects.all())
+    FitConfig.objects.create(version=top + 1, status="DRAFT", weights={"MARKET": 30, "CATEGORY": 20, "CUSTOMER_TYPE": 15, "SIZE": 15, "PRICE": 10},
+        wanted_bands=["51-200"], wanted_price_positions=["Premium"], minimum_known_criteria=3, description="Flawed draft: weights add up to 90.")
+    FitConfig.objects.create(version=top + 2, status="DRAFT", weights={"MARKET": 30, "CATEGORY": 25, "CUSTOMER_TYPE": 15, "SIZE": 15, "PRICE": 15},
+        wanted_bands=["51-200"], wanted_price_positions=["Premium"], minimum_known_criteria=3, description="")
 print("fit configs:", [(c.version, c.status) for c in FitConfig.objects.all()])
