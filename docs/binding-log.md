@@ -2339,3 +2339,6 @@ It also says that a stopped run applies nothing and that a field's verification 
 - Lint and build pass.
 
 **Not verified:** a real manual score under v3 on main (it would be permanent).
+
+## 2026-12-14 Dictionary v3 checked on main (list A item 5, read only)
+Main has 179 fields: 178 approved and one draft, `company.employee_band` (8 bands, two source categories). The draft already shows on the company profile as "Unknown" with a "Draft field" tag (Sales, #50): the screen copes, nothing written. Registry facts (legal name, LEI, registration number) need one source category again. The pasted Admin password answered 401, so only Sales was checked.
