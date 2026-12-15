@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
-import axios from 'axios';
-import { fetchCompany } from '../api/companies.js';
+import { loadCompany } from '../api/companies.js';
 import { canEditCompany } from './permissions.js';
 import { useSession } from './session.js';
 
@@ -15,11 +14,12 @@ export function useMayEditCompany(id, reloadKey = 0) {
 
   useEffect(() => {
     if (!needsLookup) return undefined;
-    const controller = new AbortController();
-    fetchCompany(id, { signal: controller.signal })
-      .then((company) => setLookup({ id, company }))
-      .catch((error) => { if (!axios.isCancel(error)) setLookup({ id, company: null }); });
-    return () => controller.abort();
+    // loadCompany shares one request between every card asking at the same moment (a company page has six of them).
+    let stale = false;
+    loadCompany(id)
+      .then((company) => { if (!stale) setLookup({ id, company }); })
+      .catch(() => { if (!stale) setLookup({ id, company: null }); });
+    return () => { stale = true; };
   }, [id, needsLookup, reloadKey]);
 
   if (!user?.userId) return 'checking';
