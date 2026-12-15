@@ -19,6 +19,8 @@ import CompanyEvidenceCard from './components/CompanyEvidenceCard.jsx';
 import CompanyGapsCard from './components/CompanyGapsCard.jsx';
 import CompanySuggestionsCard from './components/CompanySuggestionsCard.jsx';
 import CompanyIdentityCard from './components/CompanyIdentityCard.jsx';
+import DiscoverPanel from './components/DiscoverPanel.jsx';
+import SearchResultsPanel from './components/SearchResultsPanel.jsx';
 import WorkflowCounts from './components/WorkflowCounts.jsx';
 import FitSetupCard from './components/FitSetupCard.jsx';
 import CompanyFitCard from './components/CompanyFitCard.jsx';
@@ -244,6 +246,9 @@ const pagePanels = {
     { rootId: 'fitSetupRoot', Component: FitSetupCard },
   ],
   workflow: [{ rootId: 'workflowRoot', Component: WorkflowCounts }],
+  discover: [{ rootId: 'discoverPanelRoot', Component: DiscoverPanel }],
+  'search-results': [{ rootId: 'searchResultsRoot', Component: SearchResultsPanel }],
+  'saved-searches': [{ rootId: 'criteriaRoot', Component: CriteriaPanel }],
   companies: [{ rootId: 'companiesRoot', Component: CompaniesPanel }],
   sources: [{ rootId: 'sourcesRoot', Component: SourcesPanel }],
   'research-criteria': [{ rootId: 'criteriaRoot', Component: CriteriaPanel }],
@@ -316,6 +321,8 @@ function showToast(message) {
 const REDIRECTS = {
   'add-prospect': '/company-new', 'prospect-new': '/company-new', 'add-company': '/company-new', // a prospect IS a company
   'add-deal': '/opportunity-new', 'add-contact': '/contact-new', 'start-followup': '/followup-new',
+  // trade intelligence has no data of its own: it is the same discover-and-research flow under another name
+  trade: '/discover', 'trade-search': '/discover', 'trade-results': '/search-results',
 };
 const REDIRECTED = new Set(Object.keys(REDIRECTS));
 
