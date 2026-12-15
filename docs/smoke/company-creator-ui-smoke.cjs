@@ -179,7 +179,7 @@ const LABELS = ['Identity confidence', 'Identity resolved', 'Owner', 'Created by
   await page.click('#companyEditForm button[type="submit"]');
   await page.waitForSelector('#companyUpdatedNote');
   const after = await facts(page);
-  check('11 SIM: after a save the page still shows creator and owner from the answer, and the creator is never sent', puts.length === 1 && JSON.stringify(Object.keys(puts[0])) === JSON.stringify(['company_id', 'display_name']) && fact(after, 'Created by') === 'Priya Creator' && fact(after, 'Owner') === 'Omar Owner', JSON.stringify(puts));
+  check('11 SIM: after a save the page still shows creator and owner from the answer, and the creator is never sent', puts.length === 1 && JSON.stringify(Object.keys(puts[0]).filter((k) => k !== 'expected_updated_at')) === JSON.stringify(['company_id', 'display_name']) && fact(after, 'Created by') === 'Priya Creator' && fact(after, 'Owner') === 'Omar Owner', JSON.stringify(puts));
   consoleAll.push(...log.console); await ctx.close();
 
   check('12 nothing that changes a company was sent to the server', writes.length === 0, writes.join(', '));
