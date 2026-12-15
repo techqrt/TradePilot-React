@@ -132,7 +132,7 @@ const pause = (ms) => new Promise((r) => setTimeout(r, ms));
     await page.goto(`${BASE}/start-followup?company_id=${mgrCo.companyId}`); await page.waitForURL('**/followup-new?company_id=*'); await page.waitForSelector('#followupNewForm');
     check('14 /start-followup?company_id= opens /followup-new with the same address part', new URL(page.url()).search === `?company_id=${mgrCo.companyId}`, page.url());
 
-    // Sales: owner may stop, creator alone may not
+    // Sales: owner may stop, and so may the creator (since backend b072743)
     await page.goto(`${BASE}/settings`); await pause(2000);
     await page.click('a[href="login.html"]'); await page.waitForURL('**/login'); await pause(7000);
     await signIn(E.TP_SALES_EMAIL, E.TP_SALES_PASSWORD);
@@ -140,7 +140,8 @@ const pause = (ms) => new Promise((r) => setTimeout(r, ms));
     await page.waitForSelector('#researchStop');
     await page.waitForFunction(() => !/Checking/.test(document.querySelector('#researchStop')?.title || ''));
     const stopTitle = await page.locator('#researchStop').getAttribute('title');
-    check('15 Sales on a company it created but does not own: Stop is disabled with the reason (the server says 403)', await page.locator('#researchStop').isDisabled() && /asked for this run/.test(stopTitle), stopTitle);
+    // Since backend b072743 the company's creator may stop a run someone else asked for (before it: 403).
+    check('15 Sales on a company it created but does not own: Stop is ENABLED (creator may cancel since b072743)', !(await page.locator('#researchStop').isDisabled()), stopTitle);
     await research(owned.companyId);
     await page.waitForSelector('#researchStop:not([disabled])');
     let failOnce = true;

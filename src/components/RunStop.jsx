@@ -11,7 +11,7 @@ import ApiErrorAlert from './ApiErrorAlert.jsx';
 // the server's 403 speaks. Cosmetic only.
 function useMayStop(run) {
   const { user } = useSession();
-  const [owner, setOwner] = useState({ companyId: null, ownerId: undefined });
+  const [owner, setOwner] = useState({ companyId: null, ownerId: undefined, createdById: null });
   const quick = Boolean(user?.userId && run && (user.role === 'ADMIN' || user.role === 'MANAGER' || run.requestedById === user.userId));
   const companyId = run?.companyId ?? null;
   const needsLookup = Boolean(user?.userId && companyId && isActive(run) && !quick);
@@ -20,7 +20,7 @@ function useMayStop(run) {
     if (!needsLookup) return undefined;
     let live = true;
     loadCompany(companyId)
-      .then((company) => { if (live) setOwner({ companyId, ownerId: company?.ownerId ?? null }); })
+      .then((company) => { if (live) setOwner({ companyId, ownerId: company?.ownerId ?? null, createdById: company?.createdById ?? null }); })
       .catch(() => { if (live) setOwner({ companyId, ownerId: 'unknown' }); });
     return () => { live = false; };
   }, [companyId, needsLookup]);
@@ -29,7 +29,7 @@ function useMayStop(run) {
   if (quick) return 'yes';
   if (owner.companyId !== companyId) return 'checking';
   if (owner.ownerId === 'unknown') return 'yes';
-  return canCancelRun(user, run, owner.ownerId) ? 'yes' : 'no';
+  return canCancelRun(user, run, owner.ownerId, owner.createdById) ? 'yes' : 'no';
 }
 
 // "Stop research" for an active run (PUT research/run/cancel/), behind a confirmation. `onStopped(run)` gets the server's answer (the
