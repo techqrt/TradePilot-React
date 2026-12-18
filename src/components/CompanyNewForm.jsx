@@ -9,14 +9,19 @@ import { KIND_LABELS } from '../format/company.js';
 import { SERVER_FIELDS, rules } from '../format/companyForm.js';
 import ApiErrorAlert from './ApiErrorAlert.jsx';
 import { CompanyFields, Field } from './CompanyFormParts.jsx';
+import CompanyIntakeFields from './CompanyIntakeFields.jsx';
+import { INTAKE_SERVER_FIELDS, intakeBodyOf, intakeDefaults, intakeRules } from '../format/companyIntake.js';
 import UserOptions from './UserOptions.jsx';
 import useUsers from '../hooks/useUsers.js';
 import { personId } from '../format/people.js';
 
 const schema = yup.object({
   ...rules,
+  ...intakeRules,
   entityKind: yup.string().oneOf(['', ...Object.keys(KIND_LABELS)]),
 });
+
+const FORM_FIELDS = { ...SERVER_FIELDS, ...INTAKE_SERVER_FIELDS };
 
 // Add company, bound to POST companies/company/create/. Only the fields the API has are offered; the old
 // sample form's industry, size, city, HS code and notes have no place on the server, so they are gone.
@@ -26,7 +31,7 @@ export default function CompanyNewForm() {
   const [formError, setFormError] = useState(null);
   const { register, handleSubmit, setError, watch, formState: { errors, isSubmitting } } = useForm({
     resolver: yupResolver(schema),
-    defaultValues: { displayName: '', entityKind: '', primaryDomain: '', countryCode: '', externalRef: '', owner: 'me' },
+    defaultValues: { displayName: '', entityKind: '', primaryDomain: '', countryCode: '', externalRef: '', owner: 'me', ...intakeDefaults },
   });
   const users = useUsers();
   const countryCode = watch('countryCode').trim();
@@ -44,12 +49,13 @@ export default function CompanyNewForm() {
     // The person who adds a company owns it unless they pick someone else from the list of people.
     body.owner_id = personId(values.owner, user.userId) || user.userId;
     if (values.externalRef.trim()) body.external_ref = values.externalRef.trim();
+    Object.assign(body, intakeBodyOf(values));
     try {
       const company = await createCompany(body);
       navigate(`/company?id=${company.companyId}`, { state: { created: true } });
     } catch (error) {
-      const shown = Object.entries(error.fieldErrors || {}).filter(([field]) => SERVER_FIELDS[field]);
-      shown.forEach(([field, messages]) => setError(SERVER_FIELDS[field], { type: 'server', message: messages.join(' ') }));
+      const shown = Object.entries(error.fieldErrors || {}).filter(([field]) => FORM_FIELDS[field]);
+      shown.forEach(([field, messages]) => setError(FORM_FIELDS[field], { type: 'server', message: messages.join(' ') }));
       if (shown.length === 0) setFormError(error);
     }
   };
@@ -71,6 +77,7 @@ export default function CompanyNewForm() {
           </Field>
         )}
       />
+      <CompanyIntakeFields register={register} errors={errors} />
       {/* The server may be set to research every new company (RESEARCH_AUTO_ON_CREATE); the app cannot tell, so it says "may". Imports never do. */}
       <p className="small text-secondary mb-0 mt-2" id="companyNewResearchNote">Depending on how the server is set up, saving may start a research run on this company by itself, which costs money. If it does, the run shows on the company page under Research runs, where it can be stopped.</p>
       <ApiErrorAlert error={formError} />

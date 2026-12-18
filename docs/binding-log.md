@@ -2381,3 +2381,7 @@ Settings > "Commercial fit setup" (`FitSetupCard`). UI 14/14 (`docs/smoke/fit-se
 
 ## 2026-12-14 Workflow stage counts (companies/workflow/summary/get) - BOUND, read-only
 `WorkflowCounts` fills a list in each of the eight stage cards on `/workflow`. UI 16/16 on the sample database and 16/16 read-only on main as Sales (non-GETs blocked): each card equals the server's block; products, scoring records and open follow-ups agree with their own screens' endpoints; odd values read "Unknown" (stand-in); a 500 stand-in shows a general message and Try again; nothing written. Fake percentage bars removed from the page.
+
+## 2026-12-16: company/create optional brand, contact, notes and objective (backend 0f1973d)
+Sample database only (port 8001). curl 13/13 (scratchpad script): all fields stored (contact, meeting note, brand alias, website taken from the matching email domain), bad values are 400 on their own field, name-only create unchanged.
+UI: `docs/smoke/company-intake-ui-smoke.cjs` 11/11, `docs/smoke/company-create-ui-smoke.cjs` 27/27. Lint and build pass. Not verified: main, live, phone width.

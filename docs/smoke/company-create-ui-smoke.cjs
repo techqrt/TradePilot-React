@@ -62,12 +62,12 @@ const fail = (route, status, body) => route.fulfill({ status, contentType: 'appl
   await go(page, '/companies'); await page.waitForSelector('#companiesRoot');
   await page.click('a:has-text("Add company")'); await page.waitForSelector('#companyNewForm');
   const pageText = await page.locator('.page').innerText();
-  check('1  REAL: "Add company" on the Companies list opens /company-new; the form has NO generic Demo badge and none of the sample-only fields (Industry, Company size, City, HS code, Target product, Notes, Save & enrich)',
-    page.url().endsWith('/company-new') && (await page.locator('.page .alert-warning').count()) === 0 && !/Industry|Company size|HS code|Target product|Notes|enrich|Westfield|Aakash/i.test(pageText), pageText.replace(/\s+/g, ' ').slice(0, 160));
+  check('1  REAL: "Add company" on the Companies list opens /company-new; the form has NO generic Demo badge and none of the sample-only fields (Industry, Company size, City, HS code, Target product, Save & enrich)',
+    page.url().endsWith('/company-new') && (await page.locator('.page .alert-warning').count()) === 0 && !/Industry|Company size|HS code|Target product|enrich|Westfield|Aakash/i.test(pageText), pageText.replace(/\s+/g, ' ').slice(0, 160));
   await page.waitForFunction(() => { const box = document.querySelector('#companyOwner'); const text = box?.tagName === 'SELECT' ? box.selectedOptions[0]?.textContent : box?.value; return Boolean(text) && !text.startsWith('Loading…'); });
   const ownerText = async () => page.$eval('#companyOwner', (box) => box.selectedOptions[0].textContent);
   // Since step 2 (2026-12-07) the owner is a people picker that starts on the signed-in user ("<name> (you)").
-  check('1  REAL: the fields are the API\'s: name, domain, country code, type, owner, external reference; the owner is a people picker starting on the SIGNED-IN user, with other people to choose', (await page.locator('#companyNewForm input, #companyNewForm select').count()) === 6 && (await page.inputValue('#companyOwner')) === 'me' && (await ownerText()) === `${adminLogin.user.name} (you)` && (await page.locator('#companyOwner option').count()) > 1 && !/Unassigned/.test(await page.locator('#companyNewForm').innerText()), await ownerText());
+  check('1  REAL: the fields are the API\'s: name, domain, country code, type, owner, external reference, then brand, contact (3), notes (2), objective; the owner is a people picker starting on the SIGNED-IN user, with other people to choose', (await page.locator('#companyNewForm input, #companyNewForm select, #companyNewForm textarea').count()) === 13 && (await page.inputValue('#companyOwner')) === 'me' && (await ownerText()) === `${adminLogin.user.name} (you)` && (await page.locator('#companyOwner option').count()) > 1 && !/Unassigned/.test(await page.locator('#companyNewForm').innerText()), await ownerText());
 
   // ================= REAL: rejected on the screen, NO request =================
   const noPost = async (name, setup, expectField, expectText) => {
