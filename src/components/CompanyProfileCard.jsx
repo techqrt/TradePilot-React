@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { COMPANY_CHANGED } from '../api/companies.js';
-import { CONFLICT_DECIDED, announceEvidenceChanged } from '../api/evidence.js';
+import { CONFLICT_DECIDED, announceEvidenceChanged, loadClaims } from '../api/evidence.js';
 import { loadProfile } from '../api/profile.js';
 import { useMayEditCompany } from '../auth/useMayEditCompany.js';
-import { groupFields, hasInformation } from '../format/profile.js';
+import { useCompanySection } from '../hooks/useCompanySection.js';
+import { currentClaims, groupFields, hasInformation } from '../format/profile.js';
 import { isEditableField } from '../format/profileEdit.js';
 import ApiErrorAlert from './ApiErrorAlert.jsx';
 import LoadingState from './LoadingState.jsx';
@@ -38,6 +39,9 @@ export default function CompanyProfileCard() {
   const [edit, setEdit] = useState({ id, open: null, done: null });
   // The sales team's fields follow the same rule as editing the company.
   const mayEdit = useMayEditCompany(id, reloadKey);
+  // The current claim of each field, for the source link on its card. A failed read only means no link is shown.
+  const claims = useCompanySection(id, loadClaims).data;
+  const current = useMemo(() => currentClaims(claims), [claims]);
 
   // Editing the company can change what the profile says (Sales Owner is the company owner), and so can deciding a conflict.
   useEffect(() => {
@@ -156,7 +160,7 @@ export default function CompanyProfileCard() {
                 </div>
                 <div className="row g-2">
                   {item.shown.map((field) => (
-                    <div className="col-xl-3 col-lg-4 col-md-6" key={field.fieldKey}><ProfileFieldCard field={field} {...editProps(field)} /></div>
+                    <div className="col-xl-3 col-lg-4 col-md-6" key={field.fieldKey}><ProfileFieldCard field={field} claim={current.get(field.fieldKey)} {...editProps(field)} /></div>
                   ))}
                 </div>
               </section>

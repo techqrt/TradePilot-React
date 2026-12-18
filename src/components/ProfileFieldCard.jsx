@@ -2,6 +2,7 @@ import { UNKNOWN, dateLabel, market } from '../format/company.js';
 import { safeUrl } from '../format/contact.js';
 import { GAP_REASONS, enumLabel, dayLabel, isCleared, isEmptyValue, momentLabel } from '../format/profile.js';
 import { EmailLink } from './ContactFields.jsx';
+import { ClaimSource } from './ClaimParts.jsx';
 import StatusBadge from './StatusBadge.jsx';
 import { RUN_STATUS } from '../format/research.js';
 import { TIER_LABEL } from '../format/pipeline.js';
@@ -57,7 +58,7 @@ export function GapLine({ gap }) {
 
 // `editButton` and `editor` are given only for the fields the sales team fills in; `editor` replaces the value while it is open.
 // `notice` confirms the last change made here ("Saved." or "Cleared.").
-export default function ProfileFieldCard({ field, editButton = null, editor = null, notice = '' }) {
+export default function ProfileFieldCard({ field, editButton = null, editor = null, notice = '', claim = null }) {
   // A status is shown whenever the server sends one, and a value without a status reads "Unknown".
   const showStatus = Boolean(field.verificationStatus) || !isEmptyValue(field.value);
   const facts = [
@@ -83,6 +84,7 @@ export default function ProfileFieldCard({ field, editButton = null, editor = nu
       {field.hasConflict && <div className="mt-1"><span className="badge text-bg-danger">Open conflict</span></div>}
       {field.hasRestrictedEvidence && <div className="mt-1"><span className="badge text-bg-secondary">Restricted evidence</span></div>}
       {facts.length > 0 && <div className="profile-note text-secondary mt-1">{facts.join(' · ')}</div>}
+      {claim && claim.sourceType !== 'USER_ENTRY' && !editor && <div className="profile-note profile-source mt-1"><ClaimSource claim={claim} /></div>}
       {(field.openGaps || []).map((gap) => <GapLine key={gap.gapId} gap={gap} />)}
       {field.dictionaryStatus && field.dictionaryStatus !== 'APPROVED' && <div className="mt-1"><span className="badge text-bg-warning">Draft field</span></div>}
     </div>

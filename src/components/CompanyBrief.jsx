@@ -1,9 +1,13 @@
+import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
+import { loadClaims } from '../api/evidence.js';
+import { loadProfile } from '../api/profile.js';
 import { BRIEF_CHANGED, loadBrief } from '../api/research.js';
 import { useCompanyId, useCompanySection } from '../hooks/useCompanySection.js';
 import { ACTION_PRIORITY, PRIORITY_PILL, pick, pillOf } from '../format/action.js';
 import { OPPORTUNITY_KIND, factField, listOf, openCount } from '../format/brief.js';
 import { UNKNOWN, dateLabel } from '../format/company.js';
+import { currentClaims, withProductList } from '../format/profile.js';
 import { BUYING_ROLE, label } from '../format/contact.js';
 import { TIERS, valueText } from '../format/score.js';
 import { SUGGESTION_TYPE } from '../format/suggestions.js';
@@ -54,6 +58,10 @@ function ScoreLine({ score }) {
 export default function CompanyBrief() {
   const id = useCompanyId();
   const { data, error, retry } = useCompanySection(id, loadBrief, BRIEF_CHANGED);
+  // The product list and the sources come from the profile and the evidence; if either cannot be read the card is as before.
+  const profile = useCompanySection(id, loadProfile).data;
+  const claims = useCompanySection(id, loadClaims).data;
+  const current = useMemo(() => currentClaims(claims), [claims]);
   if (!id) return null;
   const facts = data ? listOf(data.facts) : null;
   return (
@@ -65,7 +73,10 @@ export default function CompanyBrief() {
           {data.note && <p className="brief-note mb-1" id="companyBriefNote">{data.note}</p>}
           <div className="row g-2" id="companyBriefFacts">
             {facts === null && <p className="brief-item mb-0">{UNKNOWN}</p>}
-            {facts?.map((fact) => <div className="col-md-6" key={fact.fieldKey}><ProfileFieldCard field={factField(fact)} /></div>)}
+            {facts?.map((fact) => {
+              const field = withProductList(factField(fact), profile);
+              return <div className="col-md-6" key={fact.fieldKey}><ProfileFieldCard field={field} claim={current.get(field.sourceKey || field.fieldKey)} /></div>;
+            })}
           </div>
           <Part id="companyBriefRecommendations" title="Product recommendations" hint="From the newest research run. Recommendations, not confirmed buyer interest." items={listOf(data.opportunities)} empty="No product recommendation is stored for this company.">
             {(item, index) => <Recommendation key={index} item={item} />}

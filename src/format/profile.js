@@ -58,3 +58,21 @@ export function momentLabel(value) {
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? String(value) : date.toLocaleString();
 }
+
+// The newest claim of each field that has not been replaced, keyed by field key (claims come oldest first).
+export function currentClaims(claims) {
+  const map = new Map();
+  (claims || []).forEach((claim) => {
+    if (claim.supersededById === null || claim.supersededById === undefined) map.set(claim.fieldKey, claim);
+  });
+  return map;
+}
+
+// The brief's "Primary Product Category" card shows the company's product list instead (from the profile): same place, the list's own
+// value, status and evidence. With no list stored (or no profile) the primary value stays.
+export function withProductList(fact, profile) {
+  if (fact.fieldKey !== 'product.primary_product_category') return fact;
+  const list = (profile?.modules || []).flatMap((module) => module.fields || []).find((field) => field.fieldKey === 'product.product_categories');
+  if (!list || isEmptyValue(list.value)) return fact;
+  return { ...fact, label: 'Product Categories', value: list.value, verificationStatus: list.verificationStatus, claimCount: list.claimCount, confidence: list.confidence, lastVerifiedAt: list.lastVerifiedAt, sourceKey: list.fieldKey };
+}
