@@ -18,7 +18,8 @@ export async function updateTanshuProfile(body) {
 }
 
 // GET tanshu/capability/get_all/ -> page of { capabilityId, category, productName, description, materials[], moqMin, moqMax, priceMin, priceMax,
-// priceCurrency, targetMarkets[], certifications[], differentiators (TEXT, not a list), leadTimeDays, createdByName, ... }.
+// priceCurrency, targetMarkets[], certifications[], differentiators (TEXT, not a list), leadTimeDays, createdByName,
+// specifications { colors[], sizes[], shapes[], features[], construction[], filling[], finishes[] } (empty keys are left out; brochure products have no price or order size: null) ... }.
 // search_key (product, category, description), category (exact), page_num (not page), limit 1 to 100. Prices come back as numbers.
 export async function fetchCapabilities({ page = 1, limit = 10, search = '' } = {}, { signal } = {}) {
   const params = { page_num: page, limit };
@@ -34,6 +35,7 @@ export async function createCapability(body) {
 }
 
 // PUT tanshu/capability/update/ { capability_id, ...changes }: null clears a number or the currency, [] clears a list, "" clears text.
+// `specifications` replaces the whole object: leave it out to keep what is stored, send {} to clear it (a text instead of a list is a 400).
 export async function updateCapability(body) {
   const { data } = await api.put('tanshu/capability/update/', body);
   return data;

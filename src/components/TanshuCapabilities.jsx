@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import axios from 'axios';
 import { createCapability, deleteCapability, fetchCapabilities, updateCapability } from '../api/tanshu.js';
-import { CAPABILITY_SERVER_FIELDS, capabilityBody, capabilityForm, capabilityProblems, emptyCapability, priceLabel, rangeLabel } from '../format/tanshu.js';
+import { CAPABILITY_SERVER_FIELDS, capabilityBody, capabilityForm, capabilityProblems, emptyCapability, priceLabel, rangeLabel, SPEC_KEYS, SPEC_LABELS, specLines } from '../format/tanshu.js';
 import { UNKNOWN } from '../format/company.js';
 import ApiErrorAlert from './ApiErrorAlert.jsx';
 import LoadingState from './LoadingState.jsx';
@@ -48,6 +48,9 @@ function CapabilityForm({ capability, onSaved, onCancel }) {
         <Field id="cap_materials" label="Materials" className="col-md-4" error={shown('materials')} hint="One per line."><textarea {...input('materials', { rows: 3 })} /></Field>
         <Field id="cap_targetMarkets" label="Target markets" className="col-md-4" error={shown('targetMarkets')} hint="One per line."><textarea {...input('targetMarkets', { rows: 3 })} /></Field>
         <Field id="cap_certifications" label="Certifications" className="col-md-4" error={shown('certifications')} hint="One per line."><textarea {...input('certifications', { rows: 3 })} /></Field>
+        {SPEC_KEYS.map((key) => (
+          <Field key={key} id={`cap_spec_${key}`} label={SPEC_LABELS[key]} className="col-md-3" error={shown(`spec_${key}`)} hint="One per line."><textarea {...input(`spec_${key}`, { rows: 2 })} /></Field>
+        ))}
         <Field id="cap_moqMin" label="Minimum order (lowest)" className="col-md-3" error={shown('moqMin')}><input {...input('moqMin', { inputMode: 'numeric' })} /></Field>
         <Field id="cap_moqMax" label="Minimum order (highest)" className="col-md-3" error={shown('moqMax')}><input {...input('moqMax', { inputMode: 'numeric' })} /></Field>
         <Field id="cap_leadTimeDays" label="Lead time (days)" className="col-md-3" error={shown('leadTimeDays')}><input {...input('leadTimeDays', { inputMode: 'numeric' })} /></Field>
@@ -87,6 +90,9 @@ function DeleteCapability({ capability, onDeleted, onCancel }) {
     </div>
   );
 }
+
+// A brochure product may have no price, minimum order or lead time yet: say so, never show 0.
+const entered = (text) => (text === UNKNOWN ? 'Not entered' : text);
 
 // The products and capabilities list. Everyone reads; `canEdit` shows Add, Edit and Delete.
 export default function TanshuCapabilities({ canEdit }) {
@@ -143,11 +149,11 @@ export default function TanshuCapabilities({ canEdit }) {
               <tbody>
                 {rows.map((c) => (
                   <tr key={c.capabilityId} data-capability={c.capabilityId}>
-                    <td className="text-break"><b>{c.productName}</b>{c.description && <small className="d-block text-secondary">{c.description}</small>}</td>
+                    <td className="text-break"><b>{c.productName}</b>{c.description && <small className="d-block text-secondary">{c.description}</small>}{specLines(c).map((line) => <small key={line} className="d-block text-secondary cap-spec">{line}</small>)}</td>
                     <td>{c.category}</td>
-                    <td>{rangeLabel(c.moqMin, c.moqMax)}</td>
-                    <td>{priceLabel(c)}</td>
-                    <td>{Number.isFinite(c.leadTimeDays) ? `${c.leadTimeDays} days` : UNKNOWN}</td>
+                    <td>{entered(rangeLabel(c.moqMin, c.moqMax))}</td>
+                    <td>{entered(priceLabel(c))}</td>
+                    <td>{Number.isFinite(c.leadTimeDays) ? `${c.leadTimeDays} days` : 'Not entered'}</td>
                     {canEdit && (
                       <td className="text-end text-nowrap">
                         <button type="button" className="btn btn-sm btn-outline-brand me-1 cap-edit" disabled={Boolean(panel)} onClick={() => { setNote(null); setPanel({ kind: 'edit', capability: c }); }}>Edit</button>

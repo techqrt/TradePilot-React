@@ -55,12 +55,22 @@ export const CAPABILITY_PRICES = { priceMin: 'price_min', priceMax: 'price_max' 
 export const CAPABILITY_TEXT = { category: 'category', productName: 'product_name', description: 'description', differentiators: 'differentiators' };
 export const CAPABILITY_SERVER_FIELDS = { category: 'category', product_name: 'productName', description: 'description', differentiators: 'differentiators', materials: 'materials', target_markets: 'targetMarkets', certifications: 'certifications', moq_min: 'moqMin', moq_max: 'moqMax', price_min: 'priceMin', price_max: 'priceMax', price_currency: 'priceCurrency', lead_time_days: 'leadTimeDays' };
 
+// Product specifications: seven fixed lists the server keeps in one object (`specifications`). The form holds each as a `spec_<key>` text box.
+export const SPEC_LABELS = { colors: 'Colors', sizes: 'Sizes', shapes: 'Shapes', features: 'Features', construction: 'Construction', filling: 'Filling', finishes: 'Finishes' };
+export const SPEC_KEYS = Object.keys(SPEC_LABELS);
+const specField = (key) => `spec_${key}`;
+export const specFormFields = Object.fromEntries(SPEC_KEYS.map((key) => [specField(key), '']));
+const specsOf = (values) => Object.fromEntries(SPEC_KEYS.map((key) => [key, linesOf(values[specField(key)])]).filter(([, items]) => items.length));
+const sameSpecs = (a, b) => { const keys = Object.keys(a); return keys.length === Object.keys(b).length && keys.every((key) => b[key] && sameList(a[key], b[key])); };
+export const specLines = (c) => SPEC_KEYS.filter((key) => Array.isArray(c.specifications?.[key]) && c.specifications[key].length).map((key) => `${SPEC_LABELS[key]}: ${c.specifications[key].join(', ')}`);
+
 const num = (value) => (value === null || value === undefined ? '' : String(value));
-export const emptyCapability = { category: '', productName: '', description: '', differentiators: '', materials: '', targetMarkets: '', certifications: '', moqMin: '', moqMax: '', priceMin: '', priceMax: '', priceCurrency: '', leadTimeDays: '' };
+export const emptyCapability = { category: '', productName: '', description: '', differentiators: '', materials: '', targetMarkets: '', certifications: '', moqMin: '', moqMax: '', priceMin: '', priceMax: '', priceCurrency: '', leadTimeDays: '', ...specFormFields };
 export const capabilityForm = (c) => ({
   category: c.category || '', productName: c.productName || '', description: c.description || '', differentiators: c.differentiators || '',
   materials: listText(c.materials), targetMarkets: listText(c.targetMarkets), certifications: listText(c.certifications),
   moqMin: num(c.moqMin), moqMax: num(c.moqMax), priceMin: num(c.priceMin), priceMax: num(c.priceMax), priceCurrency: c.priceCurrency || '', leadTimeDays: num(c.leadTimeDays),
+  ...Object.fromEntries(SPEC_KEYS.map((key) => [specField(key), listText(c.specifications?.[key])])),
 });
 
 const INT = /^\d{1,9}$/;
@@ -71,6 +81,7 @@ export function capabilityProblems(values) {
   if (!values.productName.trim()) problems.productName = 'This field is required.';
   ['category', 'productName'].forEach((field) => { if ([...values[field]].length > 255) problems[field] = 'Use at most 255 characters.'; });
   Object.keys(CAPABILITY_LISTS).forEach((field) => { const message = listProblem(values[field], 'This list'); if (message) problems[field] = message; });
+  SPEC_KEYS.forEach((key) => { const message = listProblem(values[specField(key)], 'This list'); if (message) problems[specField(key)] = message; });
   Object.keys(CAPABILITY_INTS).forEach((field) => { if (values[field].trim() && !INT.test(values[field].trim())) problems[field] = 'Enter a whole number, 0 or more.'; });
   Object.keys(CAPABILITY_PRICES).forEach((field) => { if (values[field].trim() && !PRICE.test(values[field].trim())) problems[field] = 'Enter an amount with at most 2 decimals, 0 or more.'; });
   const currency = values.priceCurrency.trim();
@@ -103,6 +114,9 @@ export function capabilityBody(values, before) {
     const same = before && (now === '' ? before[field].trim() === '' : before[field].trim() !== '' && Number(now) === Number(before[field]));
     if (before ? !same : now) body[key] = now || null;
   });
+  // The server replaces the whole object: send it only when something changed ({} clears every list); leave it out to keep what is stored.
+  const specs = specsOf(values);
+  if (before ? !sameSpecs(specs, specsOf(before)) : Object.keys(specs).length) body.specifications = specs;
   const currency = values.priceCurrency.trim().toUpperCase();
   if (before ? currency !== before.priceCurrency.trim().toUpperCase() : currency) body.price_currency = currency || null;
   return body;
