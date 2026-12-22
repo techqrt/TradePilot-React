@@ -110,3 +110,10 @@ export async function closeGap({ gapId, status, note }) {
   const { data } = await api.put('research/gap/close/', { gap_id: gapId, status, note });
   return data;
 }
+
+// GET research/match/get_all/?company_id=<n> -> each product the company sells, compared with Tanshu's products, from the NEWEST research
+// run only (no run_id). Row: { matchId, companyId, runId, title (the company's product), matchLevel (PRIMARY | SECONDARY | OTHER),
+//   matchPercent (whole number or null = nothing could be compared; 0 is a real answer), capabilityId, capabilityName (null for an OTHER
+//   with no Tanshu product), rationale, verificationStatus (always INFERRED), createdAt }. Every role reads. A recommendation, never buyer
+//   intent; colours are not compared. NEVER send an empty company_id (every company's rows come back). A missing company is a 404.
+export const loadMatches = (companyId) => shared(`matches:${companyId}`, () => readAllOfCompany('research/match/get_all/', companyId));
