@@ -16,7 +16,8 @@ const muted = (text) => <span className="text-secondary fw-normal">{text}</span>
 function Single({ value, field }) {
   if (isEmptyValue(value)) return muted(UNKNOWN);
   if (typeof value === 'boolean') return value ? 'Yes' : 'No';
-  if (typeof value === 'number') return value.toLocaleString(undefined, { maximumFractionDigits: 20 });
+  // A calendar year is not a quantity: "2015", never "2,015".
+  if (typeof value === 'number') return /_year$/.test(field.fieldKey) ? String(value) : value.toLocaleString(undefined, { maximumFractionDigits: 20 });
   if (typeof value === 'object') {
     return Object.entries(value).map(([key, entry]) => `${key}: ${typeof entry === 'object' ? JSON.stringify(entry) : entry}`).join(' · ') || muted(UNKNOWN);
   }
