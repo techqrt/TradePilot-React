@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { UNKNOWN, dateLabel, market } from '../format/company.js';
 import { safeUrl } from '../format/contact.js';
 import { GAP_REASONS, enumLabel, dayLabel, isCleared, isEmptyValue, momentLabel } from '../format/profile.js';
@@ -40,13 +41,26 @@ function Single({ value, field }) {
   }
 }
 
+// A company can have 50 or more entries in one list (product details): show the first ones and let the person open the rest.
+const LIST_PREVIEW = 10;
+
 function Value({ field }) {
+  const [open, setOpen] = useState(false);
   if (isEmptyValue(field.value)) return field.hasRestrictedEvidence ? muted('Withheld (restricted source)') : muted(UNKNOWN);
   if (Array.isArray(field.value)) {
+    const long = field.value.length > LIST_PREVIEW + 2;
+    const shown = long && !open ? field.value.slice(0, LIST_PREVIEW) : field.value;
     return (
-      <ul className="mb-0 ps-3">
-        {field.value.map((entry, index) => <li key={index}><Single value={entry} field={field} /></li>)}
-      </ul>
+      <>
+        <ul className="mb-0 ps-3" data-list-count={field.value.length}>
+          {shown.map((entry, index) => <li key={index}><Single value={entry} field={field} /></li>)}
+        </ul>
+        {long && (
+          <button type="button" className="btn btn-link btn-sm p-0 mt-1 list-toggle" aria-expanded={open} onClick={() => setOpen(!open)}>
+            {open ? 'Show fewer' : `Show all ${field.value.length}`}
+          </button>
+        )}
+      </>
     );
   }
   return <Single value={field.value} field={field} />;
