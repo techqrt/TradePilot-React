@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { loadMatches } from '../api/research.js';
 import { dateLabel } from '../format/company.js';
-import { MATCH_LEVELS, bestFirst, countByLevel, levelHint, levelLabel, levelPill, matchMatches, percentLabel } from '../format/match.js';
+import { MATCH_LEVELS, bestFirst, countByLevel, levelHint, levelLabel, levelPill, matchMatches, percentLabel, reasonText } from '../format/match.js';
 import { useCompanyId, useCompanySection } from '../hooks/useCompanySection.js';
 import StatusBadge from './StatusBadge.jsx';
 import SectionState from './SectionState.jsx';
@@ -58,14 +58,14 @@ export default function CompanyMatchCard() {
           {rows.length === 0 && <p className="small text-secondary mb-0" id="matchNoMatch">No products match.</p>}
           <ul className="list-unstyled mb-0" id="matchList">{rows.map((row) => (
             <li key={row.matchId} className="gap" data-match={row.matchId}>
-              <div className="d-flex flex-wrap align-items-center gap-2">
-                <b className="match-title">{row.title}</b>
+              <div><b className="match-title">{row.title}</b></div>
+              <div className="d-flex flex-wrap align-items-center gap-2 mt-1">
                 <span className={`pill ${levelPill(row.matchLevel)} match-level`} title={levelHint(row.matchLevel)}>{levelLabel(row.matchLevel)}</span>
                 <span className="small match-percent">{percentLabel(row.matchPercent)}</span>
                 <StatusBadge status={row.verificationStatus} />
               </div>
               <div className="small match-tanshu"><span className="text-secondary">Tanshu product:</span> {row.capabilityName || 'None: Tanshu has no such product'}</div>
-              {row.rationale && <div className="gap-text match-why">{row.rationale}</div>}
+              {row.rationale && <div className="gap-text match-why">{reasonText(row)}</div>}
               <small>Recorded {dateLabel(row.createdAt)}</small>
             </li>
           ))}</ul>

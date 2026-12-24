@@ -29,6 +29,11 @@ body { font-size: 1rem; }
 .field-card .field-label{font-size:.62rem;text-transform:uppercase;color:#6b7684;letter-spacing:.4px;margin-bottom:3px;line-height:1.35}
 .field-card .field-value{font-size:.75rem;color:#405065;font-weight:700;overflow-wrap:anywhere}
 .field-card .profile-note{font-size:.65rem;overflow-wrap:anywhere}
+/* One product-details entry: the name as the heading, then its labelled parts in normal weight. */
+.field-card .product-name{display:block;font-weight:700}
+.field-card .product-parts{display:block;font-weight:400;color:#6b7684;margin-top:1px}
+.field-card .product-parts .product-label{color:#6b7684}
+.field-card .product-parts .product-value{color:#405065}
 .field-card .profile-edit{font-size:.62rem;padding:1px 8px;flex:0 0 auto}
 .field-card .profile-clear-value{white-space:pre-wrap;overflow-wrap:anywhere;max-height:6rem;overflow:auto}
 /* field schema (SchemaPanel) */

@@ -76,3 +76,18 @@ export function withProductList(fact, profile) {
   if (!list || isEmptyValue(list.value)) return fact;
   return { ...fact, label: 'Product Categories', value: list.value, verificationStatus: list.verificationStatus, claimCount: list.claimCount, confidence: list.confidence, lastVerifiedAt: list.lastVerifiedAt, sourceKey: list.fieldKey };
 }
+
+// One product-details entry is written as "Name; colors: …; size: …; material: …; price: …" (older runs may use " | "). It is split into the
+// name and its labelled parts so a long line is easier to read. A part with no known label is kept as it is, and a line with no labelled part
+// at all is not split (null: the caller shows it whole).
+const DETAIL_LABELS = { color: 'Colours', colors: 'Colours', colour: 'Colours', colours: 'Colours', size: 'Size', sizes: 'Size', material: 'Material', materials: 'Material', price: 'Price', feature: 'Features', features: 'Features' };
+export function productParts(line) {
+  const pieces = String(line ?? '').split(/\s*;\s*|\s+\|\s+/).map((piece) => piece.trim()).filter(Boolean);
+  if (pieces.length < 2) return null;
+  const parts = pieces.slice(1).map((piece) => {
+    const match = /^([A-Za-z]+)\s*:\s*(.+)$/.exec(piece);
+    const label = match && DETAIL_LABELS[match[1].toLowerCase()];
+    return label ? { label, value: match[2] } : { label: '', value: piece };
+  });
+  return parts.some((part) => part.label) ? { name: pieces[0], parts } : null;
+}

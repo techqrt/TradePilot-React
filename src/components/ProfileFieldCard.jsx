@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { UNKNOWN, dateLabel, market } from '../format/company.js';
 import { safeUrl } from '../format/contact.js';
-import { GAP_REASONS, enumLabel, dayLabel, isCleared, isEmptyValue, momentLabel } from '../format/profile.js';
+import { GAP_REASONS, enumLabel, dayLabel, isCleared, isEmptyValue, momentLabel, productParts } from '../format/profile.js';
 import { EmailLink } from './ContactFields.jsx';
 import { ClaimSource } from './ClaimParts.jsx';
 import StatusBadge from './StatusBadge.jsx';
@@ -23,6 +23,21 @@ function Single({ value, field }) {
     return Object.entries(value).map(([key, entry]) => `${key}: ${typeof entry === 'object' ? JSON.stringify(entry) : entry}`).join(' · ') || muted(UNKNOWN);
   }
   const text = String(value);
+  if (field.fieldKey === 'product.product_details') {
+    const product = productParts(text);
+    if (product) {
+      return (
+        <span className="product-line">
+          <span className="product-name">{product.name}</span>
+          <span className="product-parts">
+            {product.parts.map((part, index) => (
+              <span key={index} className="product-part">{index > 0 && ' · '}{part.label && <span className="product-label">{part.label} </span>}<span className="product-value">{part.value}</span></span>
+            ))}
+          </span>
+        </span>
+      );
+    }
+  }
   if (field.fieldKey === VERIFICATION_FIELD) return <StatusBadge status={text} />;
   // Filled from the current score and the latest research run since 2026-12-10: show the codes in words.
   if (field.fieldKey === 'opportunity.sales_priority' && Object.hasOwn(TIER_LABEL, text)) return TIER_LABEL[text];
