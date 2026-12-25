@@ -4,8 +4,8 @@ export const FIT_CRITERIA = {
 };
 export const FIT_ORDER = ['MARKET', 'CATEGORY', 'CUSTOMER_TYPE', 'SIZE', 'PRICE'];
 
-// 100 matches, 0 does not, null is not known. Never shown as 0.
-export const fitValueLabel = (value) => (value === 100 ? 'Matches' : value === 0 ? 'Does not match' : value === null || value === undefined ? 'Not known' : `${value}`);
+// 100 matches, 0 does not, null is not known (never shown as 0). Since backend 5f97824 the category can be any share in between: "40% match".
+export const fitValueLabel = (value) => (value === 100 ? 'Matches' : value === 0 ? 'Does not match' : value === null || value === undefined ? 'Not known' : Number.isFinite(Number(value)) ? `${Number(value)}% match` : 'Not known');
 
 export const fitCriterionLabel = (key) => (Object.hasOwn(FIT_CRITERIA, key) ? FIT_CRITERIA[key] : String(key).replace(/_/g, ' ').toLowerCase().replace(/^./, (c) => c.toUpperCase()));
 
